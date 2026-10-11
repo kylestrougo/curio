@@ -58,7 +58,7 @@ export default function WaitCard({ pages }) {
               </span>
               {card.suffix}
             </p>
-            {!done && <p className="wc-hint">tap to reveal</p>}
+            {!done && <p className="wc-hint pulse">tap to reveal</p>}
           </button>
         ) : (
           <button

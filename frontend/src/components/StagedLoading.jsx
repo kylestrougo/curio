@@ -8,9 +8,9 @@ import WaitCard from './WaitCard.jsx';
 // just trying to read. The server sends only attempt numbers; the words that
 // stand in for them are chosen here.
 //
-// The caption trickles: a new line every 1.5s, openers first, then the
+// The caption trickles: a new line every second, openers first, then the
 // mid-wait lines for as long as the door takes.
-const CAPTION_MS = 1500;
+const CAPTION_MS = 1000;
 const OPENERS = [
   'Unlocking this door…',
   'Finding the right key…',

@@ -37,6 +37,11 @@ function shuffled(list) {
   return a;
 }
 
+// A retry line interrupts the trickle for this long, then the trickle
+// resumes. Without the handback, one early retry would freeze the caption
+// for the rest of the wait.
+const FLASH_MS = 2500;
+
 // Honest wait news, in the house voice. Retries cut in over the trickle, but
 // stay few in kind — a long chain must never read as a countdown of failures.
 function statusLine(status) {
@@ -62,6 +67,19 @@ export default function StagedLoading({ door, status, trailPages }) {
     // row still deserve a fresh trickle.
   }, [reqSeq]);
 
+  // Each retry status flashes its line once, then hands back to the trickle.
+  const [flash, setFlash] = useState(null);
+  useEffect(() => {
+    const line = statusLine(status);
+    if (!line) {
+      setFlash(null);
+      return;
+    }
+    setFlash(line);
+    const t = setTimeout(() => setFlash(null), FLASH_MS);
+    return () => clearTimeout(t);
+  }, [status]);
+
   const title = door && door.surprise ? 'Somewhere unexpected…' : door && door.label;
   // Past the runthrough, keep circling the mid-wait lines so a slow door
   // never freezes mid-sentence.
@@ -69,7 +87,7 @@ export default function StagedLoading({ door, status, trailPages }) {
     tick < lines.length
       ? tick
       : OPENERS.length + ((tick - OPENERS.length) % MID_WAIT.length);
-  const caption = statusLine(status) || lines[idx];
+  const caption = flash || lines[idx];
 
   return (
     <div className="page-skeleton">

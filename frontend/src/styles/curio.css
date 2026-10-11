@@ -425,8 +425,8 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .wait-card.live .wc-hint.pulse{display:inline-block; transform-origin:left center;
   animation:wc-hint-pulse 2.4s ease-in-out infinite;}
 @keyframes wc-hint-pulse{
-  0%,100%{opacity:.45; transform:scale(1);}
-  50%{opacity:1; transform:scale(1.08);}}
+  0%,100%{opacity:.45; transform:scale(1); color:var(--ink-soft);}
+  50%{opacity:1; transform:scale(1.08); color:var(--brass);}}
 
 @media (prefers-reduced-motion:reduce){
   .wait-card,.wait-card .wc-blank,.wait-card .wc-hint{animation:none;}

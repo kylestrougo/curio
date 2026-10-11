@@ -395,10 +395,17 @@ table.stats td.wrap{white-space:normal; color:var(--ink-soft); min-width:180px;}
    a recall quiz from an earlier page, or a curio from the shipped deck.
    It lives at the bottom of the skeleton, so fading in and vanishing never
    move the ghost title or the streamed words above it. */
-.wait-card{display:block; width:100%; max-width:520px; text-align:left; font:inherit;
-  background:var(--card); border:1px solid var(--line); border-radius:12px;
+.wait-card{display:block; position:relative; width:100%; max-width:520px; text-align:left;
+  font:inherit; background:var(--card); border:1px solid var(--line); border-radius:12px;
   padding:14px 16px; margin-top:24px; color:var(--ink); animation:fade .45s ease both;}
-button.wait-card{cursor:pointer;}
+/* Only the live card invites the tap; played cards go quiet and still. */
+button.wait-card{cursor:default;}
+button.wait-card.live{cursor:pointer; box-shadow:0 1px 3px rgba(28,43,58,.07);
+  transition:transform .12s ease, box-shadow .12s ease, border-color .15s;}
+button.wait-card.live:hover{border-color:rgba(169,120,31,.45);
+  box-shadow:0 3px 10px rgba(28,43,58,.1); transform:translateY(-1px);}
+button.wait-card.live:active{transform:translateY(0) scale(.985);
+  box-shadow:0 1px 2px rgba(28,43,58,.05);}
 /* follow-on cards in the pile sit close beneath the first, which keeps its
    24px clearance from the loader above */
 .wait-card + .wait-card{margin-top:12px;}
@@ -407,11 +414,22 @@ button.wait-card{cursor:pointer;}
 .wait-card .wc-text{font-family:'Newsreader',serif; font-size:16.5px; line-height:1.5;
   margin:0; color:var(--ink-soft);}
 .wait-card .wc-blank{display:inline-block; min-width:64px; border-bottom:2px solid var(--brass);}
+/* the blank breathes while the card is live — "something goes here, touch it" */
+.wait-card.live .wc-blank{background:rgba(169,120,31,.1); border-radius:4px 4px 0 0;
+  animation:wc-breathe 2.4s ease-in-out infinite;}
+@keyframes wc-breathe{
+  0%,100%{border-bottom-color:rgba(169,120,31,.45); background:rgba(169,120,31,.07);}
+  50%{border-bottom-color:var(--brass); background:rgba(169,120,31,.18);}}
 .wait-card .wc-blank.revealed{border-bottom-color:transparent; color:var(--ink);
   font-weight:600; min-width:0;}
-.wait-card .wc-hint{font-family:'Inter',sans-serif; font-size:11px; letter-spacing:.4px;
-  color:var(--ink-soft); opacity:.7; margin:8px 0 0;}
+/* a curio card has no blank; its pulse is a spark in the corner */
+.wc-spark{position:absolute; top:12px; right:14px; color:var(--brass); font-size:14px;
+  animation:wc-spark 2.4s ease-in-out infinite;}
+@keyframes wc-spark{0%,100%{opacity:.35; transform:scale(1);}
+  50%{opacity:1; transform:scale(1.15);}}
+.wait-card .wc-hint{font-family:'Inter',sans-serif; font-size:13px; font-weight:500;
+  letter-spacing:.4px; color:var(--ink-soft); margin:8px 0 0;}
 
 @media (prefers-reduced-motion:reduce){
-  .wait-card{animation:none;}
+  .wait-card,.wait-card .wc-blank,.wc-spark{animation:none;}
 }

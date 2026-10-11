@@ -44,7 +44,12 @@ export default function WaitCard({ pages }) {
     <>
       {cards.map(({ id, card, done }) =>
         card.kind === 'quiz' ? (
-          <button type="button" key={id} className="wait-card" onClick={() => play(id)}>
+          <button
+            type="button"
+            key={id}
+            className={'wait-card' + (done ? '' : ' live')}
+            onClick={() => play(id)}
+          >
             <p className="wc-eyebrow">From an earlier door</p>
             <p className="wc-text">
               {card.prefix}
@@ -56,7 +61,13 @@ export default function WaitCard({ pages }) {
             {!done && <p className="wc-hint">tap to reveal</p>}
           </button>
         ) : (
-          <button type="button" key={id} className="wait-card" onClick={() => play(id)}>
+          <button
+            type="button"
+            key={id}
+            className={'wait-card' + (done ? '' : ' live')}
+            onClick={() => play(id)}
+          >
+            {!done && <span className="wc-spark" aria-hidden="true">✦</span>}
             <p className="wc-eyebrow">A curio while you wait</p>
             <p className="wc-text">{card.text}</p>
             {!done && <p className="wc-hint">tap for another</p>}

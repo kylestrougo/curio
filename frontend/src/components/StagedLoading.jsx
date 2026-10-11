@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Loading from './Loading.jsx';
 import WaitCard from './WaitCard.jsx';
 
@@ -7,43 +7,81 @@ import WaitCard from './WaitCard.jsx';
 // neutral on purpose — no talk of models or infrastructure while someone is
 // just trying to read. The server sends only attempt numbers; the words that
 // stand in for them are chosen here.
-const STAGES = [
-  { after: 0, text: 'Opening the door…' },
-  { after: 12000, text: 'Still opening…' },
+//
+// The caption trickles: a new line every 1.5s, openers first, then the
+// mid-wait lines for as long as the door takes.
+const CAPTION_MS = 1500;
+const OPENERS = [
+  'Unlocking this door…',
+  'Finding the right key…',
+  'Opening this one up…',
+  'Turning the key now…',
+  'Getting your page ready…',
+  'Putting the words together…',
+];
+const MID_WAIT = [
+  'This door sticks a little…',
+  'Almost through the door…',
+  'Still working on it…',
+  'Just a few more seconds…',
+  'Nearly ready…',
+  'Taking a little longer than usual…',
 ];
 
-// Honest wait news, in the house voice. Two lines cap the whimsy — a long
-// chain of retries must never read as a countdown of failures.
+function shuffled(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Honest wait news, in the house voice. Retries cut in over the trickle, but
+// stay few in kind — a long chain must never read as a countdown of failures.
 function statusLine(status) {
   if (!status) return null;
-  if (status.fallback) return 'Taking the long way round…';
-  if (status.attempt >= 3) return 'Jiggling a stubborn lock…';
-  return "The first key didn't fit — trying another…";
+  if (status.fallback) return 'Worth the wait, promise…';
+  if (status.attempt >= 3) return "The lock's being stubborn — one sec…";
+  return 'Trying another key…';
 }
 
 export default function StagedLoading({ door, status, trailPages }) {
-  const [stage, setStage] = useState(0);
+  const reqSeq = door && door.reqSeq;
+  const [tick, setTick] = useState(0);
+
+  // One shuffled runthrough per door: openers first, then the mid-wait lines.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lines = useMemo(() => [...shuffled(OPENERS), ...shuffled(MID_WAIT)], [reqSeq]);
 
   useEffect(() => {
-    setStage(0);
-    const timers = STAGES.slice(1).map((s, i) =>
-      setTimeout(() => setStage(i + 1), s.after)
-    );
-    return () => timers.forEach(clearTimeout);
+    setTick(0);
+    const t = setInterval(() => setTick((n) => n + 1), CAPTION_MS);
+    return () => clearInterval(t);
     // reqSeq, not label: surprise doors have no label, and two surprises in a
-    // row still deserve a fresh timer.
-  }, [door && door.reqSeq]);
+    // row still deserve a fresh trickle.
+  }, [reqSeq]);
 
   const title = door && door.surprise ? 'Somewhere unexpected…' : door && door.label;
-  const caption = statusLine(status) || STAGES[stage].text;
+  // Past the runthrough, keep circling the mid-wait lines so a slow door
+  // never freezes mid-sentence.
+  const idx =
+    tick < lines.length
+      ? tick
+      : OPENERS.length + ((tick - OPENERS.length) % MID_WAIT.length);
+  const caption = statusLine(status) || lines[idx];
 
   return (
     <div className="page-skeleton">
       {title && <h2 className="ghost-title">{title}</h2>}
       <div className="ghost-line" />
       <div className="ghost-line short" />
-      <Loading style={{ marginTop: 18 }}>{caption}</Loading>
-      <WaitCard key={door && door.reqSeq} pages={trailPages} />
+      <Loading style={{ marginTop: 18 }}>
+        <span className="cap" key={caption}>
+          {caption}
+        </span>
+      </Loading>
+      <WaitCard key={reqSeq} pages={trailPages} />
     </div>
   );
 }

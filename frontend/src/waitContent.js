@@ -1,6 +1,6 @@
 // Content for the wait card — the small diversion that fades in when a door
-// is slow to open. No React, no DOM: pure functions plus one session-scoped
-// deck cursor, so all of this can be unit-tested directly.
+// is slow to open. No React, no DOM: pure functions plus a little
+// session-scoped memory (deck cursor, asked questions), unit-testable directly.
 import { CURIO_CARDS } from './data/curioCards.js';
 
 export const WAIT_CARD_DELAY_MS = 1000;
@@ -82,6 +82,21 @@ export function drawCurioCard() {
   return deck[cursor++];
 }
 
-export function pickWaitCard(pages, used) {
-  return buildQuiz(pages, used) || { kind: 'curio', text: drawCurioCard() };
+// Session-scoped like the deck cursor, not per-wait: a sentence quizzed once
+// is never re-asked, even doors later. (It used to live in the component,
+// which remounts per door — the same question came back wait after wait.)
+const askedSentences = new Set();
+// The pile alternates kinds. All-quiz piles early in a wander re-quizzed the
+// same page or two endlessly; a curio between quizzes keeps the wait fresh.
+let lastKind = null;
+
+export function pickWaitCard(pages) {
+  const quiz = lastKind === 'quiz' ? null : buildQuiz(pages, askedSentences);
+  if (quiz) {
+    askedSentences.add(quiz.prefix + quiz.answer + quiz.suffix);
+    lastKind = 'quiz';
+    return quiz;
+  }
+  lastKind = 'curio';
+  return { kind: 'curio', text: drawCurioCard() };
 }

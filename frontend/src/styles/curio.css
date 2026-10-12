@@ -226,7 +226,9 @@ body { margin: 0; background: #F4F2EB; }
   transform:translate(-13px,-50%); background:none; border:none; padding:3px 4px;
   cursor:pointer; text-align:left; font-family:'Newsreader',serif; font-size:15.5px;
   line-height:1.3; color:var(--ink-soft); transition:color .15s;}
-.wnode.lft{flex-direction:row-reverse; transform:translate(calc(-100% + 13px),-50%);
+/* positioned by `right` (see WindingTrail), so the dot at the row's end
+   lands on the trail point with a mirror of the base rule's -13px */
+.wnode.lft{flex-direction:row-reverse; transform:translate(13px,-50%);
   text-align:right;}
 .wnode:hover{color:var(--ink);}
 .wnode.here{color:var(--ink); font-weight:600;}

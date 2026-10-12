@@ -100,6 +100,44 @@ class TestTopicalSeeds:
         assert "never the interest itself restated" in system
         assert "The star that vanished without a supernova" in system
 
+    def test_fewer_topics_than_doors_covers_every_topic(self):
+        # The server deals the anchors — a hand must touch every interest
+        # when there are fewer interests than doors.
+        _, user = prompts.topical_seeds(
+            ["old maps", "bees", "volcanoes"], [], count=6, rng=random.Random(1)
+        )
+        for topic in ("old maps", "bees", "volcanoes"):
+            assert topic in user
+
+    def test_fewer_topics_than_doors_deals_one_anchor_per_door(self):
+        _, user = prompts.topical_seeds(
+            ["old maps", "bees", "volcanoes"], [], count=6, rng=random.Random(1)
+        )
+        anchors = user.splitlines()[0]
+        assert anchors.startswith("Their interests, one per door in order: ")
+        assert len(anchors.split("; ")) == 6
+
+    def test_more_topics_than_doors_samples_without_repeats(self):
+        topics = [f"topic {i}" for i in range(8)]
+        _, user = prompts.topical_seeds(topics, [], count=6, rng=random.Random(2))
+        dealt = [t for t in topics if t in user]
+        assert len(dealt) == 6
+
+    def test_sampling_rotates_across_hands(self):
+        # With more interests than doors, fresh draws must not pin the same
+        # subset forever — that's the whole complaint being fixed.
+        topics = [f"topic {i}" for i in range(8)]
+        seen = set()
+        for seed in range(10):
+            _, user = prompts.topical_seeds(topics, [], count=6, rng=random.Random(seed))
+            seen.update(t for t in topics if t in user)
+        assert seen == set(topics)
+
+    def test_system_demands_in_order_anchoring(self):
+        system, _ = prompts.topical_seeds(["old maps", "bees"], [])
+        assert "one per door" in system
+        assert "in order" in system
+
     def test_seeded_rng_is_reproducible(self):
         a = prompts.topical_seeds(["x"], [], rng=random.Random(5))
         b = prompts.topical_seeds(["x"], [], rng=random.Random(5))

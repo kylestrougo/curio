@@ -273,14 +273,32 @@ def topical_seeds(topics: list[str], exclude: list[str], count: int = 6, rng=Non
     a door ("the history of maps" -> "The history of maps") teaches the user
     the row is a mirror, and they stop tapping it. Not email_doors() because
     that prompt's register is email-specific ("may not read this today").
+
+    The anchor-per-door dealing is the same cure seeds() applied to domains:
+    handed the whole interests list, small models latch onto the first one or
+    two and the rest of the list may as well not exist. So the server deals —
+    one named interest per door, in order: a hand covers every interest when
+    it can, and sampling rotates which ones appear when it can't.
     """
     rng = rng or random
     angle = rng.choice(_ANGLES)
 
+    if len(topics) >= count:
+        anchors = rng.sample(topics, count)
+    else:
+        anchors = []
+        while len(anchors) < count:
+            round_ = list(topics)
+            rng.shuffle(round_)
+            anchors.extend(round_)
+        anchors = anchors[:count]
+
     system = (
         PERSONA
         + f" Produce {count} irresistible entry points into knowledge for a reader with "
-        "specific stated interests. Every door must be *adjacent* to exactly one of their interests — "
+        "specific stated interests. The user message lists their interests one per door, "
+        "in order — anchor each door to the interest in its position, and do not stray "
+        "from that pairing. Every door must be *adjacent* to its interest — "
         "a surprising corner, origin, person, or open question near it — never a restatement "
         "of the interest itself. "
         + _ONE_INTEREST_PER_DOOR
@@ -293,7 +311,7 @@ def topical_seeds(topics: list[str], exclude: list[str], count: int = 6, rng=Non
         + _JSON_RULE
         + '{"seeds":[{"label": short enticing text max 8 words, "type": "fact"|"question"|"topic"}]}'
     )
-    user = f"Their interests: {', '.join(topics)}."
+    user = f"Their interests, one per door in order: {'; '.join(anchors)}."
     if exclude:
         user += f"\nExcluded (already shown): {' | '.join(exclude)}."
     user += f"\nGive me {count} doors."

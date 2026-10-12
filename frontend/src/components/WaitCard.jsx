@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { pickWaitCard, WAIT_CARD_DELAY_MS } from '../waitContent.js';
 
 // Fades in below the skeleton when a door runs slow: a recall quiz from an
@@ -7,20 +7,17 @@ import { pickWaitCard, WAIT_CARD_DELAY_MS } from '../waitContent.js';
 // wait becomes a growing pile rather than one dead end. Cards only ever
 // append at the bottom — everything above keeps its place — and the whole
 // subtree unmounts with StagedLoading the moment the first streamed word
-// lands.
+// lands. De-duping lives in waitContent (session-scoped), so remounting
+// per door can't bring a question back.
 export default function WaitCard({ pages }) {
   const [cards, setCards] = useState([]);
-  // Quiz sentences already dealt this wait; the picker skips them so the
-  // pile never asks the same question twice. (The curio deck de-dupes
-  // itself via its own cursor.)
-  const usedRef = useRef(new Set());
 
   // Card choice happens inside the timer / tap handlers, never in render or
-  // a state updater: picking mutates the deck cursor, and StrictMode's
-  // throwaway mount and double-run updaters must not double-draw.
+  // a state updater: picking mutates session memory (deck cursor, asked
+  // set), and StrictMode's throwaway mount and double-run updaters must not
+  // double-draw.
   const deal = () => {
-    const card = pickWaitCard(pages, usedRef.current);
-    if (card.kind === 'quiz') usedRef.current.add(card.prefix + card.answer + card.suffix);
+    const card = pickWaitCard(pages);
     setCards((prev) => [...prev, { id: prev.length, card, done: false }]);
   };
 

@@ -148,7 +148,11 @@ export default function WindingTrail({ nodes, currentId, onTap }) {
                   nodeRefs.current[i] = el;
                   if (here) hereRef.current = el;
                 }}
-                style={{ left: p.x, top: p.y }}
+                // A left-flowing label must be positioned by `right`: with only
+                // `left` set, its shrink-to-fit width is the sliver between the
+                // dot and the container's right edge (transforms don't change
+                // layout), which crushed right-side labels to a letter a line.
+                style={lft ? { right: wid - p.x, top: p.y } : { left: p.x, top: p.y }}
                 onClick={() => onTap && onTap(n)}
               >
                 <span className={'tdot ' + (n.kind || 'topic')} />

@@ -26,6 +26,18 @@ from .db import execute, query
 
 log = logging.getLogger(__name__)
 
+# Shared request ledger for the OpenRouter account (agent-platform, shared/ledger.py,
+# reached via ~/shared/ledger.py). Additive logging only: it records that a request
+# happened, never blocks one, and Curio runs exactly the same if it is missing.
+try:
+    import os as _os
+    import sys as _sys
+    _sys.path.append(_os.path.expanduser("~/shared"))
+    from ledger import Ledger as _Ledger
+    _ledger = _Ledger()
+except Exception:  # noqa: BLE001 - optional, and must never stop Curio importing
+    _ledger = None
+
 CONFIG_KEY_CHAIN = "model_chain"
 CONFIG_KEY_OVERRIDES = "model_overrides"
 
@@ -172,6 +184,8 @@ def _repair(s: str) -> str:
 
 
 def _record(model: str, intent: str, ok: bool, latency_ms: int | None, error: str | None) -> None:
+    if _ledger is not None:  # never raises; returns False on any problem
+        _ledger.record(model, intent, ok, app="curio", latency_ms=latency_ms or 0)
     try:
         execute(
             "INSERT INTO model_stats (model, intent, ok, latency_ms, error) VALUES (?, ?, ?, ?, ?)",

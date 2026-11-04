@@ -44,6 +44,38 @@ CONFIG_KEY_OVERRIDES = "model_overrides"
 # A model gets this many parse attempts before we give up on it and move on.
 PARSE_ATTEMPTS_PER_MODEL = 2
 
+# A model that answered with a permanently-dead error (OpenRouter's 404 for a
+# retired id) is skipped for this long before being retried. The nightly
+# tune-chain eventually evicts it from the stored chain; this is the stopgap
+# that keeps every tap in between from paying one doomed request to it.
+DEAD_MODEL_COOLDOWN_S = 600
+
+# model id -> time.monotonic() at which it may be tried again. Per-process on
+# purpose: a worker restart forgets everything and the next tap re-checks.
+_dead: dict[str, float] = {}
+
+# Only the shapes OpenRouter uses for a model that is *gone*. Timeouts, 429s,
+# 5xxs and parse failures are the model having a bad moment, not a funeral.
+_RETIRED_MARKERS = ("HTTP 404", "No endpoints found", "not a valid model")
+
+
+def _looks_retired(error: str) -> bool:
+    return any(marker in error for marker in _RETIRED_MARKERS)
+
+
+def _mark_dead_if_retired(model: str, error: str) -> None:
+    if _looks_retired(error):
+        _dead[model] = time.monotonic() + DEAD_MODEL_COOLDOWN_S
+        log.warning("model %s looks retired — skipping it for %ds", model, DEAD_MODEL_COOLDOWN_S)
+
+
+def _skip_dead(chain: list[str]) -> list[str]:
+    """Drop models still in their dead cooldown — unless that empties the
+    chain, where retrying the dead beats failing without trying."""
+    now = time.monotonic()
+    live = [m for m in chain if _dead.get(m, 0) <= now]
+    return live or chain
+
 # Sampling temperature by intent. Before this table existed the request sent
 # no temperature at all, so every free model ran at its own default — often
 # around 1.0, which on small models is where invented events and terminology
@@ -115,8 +147,8 @@ def chain_for(intent: str) -> list[str]:
     chain = get_chain()
     if override:
         # The override leads; the rest of the chain still backs it up.
-        return [override] + [m for m in chain if m != override]
-    return chain
+        chain = [override] + [m for m in chain if m != override]
+    return _skip_dead(chain)
 
 
 # ── tolerant parsing ────────────────────────────────────────────────────
@@ -377,6 +409,7 @@ def generate_stream_events(system: str, user: str, intent: str, max_tokens: int 
                 _record(model, intent, False, elapsed, f"mid-stream: {last_error}")
                 raise LLMError(f"stream died mid-answer: {last_error}")
             _record(model, intent, False, elapsed, last_error)
+            _mark_dead_if_retired(model, last_error)
             log.warning("model %s failed before first token (%s) — falling through", model, last_error)
 
     raise LLMError(last_error)
@@ -436,6 +469,7 @@ def generate(
                 elapsed = int((time.monotonic() - started) * 1000)
                 last_error = f"{type(exc).__name__}: {exc}"
                 _record(model, intent, False, elapsed, last_error)
+                _mark_dead_if_retired(model, last_error)
                 log.warning("model %s failed (%s) — falling through", model, last_error)
                 break  # transport/quota problem: don't retry this model, move on
 

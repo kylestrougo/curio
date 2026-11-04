@@ -183,6 +183,109 @@ class TestChainConfig:
             assert llm.chain_for("page") == ["a", "b"]
 
 
+class TestDeadModelCooldown:
+    """A retired model (404 upstream) must stop costing a request per tap.
+
+    The nightly tune-chain eventually evicts it from the stored chain; this
+    in-process cooldown is what spares every tap in between. Only the
+    permanently-dead error shapes trigger it — a timeout or 429 is a bad
+    moment, not a funeral."""
+
+    def _patch(self, monkeypatch, chain, behaviours):
+        """behaviours: model -> exception to raise or raw string to return."""
+        calls = []
+
+        def fake_post(model, system, user, max_tokens, json_mode, temperature=None, timeout=None):
+            calls.append(model)
+            item = behaviours[model]
+            if isinstance(item, Exception):
+                raise item
+            return item
+
+        monkeypatch.setattr(llm, "_post", fake_post)
+        monkeypatch.setattr(llm, "get_chain", lambda: list(chain))
+        monkeypatch.setattr(llm, "get_overrides", lambda: {})
+        return calls
+
+    def test_404_skips_the_model_on_the_next_call(self, app, monkeypatch):
+        with app.app_context():
+            calls = self._patch(
+                monkeypatch, ["dead", "alive"],
+                {"dead": llm.LLMError("HTTP 404: No endpoints found"), "alive": '{"ok": true}'},
+            )
+            assert llm.generate("s", "u", intent="page") == {"ok": True}
+            assert calls == ["dead", "alive"]  # first tap pays once
+            assert llm.generate("s", "u", intent="page") == {"ok": True}
+            assert calls == ["dead", "alive", "alive"]  # then it's skipped
+
+    @pytest.mark.parametrize("error", ["HTTP 429: rate limited", "HTTP 500: upstream", "boom"])
+    def test_transient_failures_never_mark(self, app, monkeypatch, error):
+        with app.app_context():
+            calls = self._patch(
+                monkeypatch, ["flaky", "alive"],
+                {"flaky": llm.LLMError(error), "alive": '{"ok": true}'},
+            )
+            llm.generate("s", "u", intent="page")
+            llm.generate("s", "u", intent="page")
+            # Both calls still try flaky first — no cooldown for a bad moment.
+            assert calls == ["flaky", "alive", "flaky", "alive"]
+
+    def test_cooldown_expiry_restores_the_model(self, app, monkeypatch):
+        with app.app_context():
+            calls = self._patch(
+                monkeypatch, ["dead", "alive"],
+                {"dead": llm.LLMError("HTTP 404: gone"), "alive": '{"ok": true}'},
+            )
+            llm.generate("s", "u", intent="page")
+            llm._dead["dead"] = 0  # cooldown long past
+            llm.generate("s", "u", intent="page")
+            assert calls == ["dead", "alive", "dead", "alive"]
+
+    def test_an_all_dead_chain_is_still_tried(self):
+        llm._dead["a"] = llm._dead["b"] = 10**12
+        assert llm._skip_dead(["a", "b"]) == ["a", "b"]
+
+    def test_explicit_model_list_bypasses_the_skip(self, app, monkeypatch):
+        with app.app_context():
+            calls = self._patch(
+                monkeypatch, ["dead", "alive"],
+                {"dead": llm.LLMError("HTTP 404: gone"), "alive": '{"ok": true}'},
+            )
+            llm.generate("s", "u", intent="page")  # marks dead
+            with pytest.raises(llm.LLMError):
+                llm.generate("s", "u", models=["dead"])  # admin insists: still called
+            assert calls == ["dead", "alive", "dead"]
+
+    def test_streaming_marks_a_retired_model_too(self, app, monkeypatch):
+        with app.app_context():
+            monkeypatch.setattr(llm, "get_chain", lambda: ["dead", "alive"])
+            monkeypatch.setattr(llm, "get_overrides", lambda: {})
+
+            def fake_stream(model, system, user, max_tokens, temperature, timeout=None):
+                if model == "dead":
+                    raise llm.LLMError("HTTP 404: No endpoints found")
+                yield "words"
+
+            monkeypatch.setattr(llm, "_post_stream", fake_stream)
+            events = list(llm.generate_stream_events("s", "u", intent="more"))
+            assert ("delta", "words") in events
+            assert "dead" in llm._dead
+
+    @pytest.mark.parametrize(
+        "error,retired",
+        [
+            ("LLMError: HTTP 404: No endpoints found", True),
+            ("No endpoints found for x/y:free", True),
+            ("x is not a valid model ID", True),
+            ("LLMError: HTTP 429: rate limited", False),
+            ("ReadTimeout: timed out", False),
+            ("unparseable: no JSON object found", False),
+        ],
+    )
+    def test_looks_retired(self, error, retired):
+        assert llm._looks_retired(error) is retired
+
+
 class TestGenerationBudget:
     """One deadline across the whole chain — no more 6 × 90s worst cases."""
 

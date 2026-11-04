@@ -6,7 +6,17 @@ import pytest
 os.environ.setdefault("CURIO_COOKIE_SECURE", "0")
 
 from curio import create_app  # noqa: E402
+from curio import llm as _llm  # noqa: E402
 from curio.config import Config  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _forget_dead_models():
+    # The dead-model cooldown is process-level state; a 404 simulated in one
+    # test must not make another test's chain walk skip a model.
+    _llm._dead.clear()
+    yield
+    _llm._dead.clear()
 
 
 @pytest.fixture()

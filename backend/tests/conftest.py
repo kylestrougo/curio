@@ -12,11 +12,11 @@ from curio.config import Config  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def _forget_dead_models():
-    # The dead-model cooldown is process-level state; a 404 simulated in one
-    # test must not make another test's chain walk skip a model.
-    _llm._dead.clear()
+    # Dead cooldowns and losing streaks are process-level state; a 404 or a bad
+    # streak simulated in one test must not reorder another test's chain walk.
+    _llm.reset_process_memory()
     yield
-    _llm._dead.clear()
+    _llm.reset_process_memory()
 
 
 @pytest.fixture()

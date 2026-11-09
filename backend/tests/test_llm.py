@@ -380,3 +380,66 @@ class TestTemperature:
         with app.app_context():
             llm.generate_raw("a", "s", "u", intent="bench")
         assert bodies[0]["temperature"] == llm.INTENT_TEMPERATURE["page"]
+
+
+class TestLosingStreak:
+    """A model that is alive but failing stops going first (2026-11-09): the Pi's
+    backup model failed most page calls for a day and every tap paid it two
+    requests before reaching a model that worked."""
+
+    def _patch(self, monkeypatch, chain, responses):
+        calls = []
+
+        def fake_post(model, system, user, max_tokens, json_mode, temperature=None, timeout=None):
+            calls.append(model)
+            item = responses.pop(0)
+            if isinstance(item, Exception):
+                raise item
+            return item
+
+        monkeypatch.setattr(llm, "_post", fake_post)
+        monkeypatch.setattr(llm, "get_chain", lambda: list(chain))
+        return calls
+
+    def test_two_failed_calls_move_a_model_to_the_back_until_it_works(self, app, monkeypatch):
+        with app.app_context():
+            calls = self._patch(monkeypatch, ["a", "b"], [
+                "junk", "junk", '{"ok": true}',                    # call 1: a fails twice, b answers
+                llm.LLMError("HTTP 500: boom"), '{"ok": true}',    # call 2: a fails again, b answers
+                '{"ok": true}',                                     # call 3: b goes first now
+            ])
+            for _ in range(3):
+                assert llm.generate("s", "u", intent="page") == {"ok": True}
+            assert calls == ["a", "a", "b", "a", "b", "b"]
+            assert llm.chain_for("page") == ["b", "a"]
+            # one usable answer clears the streak
+            llm._note_success("a")
+            assert llm.chain_for("page") == ["a", "b"]
+
+    def test_a_single_bad_call_does_not_demote(self, app, monkeypatch):
+        with app.app_context():
+            monkeypatch.setattr(llm, "get_chain", lambda: ["a", "b"])
+            llm._note_failure("a")
+            assert llm.chain_for("page") == ["a", "b"]
+
+    def test_a_dead_model_is_skipped_and_a_streaky_one_demoted_together(self, app, monkeypatch):
+        with app.app_context():
+            monkeypatch.setattr(llm, "get_chain", lambda: ["gone", "shaky", "solid"])
+            llm._mark_dead_if_retired("gone", "HTTP 404: No endpoints found")
+            llm._note_failure("shaky"); llm._note_failure("shaky")
+            assert llm.chain_for("page") == ["solid", "shaky"]
+            llm.reset_process_memory()
+            assert llm.chain_for("page") == ["gone", "shaky", "solid"]
+
+    def test_streaming_walk_learns_too(self, app, monkeypatch):
+        with app.app_context():
+            monkeypatch.setattr(llm, "get_chain", lambda: ["shaky", "solid"])
+
+            def fake_stream(model, system, user, max_tokens, temperature, timeout=None):
+                if model == "shaky":
+                    raise llm.LLMError("HTTP 500: bad hour")
+                yield "hello"
+            monkeypatch.setattr(llm, "_post_stream", fake_stream)
+            for _ in range(2):
+                assert list(llm.generate_stream_events("s", "u", "page")) == [("status", {"attempt": 2}), ("delta", "hello")]
+            assert list(llm.generate_stream_events("s", "u", "page")) == [("delta", "hello")]

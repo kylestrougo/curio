@@ -76,6 +76,33 @@ def _skip_dead(chain: list[str]) -> list[str]:
     live = [m for m in chain if _dead.get(m, 0) <= now]
     return live or chain
 
+
+# A model that is alive but failing (unparseable twice, 5xx, timeouts) is not
+# dead, yet walking to it first on every tap costs a wasted request each time
+# while it has its bad hour. After this many consecutive failed calls it moves
+# to the back of the walk; one usable answer puts it back where it was.
+DEMOTE_AFTER = 2
+_streak: dict[str, int] = {}   # model id -> consecutive failed calls, this process
+
+
+def _note_failure(model: str) -> None:
+    _streak[model] = _streak.get(model, 0) + 1
+
+
+def _note_success(model: str) -> None:
+    _streak.pop(model, None)
+
+
+def _demote(chain: list[str]) -> list[str]:
+    """Configured order, except models on a losing streak go last (stable)."""
+    return sorted(chain, key=lambda m: _streak.get(m, 0) >= DEMOTE_AFTER)
+
+
+def reset_process_memory() -> None:
+    """Forget dead cooldowns and losing streaks (tests; a manual chain change)."""
+    _dead.clear()
+    _streak.clear()
+
 # Sampling temperature by intent. Before this table existed the request sent
 # no temperature at all, so every free model ran at its own default — often
 # around 1.0, which on small models is where invented events and terminology
@@ -148,7 +175,7 @@ def chain_for(intent: str) -> list[str]:
     if override:
         # The override leads; the rest of the chain still backs it up.
         chain = [override] + [m for m in chain if m != override]
-    return _skip_dead(chain)
+    return _demote(_skip_dead(chain))
 
 
 # ── tolerant parsing ────────────────────────────────────────────────────
@@ -395,12 +422,14 @@ def generate_stream_events(system: str, user: str, intent: str, max_tokens: int 
                 if not yielded:
                     yielded = True
                     _record(model, intent, True, int((time.monotonic() - started) * 1000), None)
+                    _note_success(model)
                 yield ("delta", chunk)
             if yielded:
                 return
             # Stream closed without a single token: treat as this model failing.
             last_error = "stream produced no content"
             _record(model, intent, False, int((time.monotonic() - started) * 1000), last_error)
+            _note_failure(model)
         except (LLMError, requests.RequestException) as exc:
             elapsed = int((time.monotonic() - started) * 1000)
             last_error = f"{type(exc).__name__}: {exc}"
@@ -410,6 +439,7 @@ def generate_stream_events(system: str, user: str, intent: str, max_tokens: int 
                 raise LLMError(f"stream died mid-answer: {last_error}")
             _record(model, intent, False, elapsed, last_error)
             _mark_dead_if_retired(model, last_error)
+            _note_failure(model)
             log.warning("model %s failed before first token (%s) — falling through", model, last_error)
 
     raise LLMError(last_error)
@@ -470,6 +500,7 @@ def generate(
                 last_error = f"{type(exc).__name__}: {exc}"
                 _record(model, intent, False, elapsed, last_error)
                 _mark_dead_if_retired(model, last_error)
+                _note_failure(model)
                 log.warning("model %s failed (%s) — falling through", model, last_error)
                 break  # transport/quota problem: don't retry this model, move on
 
@@ -479,6 +510,8 @@ def generate(
             except ValueError as exc:
                 last_error = f"unparseable: {exc}"
                 _record(model, intent, False, elapsed, last_error)
+                if attempt + 1 == PARSE_ATTEMPTS_PER_MODEL:
+                    _note_failure(model)
                 log.warning(
                     "model %s returned unparseable JSON (attempt %d/%d)",
                     model, attempt + 1, PARSE_ATTEMPTS_PER_MODEL,
@@ -488,6 +521,8 @@ def generate(
             if validate is not None and not validate(parsed):
                 last_error = "parsed but failed validation"
                 _record(model, intent, False, elapsed, last_error)
+                if attempt + 1 == PARSE_ATTEMPTS_PER_MODEL:
+                    _note_failure(model)
                 log.warning(
                     "model %s returned JSON without the goods (attempt %d/%d)",
                     model, attempt + 1, PARSE_ATTEMPTS_PER_MODEL,
@@ -495,6 +530,7 @@ def generate(
                 continue
 
             _record(model, intent, True, elapsed, None)
+            _note_success(model)
             return parsed
 
     raise LLMError(last_error)

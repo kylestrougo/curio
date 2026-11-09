@@ -152,6 +152,7 @@ badly. Sequential on purpose; parallel benchmarking just measures rate limits.
 **Keeping the chain optimal by itself**
 ```bash
 .venv/bin/flask tune-chain --dry-run    # what it would do
+.venv/bin/flask set-chain a/x:free,b/y:free   # set it by hand when you know better
 ```
 `crontab.example` runs this daily. It ranks models from `model_stats` — the
 production record of every real call — keeping models with a decent success

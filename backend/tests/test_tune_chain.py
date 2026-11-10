@@ -220,7 +220,7 @@ class TestRateLimitsAreNotEvidence:
 
         res = run(app)
 
-        assert res.exit_code == 1  # a alone is not a chain
+        assert res.exit_code == 0 and "no change" in res.output   # a alone stays; x earned nothing
         with app.app_context():
             assert get_chain() == ["a:free"]
 
@@ -240,7 +240,7 @@ class TestRateLimitsAreNotEvidence:
         res = run(app)
 
         assert probes.calls == ["b:free"]
-        assert res.exit_code == 1  # b stayed two calls short of a verdict
+        assert res.exit_code == 0 and "no change" in res.output   # b stayed two calls short of a verdict
         with app.app_context():
             assert get_chain() == ["a:free"]
 
@@ -283,8 +283,8 @@ class TestRestraint:
 
         res = run(app)
 
-        assert res.exit_code == 1
-        assert "leaving the chain alone" in res.output
+        # the probe made a eligible (3 calls, 2 ok); it is the chain already
+        assert res.exit_code == 0 and "no change" in res.output
         with app.app_context():
             assert get_chain() == ["a:free"]
 
@@ -382,3 +382,54 @@ class TestProbes:
         assert res.exit_code == 0
         with app.app_context():
             assert get_chain() == ["a:free", "b:free"]
+
+
+class TestTheNovemberIncident:
+    """The Pi on 2026-11-09: chain head retired (404 on every call), the backup failing
+    most calls, and one newcomer with a short clean record. Under the two-model rule the
+    tuner declared the evidence too thin and left the dead head in place."""
+
+    def test_thin_evidence_still_evicts_the_dead_and_promotes_the_proven(
+        self, app, catalogue, probes
+    ):
+        with app.app_context():
+            set_config_json(CONFIG_KEY_CHAIN, ["laguna:free", "xing:free"])
+            seed("laguna:free", fails=8, hours_ago=2)
+            seed("xing:free", ok=4, fails=14, latency=1000, hours_ago=2)   # 22%: not eligible, not dead
+            seed("nemotron:free", ok=3, latency=9000, hours_ago=2)         # the one proven model
+        catalogue([])
+        probes({})
+
+        res = run(app)
+
+        assert res.exit_code == 0
+        with app.app_context():
+            assert get_chain() == ["nemotron:free", "xing:free"]
+
+    def test_a_dead_chain_with_no_proof_at_all_is_left_alone(self, app, catalogue, probes):
+        # Nothing qualifies and every incumbent is dead: an empty chain would make every
+        # tap fail, so the tuner still refuses and says so.
+        with app.app_context():
+            set_config_json(CONFIG_KEY_CHAIN, ["dead:free"])
+            seed("dead:free", fails=4, hours_ago=2)
+        catalogue([])
+        probes({"dead:free": "HTTP 429: slow down"})
+
+        res = run(app)
+
+        assert res.exit_code == 1 and "leaving the chain alone" in res.output
+        with app.app_context():
+            assert get_chain() == ["dead:free"]
+
+
+class TestSetChain:
+    def test_sets_and_echoes(self, app):
+        res = app.test_cli_runner().invoke(cli_mod.set_chain_command, ["nvidia/n:free, cohere/c:free"])
+        assert res.exit_code == 0, res.output
+        assert "now:  nvidia/n:free → cohere/c:free" in res.output
+        with app.app_context():
+            assert get_chain() == ["nvidia/n:free", "cohere/c:free"]
+
+    def test_refuses_nonsense(self, app):
+        assert app.test_cli_runner().invoke(cli_mod.set_chain_command, ["notamodel"]).exit_code != 0
+        assert app.test_cli_runner().invoke(cli_mod.set_chain_command, [" , "]).exit_code != 0

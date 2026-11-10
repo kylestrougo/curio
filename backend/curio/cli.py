@@ -311,10 +311,17 @@ def _rank_chain(stats: dict, recent: dict, current: list, top: int) -> list | No
             continue
         bonus = TUNE_INCUMBENT_BONUS if model in current else 1.0
         eligible.append((p50 * bonus, model))
-    if len(eligible) < 2:
-        # One model is not a chain, and an empty one makes every tap fail.
-        return None
     eligible.sort()
+    if len(eligible) < 2:
+        # Too little proof to build a fresh chain. The old rule left the chain alone,
+        # which is how a 404 head and a failing backup kept their slots for days in
+        # 2026-11: the evidence was thinnest exactly when the chain was worst. Now the
+        # proven dead are evicted from the incumbents and whatever did qualify goes in
+        # front; the rest keep their places. None only when nothing at all would remain.
+        dead = {m for m, r in recent.items() if r["calls"] >= TUNE_MIN_CALLS and r["ok"] == 0}
+        kept = [m for m in current if m not in dead]
+        promoted = [m for _, m in eligible if m not in kept]
+        return (promoted + kept) or None
     return [m for _, m in eligible[:top]]
 
 
@@ -425,6 +432,32 @@ def tune_chain_command(top, window_hours, dry_run):
         return
     set_config_json(CONFIG_KEY_CHAIN, new)
     click.echo(f"chain updated: {' → '.join(new)}")
+
+
+@click.command("set-chain")
+@click.argument("models")
+@with_appcontext
+def set_chain_command(models):
+    """Set the model chain by hand: a comma-separated list, first is tried first.
+
+    For the day the tuner's evidence is thin and you know better (another app on the
+    same account has a record for a model Curio has never tried). The tuner may still
+    reorder it tomorrow from what it then knows.
+    """
+    from .llm import CONFIG_KEY_CHAIN, reset_process_memory, set_config_json
+
+    chain = [m.strip() for m in models.split(",") if m.strip()]
+    if not chain:
+        raise click.UsageError("give at least one model id, comma-separated")
+    bad = [m for m in chain if "/" not in m]
+    if bad:
+        raise click.UsageError(f"not OpenRouter model ids (want provider/name): {', '.join(bad)}")
+    before = get_chain()
+    set_config_json(CONFIG_KEY_CHAIN, chain)
+    reset_process_memory()
+    click.echo(f"was:  {' → '.join(before) or '(empty)'}")
+    click.echo(f"now:  {' → '.join(chain)}")
+    click.echo("the running service picks this up on its next call; no restart needed")
 
 
 @click.command("tag-realms")
@@ -819,6 +852,7 @@ def init_app(app) -> None:
     app.cli.add_command(bench_models_command)
     app.cli.add_command(refresh_chain_command)
     app.cli.add_command(tune_chain_command)
+    app.cli.add_command(set_chain_command)
     app.cli.add_command(tag_realms_command)
     app.cli.add_command(warm_cache_command)
     app.cli.add_command(diagnose_doors_command)

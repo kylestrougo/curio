@@ -380,3 +380,124 @@ class TestTemperature:
         with app.app_context():
             llm.generate_raw("a", "s", "u", intent="bench")
         assert bodies[0]["temperature"] == llm.INTENT_TEMPERATURE["page"]
+
+
+class TestReasoningOff:
+    """2026-11-09: every model in the chain under 50% success, the common failure
+    "empty response". Thinking models spend max_tokens on reasoning and return an
+    empty message. The request now asks OpenRouter not to think, and a reply that
+    is all reasoning is named as such instead of counted as an empty response."""
+
+    def _capture(self, app, monkeypatch, reply):
+        bodies = []
+
+        class FakeRes:
+            status_code = 200
+
+            @staticmethod
+            def json():
+                return reply
+
+        def fake_request_post(url, headers=None, json=None, timeout=None, stream=False):
+            bodies.append(json)
+            return FakeRes()
+
+        monkeypatch.setattr(llm.requests, "post", fake_request_post)
+        return bodies
+
+    def test_every_request_switches_reasoning_off_by_default(self, app, monkeypatch):
+        bodies = self._capture(app, monkeypatch, {"choices": [{"message": {"content": '{"ok": true}'}}]})
+        with app.app_context():
+            assert llm.generate("s", "u", intent="page", models=["a"]) == {"ok": True}
+        assert bodies[0]["reasoning"] == {"enabled": False}
+        assert bodies[0]["temperature"] == 0.4            # nothing else about the body changed
+
+    def test_the_switch_lets_models_think(self, app, monkeypatch):
+        bodies = self._capture(app, monkeypatch, {"choices": [{"message": {"content": '{"ok": true}'}}]})
+        app.config["OPENROUTER_REASONING"] = True
+        with app.app_context():
+            llm.generate("s", "u", intent="page", models=["a"])
+        assert "reasoning" not in bodies[0]
+
+    def test_a_reasoning_only_reply_is_named(self, app, monkeypatch):
+        self._capture(app, monkeypatch, {"choices": [{"message": {
+            "content": "", "reasoning": "Let me think about this at length..."}}]})
+        with app.app_context():
+            with pytest.raises(llm.LLMError, match="reasoning-only reply"):
+                llm._post("a", "s", "u", 100, json_mode=False)
+
+    def test_streaming_requests_carry_the_same_flag(self, app, monkeypatch):
+        bodies = []
+
+        def fake_post(url, headers=None, json=None, timeout=None, stream=False):
+            bodies.append(json)
+            raise llm.requests.ConnectionError("no network in tests")
+
+        monkeypatch.setattr(llm.requests, "post", fake_post)
+        with app.app_context():
+            with pytest.raises(Exception):
+                list(llm._post_stream("a", "s", "u", 100, None))
+        assert bodies[0]["reasoning"] == {"enabled": False} and bodies[0]["stream"] is True
+
+
+class TestLosingStreak:
+    """A model that is alive but failing stops going first (2026-11-09): the Pi's
+    backup model failed most page calls for a day and every tap paid it two
+    requests before reaching a model that worked."""
+
+    def _patch(self, monkeypatch, chain, responses):
+        calls = []
+
+        def fake_post(model, system, user, max_tokens, json_mode, temperature=None, timeout=None):
+            calls.append(model)
+            item = responses.pop(0)
+            if isinstance(item, Exception):
+                raise item
+            return item
+
+        monkeypatch.setattr(llm, "_post", fake_post)
+        monkeypatch.setattr(llm, "get_chain", lambda: list(chain))
+        return calls
+
+    def test_two_failed_calls_move_a_model_to_the_back_until_it_works(self, app, monkeypatch):
+        with app.app_context():
+            calls = self._patch(monkeypatch, ["a", "b"], [
+                "junk", "junk", '{"ok": true}',                    # call 1: a fails twice, b answers
+                llm.LLMError("HTTP 500: boom"), '{"ok": true}',    # call 2: a fails again, b answers
+                '{"ok": true}',                                     # call 3: b goes first now
+            ])
+            for _ in range(3):
+                assert llm.generate("s", "u", intent="page") == {"ok": True}
+            assert calls == ["a", "a", "b", "a", "b", "b"]
+            assert llm.chain_for("page") == ["b", "a"]
+            # one usable answer clears the streak
+            llm._note_success("a")
+            assert llm.chain_for("page") == ["a", "b"]
+
+    def test_a_single_bad_call_does_not_demote(self, app, monkeypatch):
+        with app.app_context():
+            monkeypatch.setattr(llm, "get_chain", lambda: ["a", "b"])
+            llm._note_failure("a")
+            assert llm.chain_for("page") == ["a", "b"]
+
+    def test_a_dead_model_is_skipped_and_a_streaky_one_demoted_together(self, app, monkeypatch):
+        with app.app_context():
+            monkeypatch.setattr(llm, "get_chain", lambda: ["gone", "shaky", "solid"])
+            llm._mark_dead_if_retired("gone", "HTTP 404: No endpoints found")
+            llm._note_failure("shaky"); llm._note_failure("shaky")
+            assert llm.chain_for("page") == ["solid", "shaky"]
+            llm.reset_process_memory()
+            assert llm.chain_for("page") == ["gone", "shaky", "solid"]
+
+    def test_streaming_walk_learns_too(self, app, monkeypatch):
+        with app.app_context():
+            monkeypatch.setattr(llm, "get_chain", lambda: ["shaky", "solid"])
+
+            def fake_stream(model, system, user, max_tokens, temperature, timeout=None):
+                if model == "shaky":
+                    raise llm.LLMError("HTTP 500: bad hour")
+                yield "hello"
+            monkeypatch.setattr(llm, "_post_stream", fake_stream)
+            for _ in range(2):
+                assert list(llm.generate_stream_events("s", "u", "page")) == [("status", {"attempt": 2}), ("delta", "hello")]
+            assert list(llm.generate_stream_events("s", "u", "page")) == [("delta", "hello")]

@@ -63,6 +63,11 @@ class Config:
     ).rstrip("/")
     # Sent as HTTP-Referer/X-Title; OpenRouter uses these for attribution.
     OPENROUTER_TIMEOUT = _int("OPENROUTER_TIMEOUT", 45)
+    # Reasoning models spend max_tokens on hidden thinking and hand back an
+    # empty message: 2026-11-09, every model in the chain under 50% success,
+    # the common failure "empty response". Off asks OpenRouter to skip the
+    # thinking (reasoning: {enabled: false}); set 1 to let models think.
+    OPENROUTER_REASONING = _bool("OPENROUTER_REASONING", False)
     # Hard ceiling on one generation across the WHOLE chain. Without it the
     # worst case was every model timing out in sequence — 6 attempts × 90s
     # with a user watching a spinner and a waitress thread (of 4) held the

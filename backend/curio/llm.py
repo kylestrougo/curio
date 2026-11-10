@@ -257,6 +257,27 @@ def _record(model: str, intent: str, ok: bool, latency_ms: int | None, error: st
 # ── the call ────────────────────────────────────────────────────────────
 
 
+def _body(model: str, system: str, user: str, max_tokens: int,
+          temperature: float | None) -> dict:
+    """The request body both call paths share. Reasoning is switched off
+    unless OPENROUTER_REASONING says otherwise: a thinking model burns the
+    whole max_tokens on reasoning tokens and returns an empty message, which
+    the chain then counts as a failure of a perfectly good model."""
+    body = {
+        "model": model,
+        "max_tokens": max_tokens,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+    }
+    if temperature is not None:
+        body["temperature"] = temperature
+    if not current_app.config.get("OPENROUTER_REASONING", False):
+        body["reasoning"] = {"enabled": False}
+    return body
+
+
 def _post(
     model: str,
     system: str,
@@ -271,16 +292,7 @@ def _post(
     if not key:
         raise LLMError("OPENROUTER_API_KEY is not set")
 
-    body = {
-        "model": model,
-        "max_tokens": max_tokens,
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ],
-    }
-    if temperature is not None:
-        body["temperature"] = temperature
+    body = _body(model, system, user, max_tokens, temperature)
     if json_mode:
         # Sent when we think the model supports it — but never relied upon.
         body["response_format"] = {"type": "json_object"}
@@ -303,9 +315,15 @@ def _post(
     if "error" in data and not data.get("choices"):
         raise LLMError(str(data["error"])[:200])
     try:
-        return data["choices"][0]["message"]["content"] or ""
+        message = data["choices"][0]["message"]
+        content = message["content"] or ""
     except (KeyError, IndexError, TypeError):
         raise LLMError(f"unexpected response shape: {str(data)[:200]}")
+    if not content.strip() and (message.get("reasoning") or message.get("reasoning_details")):
+        # The model thought and never answered: name it, so model-status says
+        # why instead of "empty response".
+        raise LLMError("reasoning-only reply: the model spent its tokens thinking and returned no content")
+    return content
 
 
 def _post_stream(
@@ -323,17 +341,8 @@ def _post_stream(
     if not key:
         raise LLMError("OPENROUTER_API_KEY is not set")
 
-    body = {
-        "model": model,
-        "max_tokens": max_tokens,
-        "stream": True,
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ],
-    }
-    if temperature is not None:
-        body["temperature"] = temperature
+    body = _body(model, system, user, max_tokens, temperature)
+    body["stream"] = True
 
     res = requests.post(
         f"{cfg['OPENROUTER_BASE']}/chat/completions",

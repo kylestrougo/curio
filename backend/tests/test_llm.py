@@ -382,6 +382,64 @@ class TestTemperature:
         assert bodies[0]["temperature"] == llm.INTENT_TEMPERATURE["page"]
 
 
+class TestReasoningOff:
+    """2026-11-09: every model in the chain under 50% success, the common failure
+    "empty response". Thinking models spend max_tokens on reasoning and return an
+    empty message. The request now asks OpenRouter not to think, and a reply that
+    is all reasoning is named as such instead of counted as an empty response."""
+
+    def _capture(self, app, monkeypatch, reply):
+        bodies = []
+
+        class FakeRes:
+            status_code = 200
+
+            @staticmethod
+            def json():
+                return reply
+
+        def fake_request_post(url, headers=None, json=None, timeout=None, stream=False):
+            bodies.append(json)
+            return FakeRes()
+
+        monkeypatch.setattr(llm.requests, "post", fake_request_post)
+        return bodies
+
+    def test_every_request_switches_reasoning_off_by_default(self, app, monkeypatch):
+        bodies = self._capture(app, monkeypatch, {"choices": [{"message": {"content": '{"ok": true}'}}]})
+        with app.app_context():
+            assert llm.generate("s", "u", intent="page", models=["a"]) == {"ok": True}
+        assert bodies[0]["reasoning"] == {"enabled": False}
+        assert bodies[0]["temperature"] == 0.4            # nothing else about the body changed
+
+    def test_the_switch_lets_models_think(self, app, monkeypatch):
+        bodies = self._capture(app, monkeypatch, {"choices": [{"message": {"content": '{"ok": true}'}}]})
+        app.config["OPENROUTER_REASONING"] = True
+        with app.app_context():
+            llm.generate("s", "u", intent="page", models=["a"])
+        assert "reasoning" not in bodies[0]
+
+    def test_a_reasoning_only_reply_is_named(self, app, monkeypatch):
+        self._capture(app, monkeypatch, {"choices": [{"message": {
+            "content": "", "reasoning": "Let me think about this at length..."}}]})
+        with app.app_context():
+            with pytest.raises(llm.LLMError, match="reasoning-only reply"):
+                llm._post("a", "s", "u", 100, json_mode=False)
+
+    def test_streaming_requests_carry_the_same_flag(self, app, monkeypatch):
+        bodies = []
+
+        def fake_post(url, headers=None, json=None, timeout=None, stream=False):
+            bodies.append(json)
+            raise llm.requests.ConnectionError("no network in tests")
+
+        monkeypatch.setattr(llm.requests, "post", fake_post)
+        with app.app_context():
+            with pytest.raises(Exception):
+                list(llm._post_stream("a", "s", "u", 100, None))
+        assert bodies[0]["reasoning"] == {"enabled": False} and bodies[0]["stream"] is True
+
+
 class TestLosingStreak:
     """A model that is alive but failing stops going first (2026-11-09): the Pi's
     backup model failed most page calls for a day and every tap paid it two

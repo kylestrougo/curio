@@ -447,10 +447,12 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .isle.fog:hover .isle-land, .isle.fog:focus .isle-land{fill:rgba(62,92,118,.06);
   stroke:rgba(62,92,118,.55);}
 .isle-name{font-family:'Newsreader',serif; font-size:15px; fill:var(--ink);
-  text-anchor:middle; pointer-events:none;}
+  text-anchor:middle; pointer-events:none;
+  paint-order:stroke; stroke:var(--paper); stroke-width:3px; stroke-linejoin:round;}
 .isle.fog .isle-name{fill:var(--ink-soft); font-style:italic; opacity:.8;}
 .isle-count{font-family:'Inter',sans-serif; font-size:10.5px; letter-spacing:.4px;
-  fill:var(--brass); text-anchor:middle; pointer-events:none;}
+  fill:var(--brass); text-anchor:middle; pointer-events:none;
+  paint-order:stroke; stroke:var(--paper); stroke-width:2.5px; stroke-linejoin:round;}
 .isle-count.unexplored{fill:var(--ink-soft); opacity:.75;}
 .isle-dot{pointer-events:none; opacity:.9;}
 .isle-dot.topic{fill:var(--green);} .isle-dot.fact{fill:var(--slate);}

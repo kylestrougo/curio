@@ -63,17 +63,29 @@ function islePath(cx, cy, rx, ry, seed) {
 }
 
 // Scatter a realm's pages inside its island, seeded per page so each dot
-// keeps its spot for good.
-function scatterDots(isle, pages) {
+// keeps its spot for good. The island's name and its "N doors" count are
+// text the dots must not sit on: redraw from the same seeded stream until
+// the point clears both bands (names span the island, so the name band is
+// full-width), and failing that, tuck the dot just below the name.
+function scatterDots(isle, pages, nameTop, nameBot) {
+  const countTop = isle.cy + isle.ry - 26;
   return pages.slice(0, MAX_DOTS).map((p) => {
     const rnd = mulberry(p.id * 2654435761);
-    const a = rnd() * Math.PI * 2;
-    const r = 0.25 + Math.sqrt(rnd()) * 0.45;
-    return {
-      page: p,
-      x: isle.cx + Math.cos(a) * isle.rx * r,
-      y: isle.cy + Math.sin(a) * isle.ry * r + 8, // nudged under the name
-    };
+    let x = isle.cx;
+    let y = nameBot + 8;
+    for (let tries = 0; tries < 8; tries++) {
+      const a = rnd() * Math.PI * 2;
+      const r = 0.25 + Math.sqrt(rnd()) * 0.45;
+      const px = isle.cx + Math.cos(a) * isle.rx * r;
+      const py = isle.cy + Math.sin(a) * isle.ry * r + 8;
+      if ((py < nameTop || py > nameBot) && py < countTop) {
+        x = px;
+        y = py;
+        break;
+      }
+      x = px; // keep the last x even when falling back to the tucked y
+    }
+    return { page: p, x, y };
   });
 }
 
@@ -120,7 +132,14 @@ function Isle({ entry, onTap }) {
     () => islePath(isle.cx, isle.cy, isle.rx, isle.ry, entry.realm.length * 7349 + 11),
     [entry.realm, isle]
   );
-  const dots = useMemo(() => (visited ? scatterDots(isle, entry.pages) : []), [visited, isle, entry.pages]);
+  const lines = nameLines(entry.name);
+  const labelY = isle.cy - (lines.length > 1 ? 16 : 8);
+  const nameTop = labelY - 14;
+  const nameBot = labelY + (lines.length - 1) * 15 + 6;
+  const dots = useMemo(
+    () => (visited ? scatterDots(isle, entry.pages, nameTop, nameBot) : []),
+    [visited, isle, entry.pages, nameTop, nameBot]
+  );
   // Mini-trails: when a dot's page was opened from another dot on this same
   // island, a faint thread joins them — the island remembers its journeys.
   const threads = useMemo(() => {
@@ -132,8 +151,6 @@ function Isle({ entry, onTap }) {
         return { key: d.page.id, d: `M ${p.x} ${p.y} Q ${(p.x + d.x) / 2 + 4} ${(p.y + d.y) / 2 - 4} ${d.x} ${d.y}` };
       });
   }, [dots]);
-  const lines = nameLines(entry.name);
-  const labelY = isle.cy - (lines.length > 1 ? 16 : 8);
   return (
     <g
       className={'isle' + (visited ? ' visited ' + tierOf(entry.count) : ' fog')}

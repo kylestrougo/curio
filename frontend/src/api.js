@@ -219,8 +219,9 @@ export async function streamPage(body, onChunk, onStatus) {
 // Seeds load in the background and fail silently into the static pool, so a
 // single attempt: camping on retries would hammer the free tier with nothing
 // user-visible at stake.
-export function generateSeeds({ count = 4, exclude = [] } = {}) {
-  return generate('/api/seeds', { count, exclude }, 1);
+export function generateSeeds({ count = 4, exclude = [], realm = null } = {}) {
+  // `realm` narrows the deal to one atlas territory ("open doors here").
+  return generate('/api/seeds', realm ? { count, exclude, realm } : { count, exclude }, 1);
 }
 
 // → { seeds: [{label, type}] } — anchored to the signed-in user's saved
@@ -270,6 +271,11 @@ export function logout() {
 }
 
 // ── Persistence (signed-in only) ─────────────────────────────
+
+// → { realms: [{realm, name, count, pages:[{id,kind,title,blurb,buttons,visits,createdAt}]}], untagged }
+export function getAtlas() {
+  return request('/api/atlas');
+}
 
 export function listWanders() {
   return request('/api/wanders');

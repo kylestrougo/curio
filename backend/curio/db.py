@@ -63,6 +63,10 @@ def init_db() -> None:
     _ensure_column(db, "email_prefs", "timezone", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(db, "page_cache", "terms_json", "TEXT NOT NULL DEFAULT '[]'")
     _ensure_column(db, "wanders", "recap_saved", "INTEGER NOT NULL DEFAULT 0")
+    # The atlas realm tag. NULL means untagged: the page waits for the
+    # nightly tag-realms backfill rather than guessing a territory.
+    _ensure_column(db, "pages", "realm", "TEXT")
+    _ensure_column(db, "page_cache", "realm", "TEXT")
     # One-time data migrations, each behind a claimed flag (see _once).
     if _once(db, "migrated:email_on_by_default"):
         # Emails became opt-out: flip everyone on once, move the untouched

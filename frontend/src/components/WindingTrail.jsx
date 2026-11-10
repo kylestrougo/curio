@@ -54,7 +54,9 @@ function curve(a, b) {
   return `M ${a.x} ${a.y} C ${a.x} ${a.y + lead}, ${b.x} ${b.y - lead}, ${b.x} ${b.y}`;
 }
 
-export default function WindingTrail({ nodes, currentId, onTap }) {
+// `quiet` drops the "fresh start" captions — for fields of unconnected stops
+// (the atlas territory view) where every dot would otherwise claim one.
+export default function WindingTrail({ nodes, currentId, onTap, quiet }) {
   const flat = flatten(nodes);
 
   // The curve needs real pixels; measure the container and redo on resize.
@@ -158,7 +160,7 @@ export default function WindingTrail({ nodes, currentId, onTap }) {
                 <span className={'tdot ' + (n.kind || 'topic')} />
                 <span className="wtxt">
                   <span className="wlbl">{n.title}</span>
-                  {n.parentId == null && flat[0] !== n && (
+                  {!quiet && n.parentId == null && flat[0] !== n && (
                     <span className="svia">↳ a fresh start</span>
                   )}
                   {here && <span className="shere">you are here</span>}

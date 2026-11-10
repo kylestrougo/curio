@@ -13,6 +13,7 @@ from flask import Blueprint, Response, jsonify, request, stream_with_context
 from flask_login import current_user, login_required
 
 from . import pagecache, prompts
+from .realms import REALMS, REALM_DOMAINS, valid_realm
 from .db import execute, get_db, query
 from .llm import LLMError, generate, generate_stream, generate_stream_events
 from .ratelimit import check_and_count_generation, refund_generation
@@ -162,8 +163,11 @@ def seeds():
     # and 20 labels stopped covering that once the client started remembering
     # everything it had dealt.
     exclude = _clean_list(data.get("exclude"), limit=40, item_limit=160)
+    # The atlas's "open doors in this territory": same dealing, narrower map.
+    realm = valid_realm(data.get("realm"))
+    domains = REALM_DOMAINS[realm] if realm else None
 
-    system, user = prompts.seeds(count, exclude)
+    system, user = prompts.seeds(count, exclude, domains=domains)
     parsed, error = _generate(
         system, user, "seeds", validate=lambda p: _normalise_seeds(p.get("seeds"))
     )
@@ -258,13 +262,14 @@ def page():
     if not blurb:
         return _err("generation_failed", "The page came back empty. Try again.", 502)
     terms = _normalise_terms(parsed.get("terms"), blurb, title)
+    realm = valid_realm(parsed.get("realm"))
     if not surprise:
         # Cached pages ignore the path context ("do not repeat recent steps"),
         # so a hit's buttons may point somewhere already visited. Accepted:
         # the page for a label is coherent from any approach, and keying on
         # path would gut the hit rate this exists for.
-        pagecache.store_page(label, kind, title, blurb, buttons, terms)
-    return jsonify({"title": title, "blurb": blurb, "buttons": buttons, "terms": terms})
+        pagecache.store_page(label, kind, title, blurb, buttons, terms, realm=realm)
+    return jsonify({"title": title, "blurb": blurb, "buttons": buttons, "terms": terms, "realm": realm})
 
 
 @bp.post("/more")
@@ -577,11 +582,12 @@ def page_stream():
             yield f"event: error\ndata: {json.dumps('The page came back empty. Try again.')}\n\n"
             return
         terms = _normalise_terms(parsed.get("terms"), blurb, title)
+        realm = valid_realm(parsed.get("realm"))
         if not surprise:
-            pagecache.store_page(label, kind, title, blurb, buttons, terms)
+            pagecache.store_page(label, kind, title, blurb, buttons, terms, realm=realm)
         yield (
             "event: done\n"
-            f"data: {json.dumps({'title': title, 'blurb': blurb, 'buttons': buttons, 'terms': terms})}\n\n"
+            f"data: {json.dumps({'title': title, 'blurb': blurb, 'buttons': buttons, 'terms': terms, 'realm': realm})}\n\n"
         )
 
     return Response(
@@ -633,6 +639,7 @@ def _page_json(row) -> dict:
         "more": _load(row["more_json"], []),
         "qa": _load(row["qa_json"], []),
         "buttons": _load(row["buttons_json"], []),
+        "realm": row["realm"],
         "createdAt": row["created_at"],
     }
 
@@ -642,6 +649,73 @@ def _own_wander(wander_id: int):
         "SELECT * FROM wanders WHERE id = ? AND user_id = ?",
         (wander_id, current_user.id),
         one=True,
+    )
+
+
+ATLAS_PAGES_PER_REALM = 48  # the map shows this many dots a territory, newest first
+
+
+@bp.get("/atlas")
+@login_required
+def atlas():
+    """The all-time map: every page this user has read, grouped by realm.
+
+    Repeat visits to the same title collapse into one dot that remembers how
+    often it was opened — a map dotted with twelve copies of the same door
+    reads as noise, not travel. Every realm is returned, visited or not, so
+    the client's fog is just `count == 0`. Untagged pages (born before the
+    realm field, or from a model that skipped it) are counted but not placed;
+    the nightly tag-realms backfill files them."""
+    rows = query(
+        "SELECT p.id, p.kind, p.title, p.blurb, p.realm, p.buttons_json, p.created_at "
+        "FROM pages p JOIN wanders w ON w.id = p.wander_id "
+        "WHERE w.user_id = ? ORDER BY p.id DESC",
+        (current_user.id,),
+    )
+
+    def _buttons(raw):
+        try:
+            loaded = json.loads(raw)
+            return loaded if isinstance(loaded, list) else []
+        except (ValueError, TypeError):
+            return []
+
+    by_realm = {r: [] for r in REALMS}
+    seen = {}  # lower(title) -> the page dict that already holds its dot
+    untagged = 0
+    for row in rows:
+        key = row["title"].strip().lower()
+        if key in seen:
+            seen[key]["visits"] += 1
+            continue
+        if row["realm"] not in REALMS:
+            untagged += 1
+            continue
+        page = {
+            "id": row["id"],
+            "kind": row["kind"],
+            "title": row["title"],
+            "blurb": row["blurb"],
+            "buttons": _buttons(row["buttons_json"]),
+            "visits": 1,
+            "createdAt": row["created_at"],
+        }
+        seen[key] = page
+        by_realm[row["realm"]].append(page)
+
+    return jsonify(
+        {
+            "realms": [
+                {
+                    "realm": realm,
+                    "name": name,
+                    "count": len(by_realm[realm]),
+                    "pages": by_realm[realm][:ATLAS_PAGES_PER_REALM],
+                }
+                for realm, name in REALMS.items()
+            ],
+            "untagged": untagged,
+        }
     )
 
 
@@ -753,10 +827,11 @@ def append_page(wander_id: int):
         """
         INSERT INTO pages
             (wander_id, parent_id, client_node_id, parent_client_node_id,
-             kind, title, blurb, buttons_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             kind, title, blurb, buttons_json, realm)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(wander_id, client_node_id) WHERE client_node_id IS NOT NULL DO UPDATE SET
-            title = excluded.title, blurb = excluded.blurb, buttons_json = excluded.buttons_json
+            title = excluded.title, blurb = excluded.blurb, buttons_json = excluded.buttons_json,
+            realm = COALESCE(excluded.realm, realm)
         """,
         (
             wander_id,
@@ -767,6 +842,7 @@ def append_page(wander_id: int):
             title,
             _clean_text(data.get("blurb"), 4000),
             json.dumps(_normalise_buttons(data.get("buttons"))),
+            valid_realm(data.get("realm")),
         ),
     )
     # On the UPDATE path lastrowid isn't the row we want — look it up.

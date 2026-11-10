@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS pages (
     more_json             TEXT NOT NULL DEFAULT '[]',
     qa_json               TEXT NOT NULL DEFAULT '[]',
     buttons_json          TEXT NOT NULL DEFAULT '[]',
+    realm                 TEXT,                  -- atlas territory; NULL = untagged, backfilled nightly
     created_at            TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_pages_wander ON pages(wander_id, id);
@@ -129,6 +130,7 @@ CREATE TABLE IF NOT EXISTS page_cache (
     blurb        TEXT NOT NULL,
     buttons_json TEXT NOT NULL,
     terms_json   TEXT NOT NULL DEFAULT '[]',    -- tap-to-wander terms inside the blurb
+    realm        TEXT,                           -- atlas territory tag, rides along with the page
     model        TEXT,                           -- NULL when the live path didn't note it
     hits         INTEGER NOT NULL DEFAULT 0,
     created_at   TEXT NOT NULL DEFAULT (datetime('now'))

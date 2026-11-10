@@ -89,7 +89,7 @@ function readDealtCache() {
 export function useWander(user) {
   const signedIn = !!(user && user.id != null);
 
-  const [view, setView] = useState('home'); // home | page | saved | map | recap | auth | settings | admin
+  const [view, setView] = useState('home'); // home | page | saved | map | atlas | recap | auth | settings | admin
   const [trail, setTrail] = useState([]); // current linear path (page objects)
   const [seeds, setSeeds] = useState(() => {
     // Instant first paint, avoiding doors remembered from past visits. If the
@@ -343,6 +343,7 @@ export function useWander(user) {
             title: page.title,
             blurb: page.blurb,
             buttons: page.buttons,
+            realm: page.realm,
           })
           .then((r) => {
             attachServerId(page.nodeId, r.id);
@@ -656,6 +657,7 @@ export function useWander(user) {
         blurb: j.blurb || '',
         buttons: (j.buttons || []).slice(0, 5),
         terms: (j.terms || []).slice(0, 4),
+        realm: j.realm || null, // atlas territory, tagged at generation
       };
       visitedRef.current.push(page);
       setTrail((t) => (resetTo !== null ? [page] : [...t, page]));

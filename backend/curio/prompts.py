@@ -11,6 +11,12 @@ is not to be casually rewritten.
 
 import random
 
+from .realms import REALMS
+
+# For the page shape and the tagger: "history"|"cosmos"|... built from the
+# one vocabulary, so the prompt can never drift from what the server accepts.
+_REALM_CHOICES = "|".join(f'"{r}"' for r in REALMS)
+
 PERSONA = (
     "You are Curio, the knowledge engine behind a curiosity app. The user explores by tapping. "
     "You are accurate and never invent facts. You write for a curious, intelligent adult and prize "
@@ -31,7 +37,11 @@ _PAGE_SHAPE = (
     _JSON_RULE + "Shaped exactly: "
     '{"title": string, "blurb": 2 vivid accurate sentences totaling under 45 words, '
     '"buttons":[{"label": short enticing text max 8 words, "type":"fact"|"question"|"topic"}], '
-    '"terms":[2-4 strings]}. '
+    '"terms":[2-4 strings], '
+    # The atlas tag, picked in the same breath as the page is written — one
+    # extra field, never an extra call. The server validates it; anything
+    # off-list is dropped and the page waits for the nightly backfill.
+    f'"realm": {_REALM_CHOICES} — the realm of knowledge this page belongs to}}. '
     "Return exactly 5 buttons that are a lively mix of surprising facts, provocative open questions, "
     "and adjacent topics worth wandering into. "
     # Terms become tap-to-wander links inside the blurb. The server drops any
@@ -131,15 +141,28 @@ _ONE_INTEREST_PER_DOOR = (
 )
 
 
-def seeds(count: int, exclude: list[str], rng=None) -> tuple[str, str]:
-    """Doors for the home screen.
+def seeds(count: int, exclude: list[str], rng=None, domains: list[str] | None = None) -> tuple[str, str]:
+    """Doors for the home screen — or, with `domains`, for one atlas realm.
 
     `rng` exists for the tests — pass a seeded random.Random to make the domain
     and angle draw reproducible. Production passes nothing and gets a fresh
     draw per call, which is the entire point of this function.
+
+    `domains` narrows the draw to a realm's own territory (the atlas's
+    "open doors here"); when it has fewer entries than doors asked for, the
+    same domain may anchor more than one door, each still its own subject.
     """
     rng = rng or random
-    picked = rng.sample(_DOMAINS, min(count, len(_DOMAINS)))
+    pool = domains if domains else _DOMAINS
+    if count <= len(pool):
+        picked = rng.sample(pool, count)
+    else:
+        picked = []
+        while len(picked) < count:
+            round_ = list(pool)
+            rng.shuffle(round_)
+            picked.extend(round_)
+        picked = picked[:count]
     angle = rng.choice(_ANGLES)
 
     system = (
@@ -252,6 +275,26 @@ def ask_prose(title: str, said: str, question: str) -> tuple[str, str]:
         "If you do not know, say so plainly instead of guessing. " + _MARK_TERMS
     )
     return system, f'Page: "{title}".\nPage says: {said}\nFollow-up question: {question}'
+
+
+def tag_realms(items: list[tuple[int, str]]) -> tuple[str, str]:
+    """File a batch of existing pages into atlas realms — the nightly backfill.
+
+    One call tags a whole batch: pages that predate the realm field (or whose
+    model skipped it) get their territory here, by title. Classification is
+    the one task small free models do reliably, so this is cheap and safe to
+    run from cron.
+    """
+    system = (
+        PERSONA
+        + " Classify encyclopedia page titles into realms of knowledge. "
+        f"The only realms are: {_REALM_CHOICES}. "
+        "Pick the single best realm for each title. "
+        + _JSON_RULE
+        + '{"realms": {"<id>": "<realm>", ...}} with one entry per given id.'
+    )
+    lines = "\n".join(f"{pid}: {title}" for pid, title in items)
+    return system, f"Classify these pages:\n{lines}"
 
 
 def recap(path: list[str]) -> tuple[str, str]:

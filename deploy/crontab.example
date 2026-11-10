@@ -36,6 +36,11 @@ FLASK=/home/io/curio/backend/.venv/bin/flask
 # Daily, at an hour nobody is reading.
 40 4 * * * cd $CURIO && $FLASK tune-chain >> /home/io/curio/logs/chain.log 2>&1
 
+# File pages that predate the atlas (or whose model skipped the tag) into
+# their realms, a few batches a night, newest first. One LLM call per ~20
+# titles; once the backlog is cleared this is usually a no-op.
+20 5 * * * cd $CURIO && $FLASK tag-realms >> /home/io/curio/logs/atlas.log 2>&1
+
 # Pre-generate pages for starter doors that aren't cached yet, so a visitor's
 # first tap opens instantly. Sequential, small, and at a quiet hour: the cost
 # is OpenRouter free-tier calls (never user quota), and the page cache TTL

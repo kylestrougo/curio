@@ -7,6 +7,7 @@ import Home from './views/Home.jsx';
 import Page from './views/Page.jsx';
 import Saved from './views/Saved.jsx';
 import TrailMap from './views/TrailMap.jsx';
+import Atlas from './views/Atlas.jsx';
 import Recap from './views/Recap.jsx';
 import Auth from './views/Auth.jsx';
 import Settings from './views/Settings.jsx';
@@ -58,6 +59,7 @@ export default function App() {
         {resolved === 'page' && <Page w={w} />}
         {resolved === 'saved' && <Saved w={w} />}
         {resolved === 'map' && <TrailMap w={w} />}
+        {resolved === 'atlas' && <Atlas w={w} />}
         {resolved === 'recap' && <Recap w={w} />}
         {resolved === 'auth' && (
           <Auth

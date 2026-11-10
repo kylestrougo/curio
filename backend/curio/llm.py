@@ -95,6 +95,7 @@ INTENT_TEMPERATURE = {
     "topical_seeds": 0.9,
     "bench": 0.4,
     "admin_test": 0.4,
+    "tag": 0.2,  # atlas backfill is classification; variety is the enemy
 }
 
 

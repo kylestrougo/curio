@@ -427,6 +427,55 @@ def tune_chain_command(top, window_hours, dry_run):
     click.echo(f"chain updated: {' → '.join(new)}")
 
 
+@click.command("tag-realms")
+@click.option("--limit", type=int, default=60, help="Most pages to tag in one run.")
+@click.option("--batch", type=int, default=20, help="Pages per LLM call.")
+@with_appcontext
+def tag_realms_command(limit, batch):
+    """File untagged pages into atlas realms. Intended for nightly cron.
+
+    Pages born before the realm field — or whose model skipped it — carry
+    NULL and sit off the atlas. This classifies them in batches, one LLM
+    call per `batch` titles, newest first so the map fills in with what the
+    user actually remembers reading. Off-list answers are simply left
+    untagged for tomorrow's run; a wrong guess would put a dot on the wrong
+    continent, which is worse than fog.
+    """
+    from .llm import LLMError, generate
+    from .realms import valid_realm
+
+    rows = query(
+        "SELECT id, title FROM pages WHERE realm IS NULL ORDER BY id DESC LIMIT ?",
+        (int(limit),),
+    )
+    if not rows:
+        click.echo("nothing untagged — the atlas is current")
+        return
+
+    tagged = skipped = 0
+    for start in range(0, len(rows), max(1, int(batch))):
+        chunk = [(r["id"], r["title"]) for r in rows[start : start + batch]]
+        ids = {str(pid) for pid, _ in chunk}
+        system, user = prompts.tag_realms(chunk)
+        try:
+            parsed = generate(
+                system, user, intent="tag",
+                validate=lambda p: isinstance(p.get("realms"), dict) and p["realms"],
+            )
+        except LLMError as exc:
+            click.echo(f"batch failed ({exc}) — leaving the rest for tomorrow")
+            break
+        for pid, realm in parsed["realms"].items():
+            realm = valid_realm(realm)
+            if str(pid) not in ids or realm is None:
+                skipped += 1
+                continue
+            execute("UPDATE pages SET realm = ? WHERE id = ? AND realm IS NULL", (realm, int(pid)))
+            tagged += 1
+    click.echo(f"tagged {tagged} page(s); {skipped} answer(s) unusable; "
+               f"{max(0, len(rows) - tagged)} still uncharted")
+
+
 @click.command("warm-cache")
 @click.option("--limit", type=int, default=12, help="Most doors to generate in one run.")
 @with_appcontext
@@ -770,6 +819,7 @@ def init_app(app) -> None:
     app.cli.add_command(bench_models_command)
     app.cli.add_command(refresh_chain_command)
     app.cli.add_command(tune_chain_command)
+    app.cli.add_command(tag_realms_command)
     app.cli.add_command(warm_cache_command)
     app.cli.add_command(diagnose_doors_command)
     app.cli.add_command(bench_experiments_command)

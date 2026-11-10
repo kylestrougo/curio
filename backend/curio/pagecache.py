@@ -38,7 +38,7 @@ def cache_key(label: str, kind: str) -> str:
 def get_page(label: str, kind: str) -> dict | None:
     """The cached page for this tap, or None. Counts the hit, best-effort."""
     row = query(
-        "SELECT label, kind, title, blurb, buttons_json, terms_json "
+        "SELECT label, kind, title, blurb, buttons_json, terms_json, realm "
         "FROM page_cache WHERE cache_key = ?",
         (cache_key(label, kind),),
         one=True,
@@ -64,7 +64,13 @@ def get_page(label: str, kind: str) -> dict | None:
         )
     except Exception:  # pragma: no cover - bookkeeping only
         log.warning("cache hit-count update failed for %r", label)
-    return {"title": row["title"], "blurb": row["blurb"], "buttons": buttons, "terms": terms}
+    return {
+        "title": row["title"],
+        "blurb": row["blurb"],
+        "buttons": buttons,
+        "terms": terms,
+        "realm": row["realm"],
+    }
 
 
 def store_page(
@@ -75,14 +81,15 @@ def store_page(
     buttons: list,
     terms: list | None = None,
     model: str | None = None,
+    realm: str | None = None,
 ) -> None:
     execute(
-        "INSERT INTO page_cache (cache_key, label, kind, title, blurb, buttons_json, terms_json, model) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+        "INSERT INTO page_cache (cache_key, label, kind, title, blurb, buttons_json, terms_json, model, realm) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(cache_key) DO UPDATE SET "
         "title = excluded.title, blurb = excluded.blurb, "
         "buttons_json = excluded.buttons_json, terms_json = excluded.terms_json, "
-        "model = excluded.model, created_at = datetime('now')",
+        "model = excluded.model, realm = excluded.realm, created_at = datetime('now')",
         (
             cache_key(label, kind),
             label.strip(),
@@ -92,6 +99,7 @@ def store_page(
             json.dumps(buttons),
             json.dumps(terms or []),
             model,
+            realm,
         ),
     )
 

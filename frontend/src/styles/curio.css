@@ -433,3 +433,30 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 @media (prefers-reduced-motion:reduce){
   .wait-card,.wait-card .wc-blank,.wait-card .wc-hint{animation:none;}
 }
+
+/* ── the atlas: eight territories, fog over the unvisited ─────────────── */
+.atlas{animation:fade .35s ease both;}
+.atlas-map{display:block; width:100%; height:auto; margin-top:14px;}
+.isle{cursor:pointer; outline:none;}
+.isle-land{fill:rgba(169,120,31,.07); stroke:rgba(169,120,31,.55); stroke-width:1.6;
+  transition:fill .15s ease, stroke .15s ease;}
+.isle.visited:hover .isle-land, .isle.visited:focus .isle-land{fill:rgba(169,120,31,.14);}
+/* unexplored land sits under fog: a faint dashed coastline, barely inked */
+.isle.fog .isle-land{fill:rgba(28,43,58,.025); stroke:rgba(62,92,118,.35);
+  stroke-dasharray:5 6;}
+.isle.fog:hover .isle-land, .isle.fog:focus .isle-land{fill:rgba(62,92,118,.06);
+  stroke:rgba(62,92,118,.55);}
+.isle-name{font-family:'Newsreader',serif; font-size:15px; fill:var(--ink);
+  text-anchor:middle; pointer-events:none;}
+.isle.fog .isle-name{fill:var(--ink-soft); font-style:italic; opacity:.8;}
+.isle-count{font-family:'Inter',sans-serif; font-size:10.5px; letter-spacing:.4px;
+  fill:var(--brass); text-anchor:middle; pointer-events:none;}
+.isle-count.unexplored{fill:var(--ink-soft); opacity:.75;}
+.isle-dot{pointer-events:none; opacity:.9;}
+.isle-dot.topic{fill:var(--green);} .isle-dot.fact{fill:var(--slate);}
+.isle-dot.question{fill:var(--brass);}
+
+/* one territory, entered */
+.territory{animation:fade .35s ease both; padding-top:4px;}
+.terr-name{margin:10px 0 2px;}
+.terr-deal{margin:14px 0 16px;}

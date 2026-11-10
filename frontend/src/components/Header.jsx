@@ -32,6 +32,11 @@ export default function Header({ w, user, onSignOut }) {
           <button className="saved-btn" onClick={() => setView('saved')}>
             Saved{saved.length ? <> · <b>{saved.length}</b></> : ''}
           </button>
+          {signedIn && (
+            <button className="saved-btn" onClick={() => setView('atlas')}>
+              Atlas
+            </button>
+          )}
           {signedIn && user.role === 'admin' && (
             <button className="saved-btn" onClick={() => setView('admin')}>
               Admin

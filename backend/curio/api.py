@@ -13,7 +13,7 @@ from flask import Blueprint, Response, jsonify, request, stream_with_context
 from flask_login import current_user, login_required
 
 from . import pagecache, prompts
-from .realms import REALMS, REALM_DOMAINS, valid_realm
+from .realms import REALMS, REALM_DOMAINS, REGION_REALM, valid_realm, valid_region
 from .db import execute, get_db, query
 from .llm import LLMError, generate, generate_stream, generate_stream_events
 from .ratelimit import check_and_count_generation, refund_generation
@@ -164,8 +164,15 @@ def seeds():
     # everything it had dealt.
     exclude = _clean_list(data.get("exclude"), limit=40, item_limit=160)
     # The atlas's "open doors in this territory": same dealing, narrower map.
+    # A region narrows further still — one domain, cycled to fill the hand.
     realm = valid_realm(data.get("realm"))
-    domains = REALM_DOMAINS[realm] if realm else None
+    region = valid_region(data.get("region"))
+    if region:
+        domains = [region]
+    elif realm:
+        domains = REALM_DOMAINS[realm]
+    else:
+        domains = None
 
     system, user = prompts.seeds(count, exclude, domains=domains)
     parsed, error = _generate(
@@ -672,7 +679,7 @@ def atlas():
     parent→child hop that jumps realms is tallied into `bridges` — the routes
     a reader's own wandering has worn between territories."""
     rows = query(
-        "SELECT p.id, p.parent_id, p.kind, p.title, p.blurb, p.realm, "
+        "SELECT p.id, p.parent_id, p.kind, p.title, p.blurb, p.realm, p.region, "
         "p.buttons_json, p.created_at "
         "FROM pages p JOIN wanders w ON w.id = p.wander_id "
         "WHERE w.user_id = ? ORDER BY p.id DESC",
@@ -711,6 +718,7 @@ def atlas():
             "buttons": _buttons(row["buttons_json"]),
             "visits": 1,
             "createdAt": row["created_at"],
+            "region": row["region"],
             "rawParent": row["parent_id"],
         }
         seen[key] = page
@@ -739,6 +747,20 @@ def atlas():
             pair = (a, b) if a < b else (b, a)
             crossings[pair] = crossings.get(pair, 0) + 1
 
+    # The granular layer: how many dots sit in each region of a territory.
+    # Only regions with a dot are listed — the rest is simply unmaterialized
+    # for this user, which is what makes the same map personal.
+    def _regions(realm):
+        counts = {}
+        for page in by_realm[realm]:
+            reg = page["region"]
+            if reg and REGION_REALM.get(reg) == realm:
+                counts[reg] = counts.get(reg, 0) + 1
+        return [
+            {"id": reg, "name": reg, "count": n}
+            for reg, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        ]
+
     return jsonify(
         {
             "realms": [
@@ -746,6 +768,7 @@ def atlas():
                     "realm": realm,
                     "name": name,
                     "count": len(by_realm[realm]),
+                    "regions": _regions(realm),
                     "pages": by_realm[realm][:ATLAS_PAGES_PER_REALM],
                 }
                 for realm, name in REALMS.items()

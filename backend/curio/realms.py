@@ -1,4 +1,4 @@
-"""The atlas vocabulary: eight realms of knowledge, fixed on purpose.
+"""The atlas vocabulary: eight realms of knowledge, each split into regions.
 
 The atlas draws every page the user has ever read onto one map, so the
 territories must be stable — a vocabulary that drifts redraws the whole
@@ -6,6 +6,12 @@ map under their feet. Eight is deliberate: few enough that a small free
 model picks the right one reliably while writing the page (the tag is one
 more JSON field in the same call, never a separate request), and few
 enough to fit a phone screen as a world view.
+
+Granularity comes from the second level: every realm is divided into
+REGIONS — the seed domains in REALM_DOMAINS. A page gets a region from
+the nightly backfill, and a territory only shows the regions its owner
+has actually wandered, so the same universal map reads differently for a
+cook and a programmer without any per-user vocabulary.
 
 REALM_DOMAINS partitions the seed-domain list in prompts.py: tapping a
 territory on the atlas deals doors drawn from that realm's domains, using
@@ -16,34 +22,68 @@ there must be filed here before the suite goes green.
 
 # Order is the atlas's display order, top of the map to the bottom.
 REALMS = {
+    "universe": "Universe",
+    "nature": "Nature",
+    "technology": "Technology",
+    "mind": "Mind",
     "history": "History",
-    "cosmos": "Science & the Cosmos",
-    "life": "The Living World",
-    "places": "Places & Journeys",
-    "ideas": "Ideas & Belief",
-    "arts": "Arts & Making",
-    "everyday": "Everyday Things",
-    "machines": "Numbers & Machines",
+    "society": "Society",
+    "arts": "Arts",
+    "lifestyle": "Lifestyle",
 }
 
 # What each realm contains, in words the tagging model actually sees. The
-# ids alone ("life", "ideas") are too vague to file the whole of human
+# ids alone ("mind", "society") are too vague to file the whole of human
 # curiosity; these scopes are written to be collectively exhaustive, so any
 # interest — fiction, pop culture, politics, health, video games — has one
 # obvious home. Both taggers (the page-birth prompt and the nightly
 # backfill) are built from this dict, so prompt and vocabulary can't drift.
 REALM_GLOSS = {
-    "history": "the past — events, empires, wars, archaeology, how things used to be",
-    "cosmos": "physical science — space, physics, chemistry, earth, weather, oceans",
-    "life": "living things — animals, plants, nature, the human body, medicine, health",
-    "places": "geography — countries, cities, travel, exploration, maps, transport",
-    "ideas": "thought and society — philosophy, religion, myth, language, psychology, law, politics, economics",
-    "arts": "creative work — literature, stories, film, music, art, design, pop culture",
-    "everyday": "daily life — food, cooking, sport, games, clothing, customs, festivals",
-    "machines": "numbers and technology — math, computing, AI, engineering, energy, money, inventions",
+    "universe": "space, physics, chemistry, mathematics, and the fundamental laws of reality",
+    "nature": "earth, climate, ecosystems, animals, plants, biology, health, and medicine",
+    "technology": "engineering, computing, AI, inventions, software, and electronics",
+    "mind": "psychology, philosophy, religion, cognition, consciousness, and language",
+    "history": "civilizations, wars, historical events, eras, cultures, and influential people",
+    "society": "politics, economics, business, law, government, and institutions",
+    "arts": "literature, music, film, visual arts, design, and creative expression",
+    "lifestyle": "food, cooking, travel, sports, fitness, games, and hobbies",
 }
 
+# The regions: each realm's territory, named. Also the seed-domain pools —
+# a region is at once a place on the map and a deck of doors to deal from.
 REALM_DOMAINS = {
+    "universe": [
+        "astronomy and cosmology",
+        "chemistry in everyday objects",
+        "mathematics and its history",
+        "timekeeping and calendars",
+    ],
+    "nature": [
+        "geology and deep time",
+        "weather and climate",
+        "oceans and rivers",
+        "microbiology and the invisible",
+        "animal behaviour",
+        "plants and fungi",
+        "human anatomy and medicine",
+        "ecology and conservation",
+    ],
+    "technology": [
+        "materials and manufacturing",
+        "civil engineering and infrastructure",
+        "computing and networks",
+        "energy and power",
+        "transport and logistics",
+        "cartography and navigation",
+    ],
+    "mind": [
+        "linguistics and writing systems",
+        "religion and ritual",
+        "philosophy and ideas",
+        "psychology and perception",
+        "myth and folklore",
+        "death and burial customs",
+    ],
     "history": [
         "pre-modern history outside Europe",
         "twentieth century history",
@@ -52,36 +92,12 @@ REALM_DOMAINS = {
         "waste, ruins and what gets left behind",
         "the history of medicine",
     ],
-    "cosmos": [
-        "astronomy and cosmology",
-        "geology and deep time",
-        "weather and climate",
-        "oceans and rivers",
-        "chemistry in everyday objects",
-    ],
-    "life": [
-        "microbiology and the invisible",
-        "animal behaviour",
-        "plants and fungi",
-        "human anatomy and medicine",
-        "ecology and conservation",
-    ],
-    "places": [
-        "cartography and navigation",
-        "transport and logistics",
-        "urban planning",
-        "borders and territory",
-        "exploration and expeditions",
-    ],
-    "ideas": [
-        "linguistics and writing systems",
-        "religion and ritual",
-        "philosophy and ideas",
-        "psychology and perception",
+    "society": [
         "law and institutions",
         "economics and trade",
-        "death and burial customs",
-        "myth and folklore",
+        "money, counting and record-keeping",
+        "urban planning",
+        "borders and territory",
     ],
     "arts": [
         "visual art and architecture",
@@ -90,22 +106,19 @@ REALM_DOMAINS = {
         "literature and storytelling",
         "film and performance",
     ],
-    "everyday": [
+    "lifestyle": [
         "agriculture and food",
         "textiles and clothing",
         "sport and games",
         "childhood and play",
         "festivals and celebrations",
+        "exploration and expeditions",
     ],
-    "machines": [
-        "mathematics and its history",
-        "materials and manufacturing",
-        "civil engineering and infrastructure",
-        "computing and networks",
-        "energy and power",
-        "timekeeping and calendars",
-        "money, counting and record-keeping",
-    ],
+}
+
+# region -> its realm, derived from the one partition so it can't disagree.
+REGION_REALM = {
+    region: realm for realm, regions in REALM_DOMAINS.items() for region in regions
 }
 
 
@@ -116,5 +129,12 @@ def valid_realm(value) -> str | None:
     nightly backfill rather than landing in a wrong territory.
     """
     if isinstance(value, str) and value.strip().lower() in REALMS:
+        return value.strip().lower()
+    return None
+
+
+def valid_region(value) -> str | None:
+    """The region id if the model (or client) sent a real one, else None."""
+    if isinstance(value, str) and value.strip().lower() in REGION_REALM:
         return value.strip().lower()
     return None

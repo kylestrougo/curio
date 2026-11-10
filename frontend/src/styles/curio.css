@@ -487,3 +487,11 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .territory{animation:fade .35s ease both; padding-top:4px;}
 .terr-name{margin:10px 0 2px;}
 .terr-deal{margin:14px 0 16px;}
+
+/* the granular layer: region chips inside a territory */
+.region-chips{display:flex; flex-wrap:wrap; gap:7px; margin:12px 0 2px;}
+.rchip{font-family:'Inter',sans-serif; font-size:12.5px; cursor:pointer;
+  color:var(--ink-soft); background:none; border:1px solid var(--line);
+  border-radius:999px; padding:5px 12px; transition:all .16s;}
+.rchip:hover{border-color:var(--brass); color:var(--ink);}
+.rchip.on{border-color:var(--brass); color:var(--ink); background:rgba(169,120,31,.08); font-weight:600;}

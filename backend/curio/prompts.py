@@ -11,16 +11,22 @@ is not to be casually rewritten.
 
 import random
 
-from .realms import REALMS, REALM_GLOSS
+from .realms import REALMS, REALM_DOMAINS, REALM_GLOSS
 
-# For the page shape and the tagger: "history"|"cosmos"|... built from the
+# For the page shape and the tagger: "universe"|"nature"|... built from the
 # one vocabulary, so the prompt can never drift from what the server accepts.
 _REALM_CHOICES = "|".join(f'"{r}"' for r in REALMS)
 
-# The ids alone are too vague to file the whole of human curiosity ("life"?
-# "ideas"?), so both taggers also get each realm's scope. Built from the one
+# The ids alone are too vague to file the whole of human curiosity ("mind"?
+# "society"?), so both taggers also get each realm's scope. Built from the one
 # gloss dict in realms.py for the same no-drift reason as _REALM_CHOICES.
 _REALM_MENU = "; ".join(f"{rid} = {gloss}" for rid, gloss in REALM_GLOSS.items())
+
+# The region menu for the backfill: every region, grouped under its realm,
+# again built from the one partition in realms.py.
+_REGION_MENU = " ".join(
+    f"[{rid}] " + "; ".join(REALM_DOMAINS[rid]) + "." for rid in REALMS
+)
 
 PERSONA = (
     "You are Curio, the knowledge engine behind a curiosity app. The user explores by tapping. "
@@ -289,23 +295,29 @@ def ask_prose(title: str, said: str, question: str) -> tuple[str, str]:
     return system, f'Page: "{title}".\nPage says: {said}\nFollow-up question: {question}'
 
 
-def tag_realms(items: list[tuple[int, str]]) -> tuple[str, str]:
-    """File a batch of existing pages into atlas realms — the nightly backfill.
+def tag_realms(items: list[tuple[int, str, str | None]]) -> tuple[str, str]:
+    """File a batch of existing pages into atlas regions — the nightly backfill.
 
-    One call tags a whole batch: pages that predate the realm field (or whose
-    model skipped it) get their territory here, by title. Classification is
-    the one task small free models do reliably, so this is cheap and safe to
-    run from cron.
+    One call tags a whole batch: each item is (page id, title, realm-or-None).
+    The model picks a *region* — the granular layer — and the server derives
+    the realm from it. A title that already knows its realm says so in-line,
+    which pins the choice to that realm's regions. Classification is the one
+    task small free models do reliably, so this is cheap and safe to run
+    from cron.
     """
     system = (
         PERSONA
-        + " Classify encyclopedia page titles into realms of knowledge. "
-        f"The only realms, with their scopes, are: {_REALM_MENU}. "
-        "Pick the single best realm for each title. "
+        + " Classify encyclopedia page titles into regions of knowledge. "
+        f"The only regions, grouped by realm, are: {_REGION_MENU} "
+        "Pick the single best region for each title, copied character-for-character "
+        "from the list. When a title shows [realm: ...], choose one of that realm's regions. "
         + _JSON_RULE
-        + '{"realms": {"<id>": "<realm>", ...}} with one entry per given id.'
+        + '{"regions": {"<id>": "<region>", ...}} with one entry per given id.'
     )
-    lines = "\n".join(f"{pid}: {title}" for pid, title in items)
+    lines = "\n".join(
+        f"{pid}: {title}" + (f" [realm: {realm}]" if realm else "")
+        for pid, title, realm in items
+    )
     return system, f"Classify these pages:\n{lines}"
 
 

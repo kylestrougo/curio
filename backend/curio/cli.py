@@ -465,56 +465,78 @@ def set_chain_command(models):
 @click.option("--batch", type=int, default=20, help="Pages per LLM call.")
 @click.option("--retag-all", is_flag=True,
               help="Re-file every page, tagged or not — one-time use after the "
-                   "realm scopes change; nightly cron should never pass this.")
+                   "vocabulary changes; nightly cron should never pass this.")
 @with_appcontext
 def tag_realms_command(limit, batch, retag_all):
-    """File untagged pages into atlas realms. Intended for nightly cron.
+    """File pages into atlas regions (and realms). Intended for nightly cron.
 
-    Pages born before the realm field — or whose model skipped it — carry
-    NULL and sit off the atlas. This classifies them in batches, one LLM
-    call per `batch` titles, newest first so the map fills in with what the
-    user actually remembers reading. Off-list answers are simply left
-    untagged for tomorrow's run; a wrong guess would put a dot on the wrong
-    continent, which is worse than fog.
+    The model picks a region — the atlas's granular layer — and the realm is
+    derived from it, so one classification fills both. Pages tagged with a
+    realm at birth get a region that stays on their continent; wholly untagged
+    pages get both. Batched, one LLM call per `batch` titles, newest first so
+    the map fills in with what the user actually remembers reading. Off-list
+    answers — and answers that would move a page to another continent — are
+    simply left unfiled for tomorrow's run; a wrong guess draws a dot on the
+    wrong territory, which is worse than fog.
 
-    --retag-all widens the pass to every page, existing tags included, so a
-    map filed under an older, vaguer prompt can be refiled once under the
-    current realm scopes. Raise --limit to cover the whole table.
+    --retag-all widens the pass to every page, existing tags included and
+    realm hints dropped, so a whole map can be refiled once under the current
+    vocabulary. Raise --limit to cover the whole table.
     """
     from .llm import LLMError, generate
-    from .realms import valid_realm
+    from .realms import REGION_REALM, valid_region
 
-    where = "" if retag_all else "WHERE realm IS NULL "
+    where = "" if retag_all else "WHERE region IS NULL "
     rows = query(
-        f"SELECT id, title FROM pages {where}ORDER BY id DESC LIMIT ?",
+        f"SELECT id, title, realm FROM pages {where}ORDER BY id DESC LIMIT ?",
         (int(limit),),
     )
     if not rows:
-        click.echo("nothing untagged — the atlas is current")
+        click.echo("nothing unfiled — the atlas is current")
         return
 
     tagged = skipped = 0
     for start in range(0, len(rows), max(1, int(batch))):
-        chunk = [(r["id"], r["title"]) for r in rows[start : start + batch]]
-        ids = {str(pid) for pid, _ in chunk}
+        batch_rows = rows[start : start + batch]
+        chunk = [
+            (r["id"], r["title"], None if retag_all else r["realm"])
+            for r in batch_rows
+        ]
+        ids = {str(pid) for pid, _, _ in chunk}
+        stored_realm = {str(r["id"]): r["realm"] for r in batch_rows}
         system, user = prompts.tag_realms(chunk)
         try:
             parsed = generate(
                 system, user, intent="tag",
-                validate=lambda p: isinstance(p.get("realms"), dict) and p["realms"],
+                validate=lambda p: isinstance(p.get("regions"), dict) and p["regions"],
             )
         except LLMError as exc:
             click.echo(f"batch failed ({exc}) — leaving the rest for tomorrow")
             break
-        for pid, realm in parsed["realms"].items():
-            realm = valid_realm(realm)
-            if str(pid) not in ids or realm is None:
+        for pid, region in parsed["regions"].items():
+            region = valid_region(region)
+            if str(pid) not in ids or region is None:
                 skipped += 1
                 continue
-            # The NULL guard is what makes the nightly run safe to race with
-            # page births; --retag-all deliberately drops it to move dots.
-            guard = "" if retag_all else " AND realm IS NULL"
-            execute(f"UPDATE pages SET realm = ? WHERE id = ?{guard}", (realm, int(pid)))
+            realm = REGION_REALM[region]
+            stored = stored_realm.get(str(pid))
+            if retag_all:
+                # The one-time rebuild: trust the fresh answer entirely.
+                execute("UPDATE pages SET region = ?, realm = ? WHERE id = ?",
+                        (region, realm, int(pid)))
+            elif stored is None:
+                # The region-IS-NULL guard keeps the nightly run safe to race
+                # with page births and with itself.
+                execute("UPDATE pages SET region = ?, realm = ? WHERE id = ? AND region IS NULL",
+                        (region, realm, int(pid)))
+            elif stored == realm:
+                execute("UPDATE pages SET region = ? WHERE id = ? AND region IS NULL",
+                        (region, int(pid)))
+            else:
+                # The answer would move the dot to another continent; the
+                # nightly run never does that — leave it unfiled.
+                skipped += 1
+                continue
             tagged += 1
     click.echo(f"tagged {tagged} page(s); {skipped} answer(s) unusable; "
                f"{max(0, len(rows) - tagged)} still uncharted")

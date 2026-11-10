@@ -67,7 +67,24 @@ def init_db() -> None:
     # nightly tag-realms backfill rather than guessing a territory.
     _ensure_column(db, "pages", "realm", "TEXT")
     _ensure_column(db, "page_cache", "realm", "TEXT")
+    # The region inside a realm — the atlas's granular layer. NULL means
+    # unfiled: the nightly backfill assigns it (and derives the realm).
+    _ensure_column(db, "pages", "region", "TEXT")
     # One-time data migrations, each behind a claimed flag (see _once).
+    if _once(db, "migrated:realms_v2"):
+        # The realm vocabulary changed (universe/nature/technology/mind/
+        # history/society/arts/lifestyle). Two old realms map whole into a
+        # new one and are renamed in place; four split across several new
+        # realms, so their pages go back to fog — a wrong continent is
+        # worse than fog — and the backfill refiles them under the new
+        # scopes. history and arts keep their ids and their tags.
+        for table in ("pages", "page_cache"):
+            db.execute(f"UPDATE {table} SET realm = 'nature' WHERE realm = 'life'")
+            db.execute(f"UPDATE {table} SET realm = 'lifestyle' WHERE realm = 'everyday'")
+            db.execute(
+                f"UPDATE {table} SET realm = NULL "
+                "WHERE realm IN ('cosmos', 'machines', 'ideas', 'places')"
+            )
     if _once(db, "migrated:email_on_by_default"):
         # Emails became opt-out: flip everyone on once, move the untouched
         # 8am default to 8pm, and give zone-less rows the Eastern default.

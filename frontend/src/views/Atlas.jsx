@@ -18,14 +18,14 @@ import WindingTrail from '../components/WindingTrail.jsx';
 // Fixed world layout, in the 360×640 viewBox. Keyed by realm id; the order
 // and ids come from the server, the geography lives here.
 const ISLES = {
-  history: { cx: 95, cy: 85, rx: 82, ry: 62 },
-  cosmos: { cx: 262, cy: 110, rx: 80, ry: 70 },
-  life: { cx: 90, cy: 235, rx: 78, ry: 64 },
-  places: { cx: 265, cy: 265, rx: 78, ry: 62 },
-  ideas: { cx: 100, cy: 390, rx: 84, ry: 68 },
-  arts: { cx: 268, cy: 415, rx: 72, ry: 58 },
-  everyday: { cx: 92, cy: 540, rx: 76, ry: 60 },
-  machines: { cx: 262, cy: 560, rx: 80, ry: 64 },
+  universe: { cx: 95, cy: 85, rx: 82, ry: 62 },
+  nature: { cx: 262, cy: 110, rx: 80, ry: 70 },
+  technology: { cx: 90, cy: 235, rx: 78, ry: 64 },
+  mind: { cx: 265, cy: 265, rx: 78, ry: 62 },
+  history: { cx: 100, cy: 390, rx: 84, ry: 68 },
+  society: { cx: 268, cy: 415, rx: 72, ry: 58 },
+  arts: { cx: 92, cy: 540, rx: 76, ry: 60 },
+  lifestyle: { cx: 262, cy: 560, rx: 80, ry: 64 },
 };
 const VIEW_W = 360;
 const VIEW_H = 640;
@@ -188,12 +188,23 @@ function Isle({ entry, onTap }) {
   );
 }
 
+// "computing and networks" -> "Computing and networks" for the region chips.
+function capFirst(s) {
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
+// The chip id standing in for "dots not yet filed into a region".
+const UNFILED = '__unfiled__';
+
 // One territory, filled: its pages as a meandering dotted field (WindingTrail
 // with no edges — every stop stands alone), and doors dealt from its domains.
+// The region chips are the granular layer: only regions this user has pages
+// in appear; a selected chip filters the trail and narrows the door deal.
 function Territory({ entry, onBack, onOpenPage, onOpenDoor }) {
   const [doors, setDoors] = useState([]);
   const [dealing, setDealing] = useState(false);
   const [dealError, setDealError] = useState(null);
+  const [region, setRegion] = useState(null); // region id, UNFILED, or null = all
 
   async function dealDoors() {
     setDealing(true);
@@ -203,7 +214,12 @@ function Territory({ entry, onBack, onOpenPage, onOpenDoor }) {
         ...entry.pages.slice(0, 20).map((p) => p.title),
         ...doors.map((d) => d.label),
       ];
-      const r = await api.generateSeeds({ count: 4, exclude, realm: entry.realm });
+      const r = await api.generateSeeds({
+        count: 4,
+        exclude,
+        realm: entry.realm,
+        region: region && region !== UNFILED ? region : null,
+      });
       setDoors(r.seeds || []);
     } catch (e) {
       setDealError(e.quota ? e.message : 'No doors came through. Try again in a moment.');
@@ -212,11 +228,21 @@ function Territory({ entry, onBack, onOpenPage, onOpenDoor }) {
     }
   }
 
+  const regions = entry.regions || [];
+  const unfiled = entry.pages.filter((p) => !p.region).length;
+  const shown =
+    region === UNFILED
+      ? entry.pages.filter((p) => !p.region)
+      : region
+        ? entry.pages.filter((p) => p.region === region)
+        : entry.pages;
+
   // Real parent links: WindingTrail orders by them and draws the dashed fork
   // curves, so journeys through this territory read as trails. A parent that
-  // lives on another island simply isn't among these nodes, and the trail's
-  // orphan handling treats that page as a fresh start (quietly, here).
-  const nodes = entry.pages.map((p) => ({
+  // lives on another island — or outside the selected region — simply isn't
+  // among these nodes, and the trail's orphan handling treats that page as a
+  // fresh start (quietly, here).
+  const nodes = shown.map((p) => ({
     nodeId: p.id,
     parentId: p.parentId ?? null,
     kind: p.kind,
@@ -235,9 +261,44 @@ function Territory({ entry, onBack, onOpenPage, onOpenDoor }) {
           : 'Nothing opened here yet — this territory is all fog.'}
       </p>
 
+      {(regions.length > 0 || unfiled > 0) && regions.length + (unfiled > 0 ? 1 : 0) > 1 && (
+        <div className="region-chips">
+          <button
+            className={'rchip' + (region === null ? ' on' : '')}
+            onClick={() => setRegion(null)}
+          >
+            All
+          </button>
+          {regions.map((r) => (
+            <button
+              key={r.id}
+              className={'rchip' + (region === r.id ? ' on' : '')}
+              onClick={() => setRegion(region === r.id ? null : r.id)}
+            >
+              {capFirst(r.name)} ×{r.count}
+            </button>
+          ))}
+          {unfiled > 0 && (
+            <button
+              className={'rchip' + (region === UNFILED ? ' on' : '')}
+              onClick={() => setRegion(region === UNFILED ? null : UNFILED)}
+              title="Pages the nightly filing hasn't placed in a region yet"
+            >
+              Unfiled ×{unfiled}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="terr-deal">
         <button className="btn" onClick={dealDoors} disabled={dealing}>
-          {dealing ? 'Finding doors…' : entry.count > 0 ? '✦ Open new doors here' : '✦ Open doors here'}
+          {dealing
+            ? 'Finding doors…'
+            : region && region !== UNFILED
+              ? `✦ Open doors in ${capFirst(region)}`
+              : entry.count > 0
+                ? '✦ Open new doors here'
+                : '✦ Open doors here'}
         </button>
         {dealError && <p className="sub" style={{ marginTop: 8 }}>{dealError}</p>}
       </div>
@@ -250,7 +311,7 @@ function Territory({ entry, onBack, onOpenPage, onOpenDoor }) {
         </div>
       )}
 
-      {entry.pages.length > 0 && (
+      {shown.length > 0 && (
         <WindingTrail quiet nodes={nodes} onTap={(n) => {
           const page = entry.pages.find((p) => p.id === n.nodeId);
           if (page) onOpenPage(page);

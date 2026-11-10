@@ -219,9 +219,13 @@ export async function streamPage(body, onChunk, onStatus) {
 // Seeds load in the background and fail silently into the static pool, so a
 // single attempt: camping on retries would hammer the free tier with nothing
 // user-visible at stake.
-export function generateSeeds({ count = 4, exclude = [], realm = null } = {}) {
-  // `realm` narrows the deal to one atlas territory ("open doors here").
-  return generate('/api/seeds', realm ? { count, exclude, realm } : { count, exclude }, 1);
+export function generateSeeds({ count = 4, exclude = [], realm = null, region = null } = {}) {
+  // `realm` narrows the deal to one atlas territory ("open doors here");
+  // `region` narrows it further, to one region inside the territory.
+  const body = { count, exclude };
+  if (realm) body.realm = realm;
+  if (region) body.region = region;
+  return generate('/api/seeds', body, 1);
 }
 
 // → { seeds: [{label, type}] } — anchored to the signed-in user's saved

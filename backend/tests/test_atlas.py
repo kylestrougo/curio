@@ -10,7 +10,7 @@ import json as _json
 import pytest
 
 from curio import llm, prompts
-from curio.realms import REALMS, REALM_DOMAINS, valid_realm
+from curio.realms import REALMS, REALM_DOMAINS, REALM_GLOSS, valid_realm
 
 
 class TestVocabulary:
@@ -43,6 +43,19 @@ class TestVocabulary:
         assert '"realm"' in system
         for realm in REALMS:
             assert f'"{realm}"' in system
+
+    def test_every_realm_has_a_gloss(self):
+        assert set(REALM_GLOSS) == set(REALMS)
+        assert all(REALM_GLOSS[r] for r in REALMS)
+
+    def test_both_taggers_see_the_realm_scopes(self):
+        # Bare ids are too vague to file fiction, pop culture, or health;
+        # every tagging prompt must carry each realm's scope gloss.
+        page_system, _ = prompts.page("Why do we dream?", "question", [], False, [])
+        tag_system, _ = prompts.tag_realms([(1, "The Antikythera mechanism")])
+        for system in (page_system, tag_system):
+            for rid, gloss in REALM_GLOSS.items():
+                assert f"{rid} = {gloss}" in system
 
 
 class TestRealmScopedSeeds:
@@ -267,3 +280,15 @@ class TestTagRealmsBackfill:
     def test_nothing_to_do_is_quiet(self, app):
         out = self._run(app)
         assert "nothing untagged" in out.output
+
+    def test_retag_all_refiles_an_already_tagged_page(self, app, signed_in, monkeypatch):
+        wid = signed_in.post("/api/wanders", json={}).get_json()["id"]
+        pid = _add_page(signed_in, wid, "The Epic of Gilgamesh", realm="history", node=1)
+        monkeypatch.setattr(
+            llm, "_post", lambda *a, **k: _json.dumps({"realms": {str(pid): "arts"}})
+        )
+        out = self._run(app, ["--retag-all"])
+        assert "tagged 1" in out.output
+        by = {r["realm"]: r for r in signed_in.get("/api/atlas").get_json()["realms"]}
+        assert by["arts"]["count"] == 1
+        assert by["history"]["count"] == 0

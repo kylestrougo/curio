@@ -11,11 +11,16 @@ is not to be casually rewritten.
 
 import random
 
-from .realms import REALMS
+from .realms import REALMS, REALM_GLOSS
 
 # For the page shape and the tagger: "history"|"cosmos"|... built from the
 # one vocabulary, so the prompt can never drift from what the server accepts.
 _REALM_CHOICES = "|".join(f'"{r}"' for r in REALMS)
+
+# The ids alone are too vague to file the whole of human curiosity ("life"?
+# "ideas"?), so both taggers also get each realm's scope. Built from the one
+# gloss dict in realms.py for the same no-drift reason as _REALM_CHOICES.
+_REALM_MENU = "; ".join(f"{rid} = {gloss}" for rid, gloss in REALM_GLOSS.items())
 
 PERSONA = (
     "You are Curio, the knowledge engine behind a curiosity app. The user explores by tapping. "
@@ -42,6 +47,7 @@ _PAGE_SHAPE = (
     # extra field, never an extra call. The server validates it; anything
     # off-list is dropped and the page waits for the nightly backfill.
     f'"realm": {_REALM_CHOICES} — the realm of knowledge this page belongs to}}. '
+    f"The realms are: {_REALM_MENU}. "
     "Return exactly 5 buttons that are a lively mix of surprising facts, provocative open questions, "
     "and adjacent topics worth wandering into. "
     # Terms become tap-to-wander links inside the blurb. The server drops any
@@ -101,6 +107,12 @@ _DOMAINS = [
     "waste, ruins and what gets left behind",
     "borders and territory",
     "money, counting and record-keeping",
+    "ecology and conservation",
+    "exploration and expeditions",
+    "myth and folklore",
+    "literature and storytelling",
+    "film and performance",
+    "festivals and celebrations",
 ]
 
 # One of these per call, to shift the register as well as the subject. Without
@@ -288,7 +300,7 @@ def tag_realms(items: list[tuple[int, str]]) -> tuple[str, str]:
     system = (
         PERSONA
         + " Classify encyclopedia page titles into realms of knowledge. "
-        f"The only realms are: {_REALM_CHOICES}. "
+        f"The only realms, with their scopes, are: {_REALM_MENU}. "
         "Pick the single best realm for each title. "
         + _JSON_RULE
         + '{"realms": {"<id>": "<realm>", ...}} with one entry per given id.'

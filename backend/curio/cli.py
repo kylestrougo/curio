@@ -463,8 +463,11 @@ def set_chain_command(models):
 @click.command("tag-realms")
 @click.option("--limit", type=int, default=60, help="Most pages to tag in one run.")
 @click.option("--batch", type=int, default=20, help="Pages per LLM call.")
+@click.option("--retag-all", is_flag=True,
+              help="Re-file every page, tagged or not — one-time use after the "
+                   "realm scopes change; nightly cron should never pass this.")
 @with_appcontext
-def tag_realms_command(limit, batch):
+def tag_realms_command(limit, batch, retag_all):
     """File untagged pages into atlas realms. Intended for nightly cron.
 
     Pages born before the realm field — or whose model skipped it — carry
@@ -473,12 +476,17 @@ def tag_realms_command(limit, batch):
     user actually remembers reading. Off-list answers are simply left
     untagged for tomorrow's run; a wrong guess would put a dot on the wrong
     continent, which is worse than fog.
+
+    --retag-all widens the pass to every page, existing tags included, so a
+    map filed under an older, vaguer prompt can be refiled once under the
+    current realm scopes. Raise --limit to cover the whole table.
     """
     from .llm import LLMError, generate
     from .realms import valid_realm
 
+    where = "" if retag_all else "WHERE realm IS NULL "
     rows = query(
-        "SELECT id, title FROM pages WHERE realm IS NULL ORDER BY id DESC LIMIT ?",
+        f"SELECT id, title FROM pages {where}ORDER BY id DESC LIMIT ?",
         (int(limit),),
     )
     if not rows:
@@ -503,7 +511,10 @@ def tag_realms_command(limit, batch):
             if str(pid) not in ids or realm is None:
                 skipped += 1
                 continue
-            execute("UPDATE pages SET realm = ? WHERE id = ? AND realm IS NULL", (realm, int(pid)))
+            # The NULL guard is what makes the nightly run safe to race with
+            # page births; --retag-all deliberately drops it to move dots.
+            guard = "" if retag_all else " AND realm IS NULL"
+            execute(f"UPDATE pages SET realm = ? WHERE id = ?{guard}", (realm, int(pid)))
             tagged += 1
     click.echo(f"tagged {tagged} page(s); {skipped} answer(s) unusable; "
                f"{max(0, len(rows) - tagged)} still uncharted")

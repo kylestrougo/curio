@@ -26,6 +26,23 @@ REALMS = {
     "machines": "Numbers & Machines",
 }
 
+# What each realm contains, in words the tagging model actually sees. The
+# ids alone ("life", "ideas") are too vague to file the whole of human
+# curiosity; these scopes are written to be collectively exhaustive, so any
+# interest — fiction, pop culture, politics, health, video games — has one
+# obvious home. Both taggers (the page-birth prompt and the nightly
+# backfill) are built from this dict, so prompt and vocabulary can't drift.
+REALM_GLOSS = {
+    "history": "the past — events, empires, wars, archaeology, how things used to be",
+    "cosmos": "physical science — space, physics, chemistry, earth, weather, oceans",
+    "life": "living things — animals, plants, nature, the human body, medicine, health",
+    "places": "geography — countries, cities, travel, exploration, maps, transport",
+    "ideas": "thought and society — philosophy, religion, myth, language, psychology, law, politics, economics",
+    "arts": "creative work — literature, stories, film, music, art, design, pop culture",
+    "everyday": "daily life — food, cooking, sport, games, clothing, customs, festivals",
+    "machines": "numbers and technology — math, computing, AI, engineering, energy, money, inventions",
+}
+
 REALM_DOMAINS = {
     "history": [
         "pre-modern history outside Europe",
@@ -47,12 +64,14 @@ REALM_DOMAINS = {
         "animal behaviour",
         "plants and fungi",
         "human anatomy and medicine",
+        "ecology and conservation",
     ],
     "places": [
         "cartography and navigation",
         "transport and logistics",
         "urban planning",
         "borders and territory",
+        "exploration and expeditions",
     ],
     "ideas": [
         "linguistics and writing systems",
@@ -62,17 +81,21 @@ REALM_DOMAINS = {
         "law and institutions",
         "economics and trade",
         "death and burial customs",
+        "myth and folklore",
     ],
     "arts": [
         "visual art and architecture",
         "music and acoustics",
         "printing and publishing",
+        "literature and storytelling",
+        "film and performance",
     ],
     "everyday": [
         "agriculture and food",
         "textiles and clothing",
         "sport and games",
         "childhood and play",
+        "festivals and celebrations",
     ],
     "machines": [
         "mathematics and its history",

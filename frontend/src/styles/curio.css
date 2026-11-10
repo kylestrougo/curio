@@ -456,6 +456,31 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .isle-dot.topic{fill:var(--green);} .isle-dot.fact{fill:var(--slate);}
 .isle-dot.question{fill:var(--brass);}
 
+/* territory tiers: the land itself fills in as a realm is read —
+   outpost (1-4 doors), settlement (5-14), heartland (15+) */
+.isle.tier1 .isle-land{fill:rgba(169,120,31,.06);}
+.isle.tier2 .isle-land{fill:rgba(169,120,31,.13); stroke:rgba(169,120,31,.7);}
+.isle.tier2:hover .isle-land, .isle.tier2:focus .isle-land{fill:rgba(169,120,31,.19);}
+.isle.tier3 .isle-land{fill:rgba(169,120,31,.21); stroke:rgba(140,98,22,.85);
+  stroke-width:2.1;}
+.isle.tier3:hover .isle-land, .isle.tier3:focus .isle-land{fill:rgba(169,120,31,.27);}
+.isle.tier3 .isle-name{font-weight:600;}
+
+/* the threads a wander wore across one island, and the bridges between them */
+.isle-trail{fill:none; stroke:rgba(169,120,31,.38); stroke-width:1;
+  stroke-dasharray:2 3; pointer-events:none;}
+.bridge{fill:none; stroke:rgba(90,112,97,.55); stroke-dasharray:1.5 4.5;
+  stroke-linecap:round; pointer-events:stroke;}
+
+/* the stats strip under the world map */
+.atlas-stats{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px;}
+.astat{background:var(--card, rgba(169,120,31,.05)); border:1px solid rgba(169,120,31,.22);
+  border-radius:10px; padding:10px 12px; min-width:0;}
+.astat-v{display:block; font-family:'Newsreader',serif; font-size:17px; color:var(--ink);
+  line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.astat-l{display:block; font-family:'Inter',sans-serif; font-size:10.5px;
+  letter-spacing:.5px; text-transform:uppercase; color:var(--ink-soft); margin-top:3px;}
+
 /* one territory, entered */
 .territory{animation:fade .35s ease both; padding-top:4px;}
 .terr-name{margin:10px 0 2px;}

@@ -109,8 +109,8 @@ class TestTaggedAtBirth:
         assert r.get_json()["realm"] == "machines"
 
 
-def _add_page(client, wid, title, realm=None, node=None):
-    body = {"title": title, "kind": "topic", "clientNodeId": node}
+def _add_page(client, wid, title, realm=None, node=None, parent=None):
+    body = {"title": title, "kind": "topic", "clientNodeId": node, "parentClientNodeId": parent}
     if realm is not None:
         body["realm"] = realm
     r = client.post(f"/api/wanders/{wid}/pages", json=body)
@@ -145,6 +145,67 @@ class TestAtlasEndpoint:
         atlas = signed_in.get("/api/atlas").get_json()
         assert atlas["untagged"] == 1
         assert all(r["count"] == 0 for r in atlas["realms"])
+
+    def test_parent_links_resolve_within_a_realm(self, signed_in):
+        wid = signed_in.post("/api/wanders", json={}).get_json()["id"]
+        a = _add_page(signed_in, wid, "The Radium Girls", realm="history", node=1)
+        b = _add_page(signed_in, wid, "Luminous paint", realm="history", node=2, parent=1)
+
+        by = {r["realm"]: r for r in signed_in.get("/api/atlas").get_json()["realms"]}
+        dots = {p["title"]: p for p in by["history"]["pages"]}
+        assert dots["Luminous paint"]["parentId"] == a
+        assert dots["The Radium Girls"]["parentId"] is None
+        assert b  # ids are real rows, not client node ids
+
+    def test_dedupe_remaps_parent_to_the_canonical_dot(self, signed_in):
+        # The child was opened from the OLDER copy of a twice-read title; its
+        # trail must point at the one dot that title keeps (the newest copy).
+        wid = signed_in.post("/api/wanders", json={}).get_json()["id"]
+        _add_page(signed_in, wid, "Twin door", realm="history", node=1)
+        newer = _add_page(signed_in, wid, "twin door", realm="history", node=2)
+        _add_page(signed_in, wid, "Opened from the old copy", realm="history", node=3, parent=1)
+
+        by = {r["realm"]: r for r in signed_in.get("/api/atlas").get_json()["realms"]}
+        dots = {p["title"]: p for p in by["history"]["pages"]}
+        assert dots["twin door"]["id"] == newer and dots["twin door"]["visits"] == 2
+        assert dots["Opened from the old copy"]["parentId"] == newer
+
+    def test_untagged_parent_resolves_to_null(self, signed_in):
+        wid = signed_in.post("/api/wanders", json={}).get_json()["id"]
+        _add_page(signed_in, wid, "Still uncharted", node=1)  # no realm yet
+        _add_page(signed_in, wid, "Filed child", realm="life", node=2, parent=1)
+
+        by = {r["realm"]: r for r in signed_in.get("/api/atlas").get_json()["realms"]}
+        assert by["life"]["pages"][0]["parentId"] is None
+
+    def test_title_collapse_onto_parent_is_not_a_self_loop(self, signed_in):
+        wid = signed_in.post("/api/wanders", json={}).get_json()["id"]
+        _add_page(signed_in, wid, "Echo", realm="ideas", node=1)
+        _add_page(signed_in, wid, "echo", realm="ideas", node=2, parent=1)  # child == parent's dot
+
+        by = {r["realm"]: r for r in signed_in.get("/api/atlas").get_json()["realms"]}
+        dot = by["ideas"]["pages"][0]
+        assert dot["visits"] == 2
+        assert dot["parentId"] is None
+
+    def test_cross_realm_hop_builds_a_bridge(self, signed_in):
+        wid = signed_in.post("/api/wanders", json={}).get_json()["id"]
+        _add_page(signed_in, wid, "The Antikythera wreck", realm="history", node=1)
+        _add_page(signed_in, wid, "Gear ratios", realm="machines", node=2, parent=1)
+        _add_page(signed_in, wid, "Differential gears", realm="machines", node=3, parent=2)  # same realm
+
+        atlas = signed_in.get("/api/atlas").get_json()
+        assert atlas["bridges"] == [{"a": "history", "b": "machines", "crossings": 1}]
+
+    def test_crossings_aggregate_and_ignore_untagged(self, signed_in):
+        wid = signed_in.post("/api/wanders", json={}).get_json()["id"]
+        _add_page(signed_in, wid, "Rome", realm="history", node=1)
+        _add_page(signed_in, wid, "Aqueduct physics", realm="machines", node=2, parent=1)
+        _add_page(signed_in, wid, "Roman concrete", realm="history", node=3, parent=2)  # back again
+        _add_page(signed_in, wid, "Mystery", node=4, parent=3)  # untagged child: no bridge
+
+        bridges = signed_in.get("/api/atlas").get_json()["bridges"]
+        assert bridges == [{"a": "history", "b": "machines", "crossings": 2}]
 
     def test_other_users_pages_stay_off_my_map(self, app):
         c1 = app.test_client()

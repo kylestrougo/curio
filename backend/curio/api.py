@@ -665,9 +665,15 @@ def atlas():
     reads as noise, not travel. Every realm is returned, visited or not, so
     the client's fog is just `count == 0`. Untagged pages (born before the
     realm field, or from a model that skipped it) are counted but not placed;
-    the nightly tag-realms backfill files them."""
+    the nightly tag-realms backfill files them.
+
+    parent_id rides along twice over: each dot carries the dot its page was
+    opened from (so a territory draws as trails, not confetti), and every
+    parent→child hop that jumps realms is tallied into `bridges` — the routes
+    a reader's own wandering has worn between territories."""
     rows = query(
-        "SELECT p.id, p.kind, p.title, p.blurb, p.realm, p.buttons_json, p.created_at "
+        "SELECT p.id, p.parent_id, p.kind, p.title, p.blurb, p.realm, "
+        "p.buttons_json, p.created_at "
         "FROM pages p JOIN wanders w ON w.id = p.wander_id "
         "WHERE w.user_id = ? ORDER BY p.id DESC",
         (current_user.id,),
@@ -682,11 +688,17 @@ def atlas():
 
     by_realm = {r: [] for r in REALMS}
     seen = {}  # lower(title) -> the page dict that already holds its dot
+    dot_of = {}  # every row id (repeats included) -> its canonical dot
+    realm_of = {}  # row id -> stored realm (valid or not), for the bridge tally
+    parent_of = {}  # row id -> raw parent page id
     untagged = 0
     for row in rows:
+        realm_of[row["id"]] = row["realm"]
+        parent_of[row["id"]] = row["parent_id"]
         key = row["title"].strip().lower()
         if key in seen:
             seen[key]["visits"] += 1
+            dot_of[row["id"]] = seen[key]
             continue
         if row["realm"] not in REALMS:
             untagged += 1
@@ -699,9 +711,33 @@ def atlas():
             "buttons": _buttons(row["buttons_json"]),
             "visits": 1,
             "createdAt": row["created_at"],
+            "rawParent": row["parent_id"],
         }
         seen[key] = page
+        dot_of[row["id"]] = page
         by_realm[row["realm"]].append(page)
+
+    # Second pass: a dot's parent is the *dot* its page was opened from, which
+    # after title-dedupe may not be the raw parent row. Untagged or missing
+    # parents resolve to null, as does a dedupe that collapsed child onto
+    # parent (a self-loop draws as a smudge, not a trail).
+    for dots in by_realm.values():
+        for page in dots:
+            parent_dot = dot_of.get(page.pop("rawParent"))
+            page["parentId"] = (
+                parent_dot["id"] if parent_dot and parent_dot["id"] != page["id"] else None
+            )
+
+    # Bridges: every raw parent→child hop whose two pages sit in different
+    # (valid) realms wears the route between those territories a little deeper.
+    crossings = {}
+    for pid, parent in parent_of.items():
+        if parent is None:
+            continue
+        a, b = realm_of.get(pid), realm_of.get(parent)
+        if a in REALMS and b in REALMS and a != b:
+            pair = (a, b) if a < b else (b, a)
+            crossings[pair] = crossings.get(pair, 0) + 1
 
     return jsonify(
         {
@@ -713,6 +749,10 @@ def atlas():
                     "pages": by_realm[realm][:ATLAS_PAGES_PER_REALM],
                 }
                 for realm, name in REALMS.items()
+            ],
+            "bridges": [
+                {"a": a, "b": b, "crossings": n}
+                for (a, b), n in sorted(crossings.items(), key=lambda kv: (-kv[1], kv[0]))
             ],
             "untagged": untagged,
         }

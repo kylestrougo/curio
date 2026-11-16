@@ -561,6 +561,14 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .lens-hint{font-size:11px; color:var(--ink-soft);}
 .lens:hover:not(:disabled){border-color:var(--brass); background:rgba(var(--brass-rgb),.06);}
 .lens:disabled{opacity:.45; cursor:default;}
+/* the group's last move: your own question. The box sheds its border —
+   the group already draws one — and sits under a quiet dashed rule. */
+.lens-ask{margin-top:11px; padding-top:5px; border-top:1px dashed rgba(var(--ink-rgb),.11);
+  transition:border-color .16s;}
+.lens-ask:focus-within{border-top-color:var(--ink-soft);}
+.lens-ask .ask{margin-top:0; border:none; border-radius:0; padding:2px 0 0 2px;}
+.lens-ask .ask button{padding:7px 13px; font-size:12.5px; border-radius:7px;}
+
 /* phones: hints fold away (title attr remains) and each chip turns into a
    little column — icon above, word beneath — so all three share one row,
    no wrapping, no sideways scroll */

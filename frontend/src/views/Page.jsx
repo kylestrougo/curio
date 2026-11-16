@@ -264,6 +264,16 @@ export default function Page({ w }) {
                 </button>
               ))}
             </div>
+            <div className="lens-ask">
+              <AskBox
+                value={followQ}
+                onChange={setFollowQ}
+                onSubmit={askFollowUp}
+                placeholder="…or ask your own question"
+                action="Ask"
+                disabled={qaLoading}
+              />
+            </div>
           </div>
 
           {((current.qa || []).length > 0 || qaLoading) && (
@@ -290,16 +300,6 @@ export default function Page({ w }) {
               )}
             </div>
           )}
-          <AskBox
-            value={followQ}
-            onChange={setFollowQ}
-            onSubmit={askFollowUp}
-            placeholder="Ask a follow-up about this…"
-            action="Ask"
-            disabled={qaLoading}
-            style={{ marginBottom: 28 }}
-          />
-
           <div className="next-label">Where to next?</div>
           <div className="doors">
             {(current.buttons || []).map((b, i) => (

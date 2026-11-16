@@ -88,7 +88,7 @@ body { margin: 0; background: #F4F2EB; }
 .qa .q{font-family:'Inter',sans-serif; font-size:13px; font-weight:600; color:var(--brass);
   letter-spacing:.2px; margin:0 0 5px;}
 .qa .a{font-size:16.5px; line-height:1.55; margin:0;}
-.save-row{display:flex; align-items:center; gap:12px; row-gap:10px; flex-wrap:wrap; margin-bottom:30px;}
+/* .save pills still dress Recap and the trail map */
 .save{font-family:'Inter',sans-serif; font-size:13px; font-weight:500; cursor:pointer;
   display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:999px;
   white-space:nowrap;
@@ -96,13 +96,15 @@ body { margin: 0; background: #F4F2EB; }
 .save:hover{border-color:var(--brass); color:var(--ink);}
 .save.on{background:var(--brass); border-color:var(--brass); color:var(--on-accent);}
 .save svg{width:14px; height:14px;}
-.save.kebab{padding:8px 11px;}
-/* Phones: two pills + the ⋯ always fit on one line with a light compaction. */
-@media (max-width:480px){
-  .save-row{flex-wrap:nowrap; gap:8px;}
-  .save{font-size:12px; padding:7px 11px; gap:5px;}
-  .save svg{width:13px; height:13px;}
-}
+
+/* the quiet way deeper: a link that ends the prose mid-line */
+.more-inline{display:inline; font-family:'Newsreader',serif; font-style:italic;
+  font-size:16px; color:var(--ink-soft); background:none; border:none; padding:0;
+  margin-left:8px; cursor:pointer; white-space:nowrap;
+  text-decoration:underline dotted; text-decoration-color:rgba(var(--brass-rgb),.65);
+  text-decoration-thickness:1.5px; text-underline-offset:3px; transition:color .15s;}
+.more-inline:hover:not(:disabled){color:var(--brass);}
+.more-inline:disabled{cursor:default; opacity:.7;}
 
 .next-label{font-family:'Inter',sans-serif; font-size:11.5px; letter-spacing:1.5px; text-transform:uppercase; color:var(--ink-soft); margin:0 0 13px;}
 
@@ -297,7 +299,7 @@ body { margin: 0; background: #F4F2EB; }
   padding:7px 10px 9px; max-width:220px; overflow:hidden; text-overflow:ellipsis;
   white-space:nowrap; border-bottom:1px solid var(--line); margin-bottom:5px;}
 .menu-sep{height:1px; background:var(--line); margin:5px 4px;}
-.menu-item{display:flex; width:100%; align-items:center; gap:9px; text-align:left;
+.menu-item{display:flex; width:100%; align-items:center; gap:9px; text-align:left; white-space:nowrap;
   font-family:'Inter',sans-serif; font-size:13px; font-weight:500; color:var(--ink);
   background:none; border:none; border-radius:8px; padding:8px 10px; cursor:pointer;
   transition:background .12s;}
@@ -539,7 +541,7 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
    One labeled instrument, visually apart from the action pills above it:
    a dashed enclosure, a header that says what turning means, and chips
    that each explain themselves. */
-.lens-group{margin:-16px 0 30px; padding:12px 14px 13px;
+.lens-group{margin:2px 0 30px; padding:12px 14px 13px;
   border:1px dashed var(--line); border-radius:14px;}
 .lens-head{display:flex; align-items:baseline; gap:7px; margin:0 0 10px;
   font-family:'Inter',sans-serif;}
@@ -559,13 +561,11 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .lens-hint{font-size:11px; color:var(--ink-soft);}
 .lens:hover:not(:disabled){border-color:var(--brass); background:rgba(var(--brass-rgb),.06);}
 .lens:disabled{opacity:.45; cursor:default;}
-/* phones: hints fold away (title attr remains) and chips ride one row */
+/* phones: hints fold away (title attr remains); chips wrap rather than
+   scroll — every lens stays in sight without a sideways hunt */
 @media (max-width:480px){
   .lens-group{padding:10px 12px 11px;}
   .lens-hint{display:none;}
-  .lens-row{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-bottom:2px;}
-  .lens-row::-webkit-scrollbar{display:none;}
-  .lens{flex:none;}
 }
 
 /* ── read-aloud: the page, spoken by the device ──────────────────────── */

@@ -4,13 +4,14 @@ import { resolveVoice } from '../voice.js';
 // Read the page aloud with the browser's own voices — on-device, free, no
 // network, no quota. One utterance per paragraph: some engines go quiet
 // partway through very long utterances, and paragraph-sized pieces also make
-// Stop feel immediate. Hidden entirely where speechSynthesis doesn't exist.
+// Stop feel immediate. `supported` is false where speechSynthesis doesn't
+// exist, and callers hide the control entirely.
 const supported =
   typeof window !== 'undefined' &&
   'speechSynthesis' in window &&
   'SpeechSynthesisUtterance' in window;
 
-function SpeakerIcon() {
+export function SpeakerIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -27,7 +28,9 @@ function SpeakerIcon() {
   );
 }
 
-export default function ReadAloud({ title, texts }) {
+// The read-aloud machinery as a hook, so the control can live anywhere —
+// today, inside the page's ⋯ menu.
+export function useReadAloud({ title, texts }) {
   const [speaking, setSpeaking] = useState(false);
   // Cancelling fires late onend/onerror events from the dead utterances; the
   // generation counter keeps a stale callback from silencing a fresh read.
@@ -84,15 +87,5 @@ export default function ReadAloud({ title, texts }) {
     });
   }
 
-  if (!supported) return null;
-  return (
-    <button
-      className={'listen' + (speaking ? ' on' : '')}
-      onClick={() => (speaking ? stop() : start())}
-      aria-label={speaking ? 'Stop reading aloud' : 'Read this page aloud'}
-      title={speaking ? 'Stop' : 'Read aloud'}
-    >
-      <SpeakerIcon />
-    </button>
-  );
+  return { supported, speaking, toggle: () => (speaking ? stop() : start()) };
 }

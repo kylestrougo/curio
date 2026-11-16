@@ -48,8 +48,17 @@ function findSpans(text, terms) {
 // become termlinks (capped at 4, like the blurb); a trailing unclosed
 // "[[fragment" mid-stream renders as its bare words so brackets never flash
 // on screen; text with no markers renders exactly as before.
-export function MarkedProse({ text, onOpen, className }) {
-  if (!text || !text.includes('[[')) return <p className={className}>{text}</p>;
+// `tail` (both renderers): an optional inline node appended INSIDE the
+// paragraph, after the words — so a quiet link can end the prose mid-line
+// instead of claiming a row of its own.
+export function MarkedProse({ text, onOpen, className, tail = null }) {
+  if (!text || !text.includes('[['))
+    return (
+      <p className={className}>
+        {text}
+        {tail}
+      </p>
+    );
 
   const parts = [];
   let cursor = 0;
@@ -78,12 +87,23 @@ export function MarkedProse({ text, onOpen, className }) {
     }
     cursor = close + 2;
   }
-  return <p className={className}>{parts}</p>;
+  return (
+    <p className={className}>
+      {parts}
+      {tail}
+    </p>
+  );
 }
 
-export default function LinkedBlurb({ text, terms, onOpen, className = 'blurb' }) {
+export default function LinkedBlurb({ text, terms, onOpen, className = 'blurb', tail = null }) {
   const spans = Array.isArray(terms) && terms.length ? findSpans(text, terms) : [];
-  if (!spans.length) return <p className={className}>{text}</p>;
+  if (!spans.length)
+    return (
+      <p className={className}>
+        {text}
+        {tail}
+      </p>
+    );
 
   const parts = [];
   let cursor = 0;
@@ -94,5 +114,10 @@ export default function LinkedBlurb({ text, terms, onOpen, className = 'blurb' }
     cursor = end;
   }
   if (cursor < text.length) parts.push(text.slice(cursor));
-  return <p className={className}>{parts}</p>;
+  return (
+    <p className={className}>
+      {parts}
+      {tail}
+    </p>
+  );
 }

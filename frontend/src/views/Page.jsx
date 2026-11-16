@@ -3,7 +3,7 @@ import AskBox from '../components/AskBox.jsx';
 import LinkedBlurb, { MarkedProse } from '../components/LinkedBlurb.jsx';
 import Loading from '../components/Loading.jsx';
 import StagedLoading from '../components/StagedLoading.jsx';
-import ReadAloud from '../components/ReadAloud.jsx';
+import { useReadAloud, SpeakerIcon } from '../components/ReadAloud.jsx';
 import Kebab from '../components/Kebab.jsx';
 
 function ShareIcon() {
@@ -17,9 +17,24 @@ function ShareIcon() {
 function DotsIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
-      <circle cx="12" cy="5" r="1.7" />
+      <circle cx="5" cy="12" r="1.7" />
       <circle cx="12" cy="12" r="1.7" />
-      <circle cx="12" cy="19" r="1.7" />
+      <circle cx="19" cy="12" r="1.7" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4.5 12.5 10 18 19.5 7" />
     </svg>
   );
 }
@@ -125,6 +140,22 @@ export default function Page({ w }) {
     signedIn,
   } = w;
 
+  const read = useReadAloud({
+    title: current ? current.title : '',
+    texts: current ? [current.blurb, ...(current.more || [])] : [],
+  });
+
+  // The quiet way deeper: a link that ends the prose, not a button below it.
+  // Hidden while a deeper paragraph is streaming in — it reappears at the end
+  // of the new last paragraph when the stream settles.
+  const more = (current && current.more) || [];
+  const moreTail =
+    streamingMore !== null ? null : (
+      <button className="more-inline" disabled={moreLoading} onClick={() => tellMore()}>
+        {moreLoading && activeLens === 'more' ? 'going deeper…' : 'Tell me more'}
+      </button>
+    );
+
   return (
     <div className="page">
       {loading ? (
@@ -159,19 +190,46 @@ export default function Page({ w }) {
         <>
           <div className="title-row">
             <h2>{current.title}</h2>
-            <ReadAloud title={current.title} texts={[current.blurb, ...(current.more || [])]} />
+            <Kebab
+              buttonClass={'listen' + (read.speaking || shareState === 'copied' ? ' on' : '')}
+              buttonTitle="Page actions"
+              buttonContent={shareState === 'copied' ? <CheckIcon /> : <DotsIcon />}
+              items={[
+                {
+                  key: 'save',
+                  icon: <BookmarkIcon filled={isSaved} />,
+                  label: isSaved ? 'Remove from saved' : 'Save this page',
+                  onClick: toggleSave,
+                },
+                read.supported && {
+                  key: 'listen',
+                  icon: <SpeakerIcon />,
+                  label: read.speaking ? 'Stop reading' : 'Read aloud',
+                  onClick: read.toggle,
+                },
+                signedIn && {
+                  key: 'share',
+                  icon: <ShareIcon />,
+                  label: shareState === 'busy' ? 'Sharing…' : 'Share a link',
+                  disabled: shareState !== 'idle',
+                  onClick: sharePage,
+                },
+              ]}
+            />
           </div>
           <LinkedBlurb
             text={current.blurb}
             terms={current.terms}
             onOpen={(t) => openPage(t, 'topic')}
+            tail={more.length === 0 ? moreTail : null}
           />
-          {(current.more || []).map((m, i) => (
+          {more.map((m, i) => (
             <MarkedProse
               className="blurb deeper"
               key={i}
               text={m}
               onOpen={(t) => openPage(t, 'topic')}
+              tail={i === more.length - 1 ? moreTail : null}
             />
           ))}
           {streamingMore !== null && (
@@ -181,40 +239,6 @@ export default function Page({ w }) {
               onOpen={(t) => openPage(t, 'topic')}
             />
           )}
-          <div className="save-row">
-            <button className={'save' + (isSaved ? ' on' : '')} onClick={toggleSave}>
-              <BookmarkIcon filled={isSaved} />
-              {isSaved ? 'Saved' : 'Save this page'}
-            </button>
-            <button className="save" onClick={() => tellMore()} disabled={moreLoading}>
-              {moreLoading && activeLens === 'more' ? 'Going deeper…' : 'Tell me more'}
-            </button>
-            {signedIn && (
-              <Kebab
-                buttonClass={'save kebab' + (shareState === 'copied' ? ' on' : '')}
-                buttonTitle="More actions"
-                buttonContent={
-                  shareState === 'busy' ? (
-                    'Sharing…'
-                  ) : shareState === 'copied' ? (
-                    'Copied ✓'
-                  ) : (
-                    <DotsIcon />
-                  )
-                }
-                items={[
-                  {
-                    key: 'share',
-                    icon: <ShareIcon />,
-                    label: 'Share a link',
-                    disabled: shareState !== 'idle',
-                    onClick: sharePage,
-                  },
-                ]}
-              />
-            )}
-          </div>
-
           <div className="lens-group">
             <div className="lens-head">
               <TurnIcon />

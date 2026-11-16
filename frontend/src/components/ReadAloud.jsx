@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { resolveVoice } from '../voice.js';
 
 // Read the page aloud with the browser's own voices — on-device, free, no
 // network, no quota. One utterance per paragraph: some engines go quiet
@@ -61,9 +62,16 @@ export default function ReadAloud({ title, texts }) {
     if (!pieces.length) return;
     stop(); // clear anything queued, bump the generation
     const gen = genRef.current;
+    // Resolved once per read, not per paragraph — one page, one voice.
+    const voice = resolveVoice();
     setSpeaking(true);
     pieces.forEach((piece, i) => {
       const u = new SpeechSynthesisUtterance(piece);
+      if (voice) {
+        u.voice = voice;
+        u.lang = voice.lang;
+      }
+      u.rate = 0.95; // a touch slower reads prose better than the default clip
       if (i === pieces.length - 1) {
         u.onend = () => {
           if (genRef.current === gen) setSpeaking(false);

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import * as api from '../api.js';
 import Loading from '../components/Loading.jsx';
 import { getThemeChoice, setThemeChoice } from '../theme.js';
-import { englishVoices, getVoiceChoice, onVoicesReady, setVoiceChoice } from '../voice.js';
 
 const THEMES = [
   ['auto', 'Auto'],
@@ -39,70 +38,6 @@ function Appearance() {
       </div>
       <p className="fhelp">
         Lamplight is the room after dark. Auto follows your device. Remembered on this device.
-      </p>
-    </div>
-  );
-}
-
-const PREVIEW_LINE = 'A door is just a question you can walk through.';
-
-// The reading voice for the listen button, also per-device. Voices arrive
-// asynchronously and vary by device; where none exist (or speech synthesis
-// doesn't), this renders nothing and settings look exactly as before.
-function ReadingVoice() {
-  const [voices, setVoices] = useState([]);
-  const [choice, setChoice] = useState(getVoiceChoice());
-
-  useEffect(() => onVoicesReady(() => setVoices(englishVoices())), []);
-
-  function choose(uri) {
-    setChoice(uri);
-    setVoiceChoice(uri);
-  }
-
-  function hearIt() {
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(PREVIEW_LINE);
-      const v =
-        choice !== 'auto' ? voices.find((x) => x.voiceURI === choice) : voices[0];
-      if (v) {
-        u.voice = v;
-        u.lang = v.lang;
-      }
-      u.rate = 0.95;
-      window.speechSynthesis.speak(u);
-    } catch {
-      /* a voiceless engine — the preview just stays silent */
-    }
-  }
-
-  if (!voices.length) return null;
-  return (
-    <div className="field">
-      <label className="flabel" htmlFor="curio-voice">
-        Reading voice
-      </label>
-      <div className="tag-add">
-        <select
-          id="curio-voice"
-          className="finput"
-          value={choice}
-          onChange={(e) => choose(e.target.value)}
-        >
-          <option value="auto">Auto — best on this device</option>
-          {voices.map((v) => (
-            <option key={v.voiceURI} value={v.voiceURI}>
-              {v.name} — {v.lang}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="btn ghost tag-add-btn" onClick={hearIt}>
-          Hear it
-        </button>
-      </div>
-      <p className="fhelp">
-        The voice the listen button reads pages with. Remembered on this device.
       </p>
     </div>
   );
@@ -286,7 +221,6 @@ export default function Settings({ onDone, onPrefsSaved }) {
       <div className="panel">
         <h2>Settings</h2>
         <Appearance />
-        <ReadingVoice />
         <h3>Doors in your inbox</h3>
         <Loading>Fetching your preferences…</Loading>
       </div>
@@ -297,7 +231,6 @@ export default function Settings({ onDone, onPrefsSaved }) {
     <div className="panel">
       <h2>Settings</h2>
       <Appearance />
-      <ReadingVoice />
       <h3>Doors in your inbox</h3>
       <p className="sub">
         Curio sends you a few doors to walk through each evening — the same kind you'd find on

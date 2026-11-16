@@ -20,27 +20,18 @@ function ShuffleIcon() {
   );
 }
 
-// The return hook. Shown once, quietly: where you left off, and one fresh
-// door. No counters, no days-since, nothing to break.
-function ResumeNote({ hint, onReopen, onDoor, onDismiss }) {
+// The return hook. Shown once, quietly: where you left off. Just the one
+// underlined title — a door card here would repeat it. No counters, no
+// days-since, nothing to break.
+function ResumeNote({ hint, onReopen, onDismiss }) {
   const wander = hint.wander;
-  const door = hint.door;
   return (
     <div className="resume">
       <p className="rlabel">Still open</p>
-      {wander && wander.lastTitle && (
-        <>
-          You left off at{' '}
-          <button className="rtitle" onClick={() => onReopen(wander.id)}>
-            {wander.lastTitle}
-          </button>
-        </>
-      )}
-      {door && door.label && (
-        <div className="rdoor">
-          <Door label={door.label} type={door.type || 'topic'} onClick={() => onDoor(door)} />
-        </div>
-      )}
+      You left off at{' '}
+      <button className="rtitle" onClick={() => onReopen(wander.id)}>
+        {wander.lastTitle}
+      </button>
       <p style={{ margin: '10px 0 0' }}>
         <button className="linkbtn" onClick={onDismiss}>
           Not now
@@ -71,18 +62,8 @@ export default function Home({ w }) {
       <h2>
         Follow a thread of <i>curiosity</i>.
       </h2>
-      <p className="lede">
-        Tap a door to begin. Each page hands you a few new ones — deeper, adjacent, or delightfully
-        sideways. You pick the direction.
-      </p>
-
-      {resumeHint && (
-        <ResumeNote
-          hint={resumeHint}
-          onReopen={resumeWander}
-          onDoor={(d) => openPage(d.label, d.type || 'topic', true)}
-          onDismiss={dismissResume}
-        />
+      {resumeHint && resumeHint.wander && resumeHint.wander.lastTitle && (
+        <ResumeNote hint={resumeHint} onReopen={resumeWander} onDismiss={dismissResume} />
       )}
 
       <div className="doors-row">

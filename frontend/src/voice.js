@@ -1,40 +1,15 @@
-// Voice plumbing for read-aloud. The Web Speech API's default voice is
-// usually the oldest, most robotic one on the device; nearly every device
-// carries better ones (iOS "Enhanced" Siri voices, Edge "… Natural" neural
-// voices, Chrome/Android's Google voices) but only uses them when asked by
-// name. So: a heuristic picks the best English voice available here, and a
-// per-device choice in localStorage (like the theme) overrides it. Nothing
-// about any of this touches the server.
-
-const KEY = 'curio-voice'; // a voiceURI, or 'auto'
+// Voice plumbing for read-aloud. The house voice is Tessa (Apple's en-ZA
+// voice) — the same voice for everyone, everywhere she exists. On devices
+// without her, a heuristic picks the best English voice available instead:
+// the Web Speech API's default is usually the oldest, most robotic one, and
+// nearly every device carries better ones (iOS "Enhanced" Siri voices, Edge
+// "… Natural" neural voices, Chrome/Android's Google voices) but only uses
+// them when asked by name. Nothing about any of this touches the server.
 
 const supported =
   typeof window !== 'undefined' &&
   'speechSynthesis' in window &&
   'SpeechSynthesisUtterance' in window;
-
-// Voices load asynchronously (Chrome fires voiceschanged; some engines just
-// need one getVoices() poke). Calls cb(voices) immediately when they're
-// already there, else once when they arrive. Returns an unsubscribe.
-export function onVoicesReady(cb) {
-  if (!supported) return () => {};
-  const now = window.speechSynthesis.getVoices();
-  if (now.length) {
-    cb(now);
-    return () => {};
-  }
-  const onChange = () => cb(window.speechSynthesis.getVoices());
-  if (window.speechSynthesis.addEventListener) {
-    window.speechSynthesis.addEventListener('voiceschanged', onChange);
-    return () => window.speechSynthesis.removeEventListener('voiceschanged', onChange);
-  }
-  window.speechSynthesis.onvoiceschanged = onChange;
-  return () => {
-    if (window.speechSynthesis.onvoiceschanged === onChange) {
-      window.speechSynthesis.onvoiceschanged = null;
-    }
-  };
-}
 
 // Why these fragments: "natural" marks Edge's neural voices, "enhanced" and
 // "premium" the downloaded Apple ones, "google" the Chrome/Android set, and
@@ -54,7 +29,7 @@ function rankVoice(v) {
 }
 
 // The device's English voices, best-ranked first.
-export function englishVoices() {
+function englishVoices() {
   if (!supported) return [];
   return window.speechSynthesis
     .getVoices()
@@ -62,32 +37,16 @@ export function englishVoices() {
     .sort((a, b) => rankVoice(b) - rankVoice(a));
 }
 
-export function getVoiceChoice() {
-  try {
-    return localStorage.getItem(KEY) || 'auto';
-  } catch {
-    return 'auto';
-  }
-}
-
-export function setVoiceChoice(uri) {
-  try {
-    localStorage.setItem(KEY, uri);
-  } catch {
-    /* private windows: the pick still works this session, just isn't kept */
-  }
-}
-
-// The voice to actually speak with: the stored choice if that voice still
-// exists on this device, else the best-ranked English voice, else null —
-// and null means "leave the utterance's voice unset", the engine default.
+// The voice to actually speak with: Tessa (en-ZA) wherever she exists —
+// preferring her enhanced/premium build when the device has several — else
+// the best-ranked English voice, else null, which means "leave the
+// utterance's voice unset", the engine default.
 export function resolveVoice() {
+  if (!supported) return null;
+  const tessas = window.speechSynthesis
+    .getVoices()
+    .filter((v) => /tessa/i.test(v.name || '') && /^en[-_]?za/i.test(v.lang || ''));
+  if (tessas.length) return tessas.sort((a, b) => rankVoice(b) - rankVoice(a))[0];
   const voices = englishVoices();
-  if (!voices.length) return null;
-  const choice = getVoiceChoice();
-  if (choice !== 'auto') {
-    const kept = voices.find((v) => v.voiceURI === choice);
-    if (kept) return kept;
-  }
-  return voices[0];
+  return voices.length ? voices[0] : null;
 }

@@ -242,8 +242,7 @@ export default function Page({ w }) {
           <div className="lens-group">
             <div className="lens-head">
               <TurnIcon />
-              <span className="lens-title">Turn it over</span>
-              <span className="lens-sub">— same page, another angle</span>
+              <span className="lens-title">Another angle</span>
             </div>
             <div className="lens-row">
               {LENSES.map((l) => (

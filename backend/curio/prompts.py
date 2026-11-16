@@ -295,6 +295,53 @@ def ask_prose(title: str, said: str, question: str) -> tuple[str, str]:
     return system, f'Page: "{title}".\nPage says: {said}\nFollow-up question: {question}'
 
 
+# The lenses. "Tell me more" goes one level deeper; a lens turns the page a
+# different way instead. Each is the same single-prose-field shape as
+# more/more_prose — streamable, interchangeable with them on the client, and
+# appended to the page's deeper paragraphs like any other "more". The ids
+# here are the API contract; the button wording lives client-side.
+LENSES = {
+    "argument": (
+        "Tell me where the real disagreement is: what experts or serious "
+        "observers genuinely dispute, got wrong for years, or still cannot "
+        "settle about this. Name who disagrees with whom where you can. If "
+        "nothing is truly contested, give the nearest open question instead."
+    ),
+    "person": (
+        "Tell me about one person behind this — a discoverer, maker, rival, "
+        "or someone whose life it changed. Be concrete about who they were "
+        "and what they actually did; prefer the less-told figure over the "
+        "famous one when both fit."
+    ),
+    "zoom": (
+        "Zoom out: tell me what larger pattern, system, or story this page "
+        "is one small piece of, and what else belongs to that bigger "
+        "picture. End on the widest true thing you can say."
+    ),
+}
+
+
+def lens(title: str, said: str, lens_id: str) -> tuple[str, str]:
+    system = (
+        PERSONA + " " + _JSON_RULE
+        + '{"more": "3-4 vivid accurate sentences"}. '
+        + LENSES[lens_id]
+        + " Do not repeat anything already said. " + _MARK_TERMS
+    )
+    return system, f'Page: "{title}".\nAlready said: {said}'
+
+
+def lens_prose(title: str, said: str, lens_id: str) -> tuple[str, str]:
+    system = (
+        PERSONA
+        + " Respond with ONLY the prose of your answer — no JSON, no markdown, no preamble. "
+        "Write 3-4 vivid accurate sentences. "
+        + LENSES[lens_id]
+        + " Do not repeat anything already said. " + _MARK_TERMS
+    )
+    return system, f'Page: "{title}".\nAlready said: {said}'
+
+
 def tag_realms(items: list[tuple[int, str, str | None]]) -> tuple[str, str]:
     """File a batch of existing pages into atlas regions — the nightly backfill.
 

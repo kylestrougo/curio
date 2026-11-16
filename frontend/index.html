@@ -4,6 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#F4F2EB" />
+    <script>
+      // Applied inline, before first paint, so the page never flashes the
+      // wrong theme. theme.js takes over once the app loads.
+      (function () {
+        try {
+          var t = localStorage.getItem('curio-theme');
+          if (t !== 'light' && t !== 'lamplight') {
+            t = matchMedia('(prefers-color-scheme: dark)').matches ? 'lamplight' : 'light';
+          }
+          document.documentElement.dataset.theme = t;
+          if (t === 'lamplight') {
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute('content', '#201B12');
+          }
+        } catch (e) {
+          /* no storage, no matchMedia — daylight it is */
+        }
+      })();
+    </script>
     <meta name="description" content="Curio — follow a thread of curiosity. One door at a time." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

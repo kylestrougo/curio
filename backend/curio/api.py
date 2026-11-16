@@ -299,6 +299,31 @@ def more():
     return jsonify({"more": text})
 
 
+@bp.post("/lens")
+def lens():
+    """A lens is "tell me more", turned: same wire shape, different angle."""
+    data = _body()
+    title = _clean_text(data.get("title"), 300)
+    said = _clean_text(data.get("said"), MAX_SAID_CHARS)
+    # Validation before the gate: _gate() charges a quota unit, and a bad
+    # request must not spend one.
+    if not title:
+        return _err("bad_request", "Which page?", 400)
+    if data.get("lens") not in prompts.LENSES:
+        return _err("bad_request", "No such lens.", 400)
+    if (blocked := _gate()):
+        return blocked
+
+    system, user = prompts.lens(title, said, data["lens"])
+    parsed, error = _generate(system, user, "more", validate=_has_text("more"))
+    if error:
+        return error
+    text = _clean_text(parsed.get("more"), 2000)
+    if not text:
+        return _err("generation_failed", "Nothing came of that look.", 502)
+    return jsonify({"more": text})
+
+
 @bp.post("/ask")
 def ask():
     if (blocked := _gate()):
@@ -497,6 +522,21 @@ def more_stream():
     if not title:
         return _err("bad_request", "Which page?", 400)
     system, user = prompts.more_prose(title, said)
+    return _sse_response(system, user, "more")
+
+
+@bp.post("/lens/stream")
+def lens_stream():
+    data = _body()
+    title = _clean_text(data.get("title"), 300)
+    said = _clean_text(data.get("said"), MAX_SAID_CHARS)
+    if not title:
+        return _err("bad_request", "Which page?", 400)
+    if data.get("lens") not in prompts.LENSES:
+        return _err("bad_request", "No such lens.", 400)
+    if (blocked := _gate()):
+        return blocked
+    system, user = prompts.lens_prose(title, said, data["lens"])
     return _sse_response(system, user, "more")
 
 

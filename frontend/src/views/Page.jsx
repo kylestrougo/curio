@@ -3,6 +3,15 @@ import AskBox from '../components/AskBox.jsx';
 import LinkedBlurb, { MarkedProse } from '../components/LinkedBlurb.jsx';
 import Loading from '../components/Loading.jsx';
 import StagedLoading from '../components/StagedLoading.jsx';
+import ReadAloud from '../components/ReadAloud.jsx';
+
+// The lenses: the same page, turned. Ids are the API contract; this wording
+// is the product's.
+const LENSES = [
+  { id: 'argument', label: 'The argument', busy: 'Finding the dispute…' },
+  { id: 'person', label: 'The person', busy: 'Finding the person…' },
+  { id: 'zoom', label: 'Zoom out', busy: 'Zooming out…' },
+];
 
 function ShareIcon() {
   return (
@@ -29,6 +38,7 @@ export default function Page({ w }) {
     toggleSave,
     tellMore,
     moreLoading,
+    activeLens,
     qaLoading,
     followQ,
     setFollowQ,
@@ -81,7 +91,10 @@ export default function Page({ w }) {
         </div>
       ) : current ? (
         <>
-          <h2>{current.title}</h2>
+          <div className="title-row">
+            <h2>{current.title}</h2>
+            <ReadAloud title={current.title} texts={[current.blurb, ...(current.more || [])]} />
+          </div>
           <LinkedBlurb
             text={current.blurb}
             terms={current.terms}
@@ -107,8 +120,8 @@ export default function Page({ w }) {
               <BookmarkIcon filled={isSaved} />
               {isSaved ? 'Saved' : 'Save this page'}
             </button>
-            <button className="save" onClick={tellMore} disabled={moreLoading}>
-              {moreLoading ? 'Going deeper…' : 'Tell me more'}
+            <button className="save" onClick={() => tellMore()} disabled={moreLoading}>
+              {moreLoading && activeLens === 'more' ? 'Going deeper…' : 'Tell me more'}
             </button>
             {signedIn && (
               <button className="save" onClick={sharePage} disabled={shareState === 'busy'}>
@@ -120,6 +133,20 @@ export default function Page({ w }) {
                     : 'Share'}
               </button>
             )}
+          </div>
+
+          <div className="lens-row">
+            <span className="lens-label">Or turn it over —</span>
+            {LENSES.map((l) => (
+              <button
+                key={l.id}
+                className="lens"
+                disabled={moreLoading}
+                onClick={() => tellMore(l.id)}
+              >
+                {moreLoading && activeLens === l.id ? l.busy : l.label}
+              </button>
+            ))}
           </div>
 
           {((current.qa || []).length > 0 || qaLoading) && (

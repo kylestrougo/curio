@@ -198,6 +198,20 @@ export async function streamAsk({ title, said, question }, onChunk) {
   }
 }
 
+// A lens is "tell me more", turned: same prose-paragraph shape on the wire
+// (and in the page's `more` list afterwards), different angle. `lens` is one
+// of 'argument' | 'person' | 'zoom'.
+export async function streamLens({ title, said, lens }, onChunk) {
+  try {
+    const r = await streamText('/api/lens/stream', { title, said, lens }, onChunk);
+    return r.full;
+  } catch (e) {
+    if (e instanceof ApiError && e.quota) throw e;
+    const j = await generateLens({ title, said, lens });
+    return j.more;
+  }
+}
+
 // Streaming door-open: onChunk receives blurb text as the model writes it;
 // resolves with the finished page {title, blurb, buttons}. Falls back to the
 // JSON endpoint on any stream failure except quota. onStatus (optional) hears
@@ -248,6 +262,11 @@ export function generateMore({ title, said }) {
 // → { answer }
 export function generateAsk({ title, said, question }) {
   return generate('/api/ask', { title, said, question });
+}
+
+// → { more } — the non-streaming lens fallback.
+export function generateLens({ title, said, lens }) {
+  return generate('/api/lens', { title, said, lens });
 }
 
 // → { synthesis, thread }

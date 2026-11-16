@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import './styles/curio.css';
 import * as api from './api.js';
+import { applyTheme, watchSystemTheme } from './theme.js';
 import { useWander } from './hooks/useWander.js';
 import Header from './components/Header.jsx';
 import Home from './views/Home.jsx';
@@ -34,6 +35,13 @@ export default function App() {
     return () => {
       live = false;
     };
+  }, []);
+
+  // index.html set the theme before first paint; from here on, follow the
+  // device's own dusk and dawn while the choice is 'auto'.
+  useEffect(() => {
+    applyTheme();
+    return watchSystemTheme();
   }, []);
 
   async function signOut() {

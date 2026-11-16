@@ -103,6 +103,7 @@ export function useWander(user) {
   const [ask, setAsk] = useState('');
   const [followQ, setFollowQ] = useState('');
   const [moreLoading, setMoreLoading] = useState(false);
+  const [activeLens, setActiveLens] = useState(null); // 'more' | lens id while one loads
   const [qaLoading, setQaLoading] = useState(false);
   const [recap, setRecap] = useState(null); // {path, synthesis, thread} | "loading" | {failed:msg}
   const [wanderRecaps, setWanderRecaps] = useState([]); // saved recaps of closed wanders, for the Saved view
@@ -739,21 +740,27 @@ export function useWander(user) {
     });
   }
 
-  async function tellMore() {
+  // With no lens: one level deeper, as ever. With one ('argument' | 'person'
+  // | 'zoom'): the same page turned a different way. Either way the result
+  // is one more deeper-paragraph — same streaming, same persistence, same
+  // place in a share.
+  async function tellMore(lens = null) {
     if (!current || moreLoading) return;
     const idx = trail.length - 1;
     const { nodeId, title, blurb, more = [], qa = [] } = current;
     setMoreLoading(true);
+    setActiveLens(lens || 'more');
     setStreamingMore('');
     try {
       // Streams into a provisional paragraph as tokens arrive; the finished
       // text is then committed to the page like the non-streaming path did.
-      const text = await api.streamMore(
-        // Stored more-paragraphs carry [[term]] markers for the links; the
-        // model shouldn't see its own markup echoed back as context.
-        { title, said: [blurb, ...more].join(' ').replace(/\[\[|\]\]/g, '') },
-        (_chunk, full) => setStreamingMore(full)
-      );
+      // Stored more-paragraphs carry [[term]] markers for the links; the
+      // model shouldn't see its own markup echoed back as context.
+      const said = [blurb, ...more].join(' ').replace(/\[\[|\]\]/g, '');
+      const onChunk = (_chunk, full) => setStreamingMore(full);
+      const text = lens
+        ? await api.streamLens({ title, said, lens }, onChunk)
+        : await api.streamMore({ title, said }, onChunk);
       if (text) {
         patchPage(idx, title, (p) => ({ more: [...(p.more || []), text] }));
         persistPatch(nodeId, { more: [...more, text], qa });
@@ -763,6 +770,7 @@ export function useWander(user) {
     } finally {
       setStreamingMore(null);
       setMoreLoading(false);
+      setActiveLens(null);
     }
   }
 
@@ -1099,6 +1107,7 @@ export function useWander(user) {
     followQ,
     setFollowQ,
     moreLoading,
+    activeLens,
     qaLoading,
     recap,
     resumeHint,

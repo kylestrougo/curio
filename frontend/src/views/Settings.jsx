@@ -1,6 +1,47 @@
 import { useEffect, useRef, useState } from 'react';
 import * as api from '../api.js';
 import Loading from '../components/Loading.jsx';
+import { getThemeChoice, setThemeChoice } from '../theme.js';
+
+const THEMES = [
+  ['auto', 'Auto'],
+  ['light', 'Daylight'],
+  ['lamplight', 'Lamplight'],
+];
+
+// Appearance is per-device (localStorage, applied instantly) — unlike the
+// email prefs below, nothing here talks to the server.
+function Appearance() {
+  const [theme, setTheme] = useState(getThemeChoice());
+  function choose(t) {
+    setTheme(t);
+    setThemeChoice(t);
+  }
+  return (
+    <div className="field">
+      <span className="flabel" id="curio-theme-label">
+        Appearance
+      </span>
+      <div className="theme-row" role="radiogroup" aria-labelledby="curio-theme-label">
+        {THEMES.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={'rchip' + (theme === id ? ' on' : '')}
+            role="radio"
+            aria-checked={theme === id}
+            onClick={() => choose(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="fhelp">
+        Lamplight is the room after dark. Auto follows your device. Remembered on this device.
+      </p>
+    </div>
+  );
+}
 
 const DEFAULTS = {
   enabled: true,
@@ -178,7 +219,9 @@ export default function Settings({ onDone, onPrefsSaved }) {
   if (!prefs) {
     return (
       <div className="panel">
-        <h2>Doors in your inbox</h2>
+        <h2>Settings</h2>
+        <Appearance />
+        <h3>Doors in your inbox</h3>
         <Loading>Fetching your preferences…</Loading>
       </div>
     );
@@ -186,7 +229,9 @@ export default function Settings({ onDone, onPrefsSaved }) {
 
   return (
     <div className="panel">
-      <h2>Doors in your inbox</h2>
+      <h2>Settings</h2>
+      <Appearance />
+      <h3>Doors in your inbox</h3>
       <p className="sub">
         Curio sends you a few doors to walk through each evening — the same kind you'd find on
         the home page. Save what you're curious about below to steer them; leave it empty and

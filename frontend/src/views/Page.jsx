@@ -256,7 +256,9 @@ export default function Page({ w }) {
                 >
                   <span className="lens-top">
                     {l.icon}
-                    {moreLoading && activeLens === l.id ? l.busy : l.label}
+                    <span className="lens-word">
+                      {moreLoading && activeLens === l.id ? l.busy : l.label}
+                    </span>
                   </span>
                   <span className="lens-hint">{l.hint}</span>
                 </button>

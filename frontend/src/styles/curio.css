@@ -561,11 +561,17 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .lens-hint{font-size:11px; color:var(--ink-soft);}
 .lens:hover:not(:disabled){border-color:var(--brass); background:rgba(var(--brass-rgb),.06);}
 .lens:disabled{opacity:.45; cursor:default;}
-/* phones: hints fold away (title attr remains); chips wrap rather than
-   scroll — every lens stays in sight without a sideways hunt */
+/* phones: hints fold away (title attr remains) and each chip turns into a
+   little column — icon above, word beneath — so all three share one row,
+   no wrapping, no sideways scroll */
 @media (max-width:480px){
-  .lens-group{padding:10px 12px 11px;}
+  .lens-group{padding:10px 10px 11px;}
   .lens-hint{display:none;}
+  .lens-row{flex-wrap:nowrap; gap:6px;}
+  .lens{flex:1 1 0; min-width:0; align-items:center; padding:8px 4px;}
+  .lens-top{flex-direction:column; gap:4px; font-size:11.5px; max-width:100%;}
+  .lens-top svg{width:16px; height:16px;}
+  .lens-word{max-width:100%; overflow:hidden; text-overflow:ellipsis;}
 }
 
 /* ── read-aloud: the page, spoken by the device ──────────────────────── */

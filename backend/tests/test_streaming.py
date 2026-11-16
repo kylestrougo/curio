@@ -473,7 +473,7 @@ class TestStreamEncoding:
             res.raw = io.BytesIO(body)
             return res
 
-        monkeypatch.setattr(llm.requests, "post", fake_post)
+        monkeypatch.setattr(llm._session, "post", fake_post)
         with app.app_context():
             chunks = list(llm._post_stream("m", "s", "u", 1000, None))
         assert chunks == ["it’s alive"]

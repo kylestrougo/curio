@@ -809,15 +809,18 @@ def list_wanders():
         """,
         (current_user.id,),
     )
-    out = []
-    for r in rows:
+    # One title lookup for the whole list — per-row queries made this view
+    # pay up to 50 extra round-trips for 50 wanders.
+    title_ids = {r[k] for r in rows for k in ("first_page", "last_page") if r[k] is not None}
+    titles = {}
+    if title_ids:
+        marks = ",".join("?" * len(title_ids))
         titles = {
             t["id"]: t["title"]
-            for t in query(
-                "SELECT id, title FROM pages WHERE id IN (?, ?)",
-                (r["first_page"], r["last_page"]),
-            )
+            for t in query(f"SELECT id, title FROM pages WHERE id IN ({marks})", tuple(title_ids))
         }
+    out = []
+    for r in rows:
         try:
             recap_data = json.loads(r["recap_json"]) if r["recap_json"] else None
         except ValueError:

@@ -20,6 +20,11 @@ def get_db() -> sqlite3.Connection:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.execute("PRAGMA synchronous = NORMAL")
         conn.execute("PRAGMA foreign_keys = ON")
+        # A cap, not an allocation: the page cache only holds pages actually
+        # read, and the whole database is a few MB. 8MB keeps hot tables in
+        # memory across a request; sorts stay off the SD card.
+        conn.execute("PRAGMA cache_size = -8192")
+        conn.execute("PRAGMA temp_store = MEMORY")
         g.db = conn
     return g.db
 

@@ -348,7 +348,7 @@ class TestTemperature:
             bodies.append(json)
             return FakeRes()
 
-        monkeypatch.setattr(llm.requests, "post", fake_request_post)
+        monkeypatch.setattr(llm._session, "post", fake_request_post)
         return bodies
 
     def test_factual_intents_run_cool(self, app, monkeypatch):
@@ -402,7 +402,7 @@ class TestReasoningOff:
             bodies.append(json)
             return FakeRes()
 
-        monkeypatch.setattr(llm.requests, "post", fake_request_post)
+        monkeypatch.setattr(llm._session, "post", fake_request_post)
         return bodies
 
     def test_every_request_switches_reasoning_off_by_default(self, app, monkeypatch):
@@ -433,7 +433,7 @@ class TestReasoningOff:
             bodies.append(json)
             raise llm.requests.ConnectionError("no network in tests")
 
-        monkeypatch.setattr(llm.requests, "post", fake_post)
+        monkeypatch.setattr(llm._session, "post", fake_post)
         with app.app_context():
             with pytest.raises(Exception):
                 list(llm._post_stream("a", "s", "u", 100, None))

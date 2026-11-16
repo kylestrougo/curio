@@ -38,6 +38,13 @@ try:
 except Exception:  # noqa: BLE001 - optional, and must never stop Curio importing
     _ledger = None
 
+# One pooled session for every OpenRouter call. Each bare requests.post paid
+# a fresh TCP + TLS handshake — real CPU and ~100-300ms on the Pi's A53, per
+# tap, and per model on a chain walk even though every attempt hits the same
+# host. urllib3's pool is thread-safe; a stale kept-alive socket surfaces as
+# one transport error, which the chain walk already absorbs like any blip.
+_session = requests.Session()
+
 CONFIG_KEY_CHAIN = "model_chain"
 CONFIG_KEY_OVERRIDES = "model_overrides"
 
@@ -298,7 +305,7 @@ def _post(
         # Sent when we think the model supports it — but never relied upon.
         body["response_format"] = {"type": "json_object"}
 
-    res = requests.post(
+    res = _session.post(
         f"{cfg['OPENROUTER_BASE']}/chat/completions",
         headers={
             "Authorization": f"Bearer {key}",
@@ -345,7 +352,7 @@ def _post_stream(
     body = _body(model, system, user, max_tokens, temperature)
     body["stream"] = True
 
-    res = requests.post(
+    res = _session.post(
         f"{cfg['OPENROUTER_BASE']}/chat/completions",
         headers={
             "Authorization": f"Bearer {key}",
@@ -579,7 +586,7 @@ def generate_raw(
 def list_free_models() -> list[dict]:
     """OpenRouter catalogue, filtered to the free variants."""
     cfg = current_app.config
-    res = requests.get(f"{cfg['OPENROUTER_BASE']}/models", timeout=20)
+    res = _session.get(f"{cfg['OPENROUTER_BASE']}/models", timeout=20)
     res.raise_for_status()
     models = []
     for m in res.json().get("data", []):

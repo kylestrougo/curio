@@ -81,6 +81,20 @@ def _configure_secret_key(app: Flask) -> None:
 def _register_frontend(app: Flask) -> None:
     """Serve the Vite build, with SPA fallback for client-side views."""
 
+    # Vite content-hashes everything under assets/, so those files can be
+    # cached forever — a new build is new filenames. Without this, every app
+    # open revalidated ~250KB against the Pi, and Cloudflare (which honours
+    # origin Cache-Control) never edge-cached the bundle. index.html keeps
+    # Flask's max_age=None default — Cache-Control: no-cache plus an ETag —
+    # so a deploy is picked up on the very next load via a cheap 304 dance.
+    ASSET_MAX_AGE = 31536000
+    ROOT_FILE_MAX_AGE = 86400  # favicon/manifest/icons: stable but not hashed
+
+    def _immutable(response):
+        response.cache_control.public = True
+        response.cache_control.immutable = True
+        return response
+
     @app.get("/", defaults={"path": ""})
     @app.get("/<path:path>")
     def spa(path: str):
@@ -105,5 +119,10 @@ def _register_frontend(app: Flask) -> None:
             root = static_dir.resolve()
             candidate = (root / path).resolve()
             if candidate.is_file() and candidate.is_relative_to(root):
-                return send_from_directory(root, candidate.relative_to(root))
+                rel = candidate.relative_to(root)
+                if rel.parts and rel.parts[0] == "assets":
+                    return _immutable(
+                        send_from_directory(root, rel, max_age=ASSET_MAX_AGE)
+                    )
+                return send_from_directory(root, rel, max_age=ROOT_FILE_MAX_AGE)
         return send_from_directory(static_dir, "index.html")

@@ -112,6 +112,51 @@ def test_the_app_icons_are_in_the_committed_build():
     assert (dist / "icon.svg").exists()
 
 
+def test_hashed_assets_are_cached_forever(built_app):
+    """Vite content-hashes assets/, so they're immutable: without this header
+    every app open revalidated the whole bundle against the Pi, and Cloudflare
+    never edge-cached it."""
+    r = built_app.test_client().get("/assets/app.js")
+    assert r.status_code == 200
+    cc = r.headers["Cache-Control"]
+    assert "max-age=31536000" in cc
+    assert "immutable" in cc
+    assert "public" in cc
+
+
+def test_index_html_is_always_revalidated(built_app):
+    """A deploy must land on the very next load: index.html stays no-cache
+    (revalidate, then a cheap 304) on both / and the SPA fallback."""
+    client = built_app.test_client()
+    for route in ("/", "/admin"):
+        r = client.get(route)
+        assert r.status_code == 200
+        assert "no-cache" in r.headers.get("Cache-Control", "")
+        assert "max-age=31536000" not in r.headers.get("Cache-Control", "")
+
+
+def test_root_files_get_a_modest_cache(built_app, app):
+    """favicon/manifest aren't hashed, so they get a day, not a year."""
+    import pathlib
+
+    dist = pathlib.Path(app.config["STATIC_DIR"])
+    (dist / "favicon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+    r = built_app.test_client().get("/favicon.svg")
+    assert r.status_code == 200
+    assert "max-age=86400" in r.headers["Cache-Control"]
+    assert "immutable" not in r.headers["Cache-Control"]
+
+
+def test_asset_conditional_requests_still_work(built_app):
+    """The year-long cache rides on top of ETags, not instead of them."""
+    client = built_app.test_client()
+    first = client.get("/assets/app.js")
+    etag = first.headers.get("ETag")
+    assert etag
+    again = client.get("/assets/app.js", headers={"If-None-Match": etag})
+    assert again.status_code == 304
+
+
 def test_api_paths_do_not_fall_through_to_the_spa(built_app):
     """An unknown /api/* must be a JSON 404, not an HTML page."""
     r = built_app.test_client().get("/api/definitely-not-real")

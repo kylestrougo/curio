@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import Kebab from './Kebab.jsx';
 
 export default function Header({ w, user, onSignOut }) {
   const { view, trail, saved, visitedRef, goToCrumb, setView } = w;
@@ -37,24 +38,23 @@ export default function Header({ w, user, onSignOut }) {
               Atlas
             </button>
           )}
-          {signedIn && user.role === 'admin' && (
-            <button className="saved-btn" onClick={() => setView('admin')}>
-              Admin
-            </button>
-          )}
           {signedIn ? (
-            <>
-              <button
-                className="saved-btn who"
-                onClick={() => setView('settings')}
-                title="Your settings"
-              >
-                {user.email}
-              </button>
-              <button className="saved-btn" onClick={onSignOut}>
-                Sign out
-              </button>
-            </>
+            <Kebab
+              buttonClass="avatar-btn"
+              buttonTitle={user.email}
+              buttonContent={(user.email || '?').charAt(0).toUpperCase()}
+              header={user.email}
+              items={[
+                user.role === 'admin' && {
+                  key: 'admin',
+                  label: 'Admin',
+                  onClick: () => setView('admin'),
+                },
+                { key: 'settings', label: 'Settings', onClick: () => setView('settings') },
+                { key: 'sep', sep: true },
+                { key: 'signout', label: 'Sign out', onClick: onSignOut },
+              ]}
+            />
           ) : (
             <button className="saved-btn" onClick={() => setView('auth')}>
               Sign in

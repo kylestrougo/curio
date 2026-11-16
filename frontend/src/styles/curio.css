@@ -96,17 +96,12 @@ body { margin: 0; background: #F4F2EB; }
 .save:hover{border-color:var(--brass); color:var(--ink);}
 .save.on{background:var(--brass); border-color:var(--brass); color:var(--on-accent);}
 .save svg{width:14px; height:14px;}
-/* Phones: keep all three pills on one line by compacting them a little,
-   rather than letting the row wrap. */
+.save.kebab{padding:8px 11px;}
+/* Phones: two pills + the ⋯ always fit on one line with a light compaction. */
 @media (max-width:480px){
   .save-row{flex-wrap:nowrap; gap:8px;}
   .save{font-size:12px; padding:7px 11px; gap:5px;}
   .save svg{width:13px; height:13px;}
-}
-@media (max-width:340px){
-  .save-row{gap:6px;}
-  .save{font-size:11px; padding:6px 9px;}
-  .save svg{width:11px; height:11px;}
 }
 
 .next-label{font-family:'Inter',sans-serif; font-size:11.5px; letter-spacing:1.5px; text-transform:uppercase; color:var(--ink-soft); margin:0 0 13px;}
@@ -283,8 +278,44 @@ body { margin: 0; background: #F4F2EB; }
    room — warm paper, navy ink, brass accent, serif headings.
    ───────────────────────────────────────────────────────────── */
 
-.brand-actions{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;}
-.saved-btn.who{max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.brand-actions{display:flex; gap:8px; flex-wrap:nowrap; justify-content:flex-end; align-items:center;}
+
+/* the account circle: one letter, everything personal behind it */
+.avatar-btn{flex:none; width:30px; height:30px; padding:0; border-radius:50%; cursor:pointer;
+  display:grid; place-items:center; font-family:'Inter',sans-serif; font-size:13px; font-weight:600;
+  color:var(--ink); border:1px solid var(--brass); background:rgba(var(--brass-rgb),.1);
+  transition:all .15s;}
+.avatar-btn:hover{background:rgba(var(--brass-rgb),.22);}
+
+/* dropdowns (Kebab.jsx): the header menu and the page's ⋯ share one skin */
+.menu-root{position:relative; display:inline-flex;}
+.menu-pop{position:absolute; top:calc(100% + 7px); right:0; z-index:30; min-width:168px;
+  background:var(--card); border:1px solid var(--line); border-radius:12px; padding:6px;
+  box-shadow:0 10px 30px rgba(var(--shadow-rgb),.16); animation:fade .15s ease both;}
+.menu-pop.left{right:auto; left:0;}
+.menu-id{font-family:'Inter',sans-serif; font-size:11.5px; color:var(--ink-soft);
+  padding:7px 10px 9px; max-width:220px; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; border-bottom:1px solid var(--line); margin-bottom:5px;}
+.menu-sep{height:1px; background:var(--line); margin:5px 4px;}
+.menu-item{display:flex; width:100%; align-items:center; gap:9px; text-align:left;
+  font-family:'Inter',sans-serif; font-size:13px; font-weight:500; color:var(--ink);
+  background:none; border:none; border-radius:8px; padding:8px 10px; cursor:pointer;
+  transition:background .12s;}
+.menu-item:hover:not(:disabled){background:rgba(var(--brass-rgb),.1);}
+.menu-item:disabled{opacity:.45; cursor:default;}
+.menu-item svg{width:14px; height:14px; flex:none; color:var(--ink-soft);}
+
+/* phones: the whole row — brand, Trail, Saved, Atlas, circle — stays one line */
+@media (max-width:480px){
+  .brand-actions{gap:6px;}
+  .saved-btn{padding:5px 10px; font-size:11.5px; letter-spacing:.2px;}
+  .avatar-btn{width:28px; height:28px; font-size:12px;}
+}
+@media (max-width:360px){
+  .brand h1{font-size:18px;}
+  .brand{gap:7px;}
+  .saved-btn{padding:5px 8px;}
+}
 
 /* the return hook — shown once, quietly */
 .resume{border-left:2px solid var(--brass); padding:2px 0 2px 14px; margin:0 0 26px;
@@ -504,15 +535,38 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .rchip:hover{border-color:var(--brass); color:var(--ink);}
 .rchip.on{border-color:var(--brass); color:var(--ink); background:rgba(var(--brass-rgb),.08); font-weight:600;}
 
-/* ── the lenses: the same page, turned ───────────────────────────────── */
-.lens-row{display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:-18px 0 30px;}
-.lens-label{font-family:'Inter',sans-serif; font-size:11.5px; letter-spacing:.8px;
-  text-transform:uppercase; color:var(--ink-soft); margin-right:2px;}
-.lens{font-family:'Inter',sans-serif; font-size:12.5px; font-weight:500; cursor:pointer;
-  color:var(--ink-soft); background:none; border:1px dashed var(--line);
-  border-radius:999px; padding:6px 13px; transition:all .16s; white-space:nowrap;}
-.lens:hover:not(:disabled){border-color:var(--brass); border-style:solid; color:var(--ink);}
+/* ── the lenses: the same page, turned ───────────────────────────────────
+   One labeled instrument, visually apart from the action pills above it:
+   a dashed enclosure, a header that says what turning means, and chips
+   that each explain themselves. */
+.lens-group{margin:-16px 0 30px; padding:12px 14px 13px;
+  border:1px dashed var(--line); border-radius:14px;}
+.lens-head{display:flex; align-items:baseline; gap:7px; margin:0 0 10px;
+  font-family:'Inter',sans-serif;}
+.lens-head svg{width:13px; height:13px; flex:none; color:var(--brass); align-self:center;}
+.lens-title{font-size:11.5px; letter-spacing:1px; text-transform:uppercase;
+  font-weight:600; color:var(--ink-soft);}
+.lens-sub{font-size:12px; font-style:italic; color:var(--ink-soft); opacity:.8;
+  font-family:'Newsreader',serif; letter-spacing:.2px;}
+.lens-row{display:flex; align-items:stretch; flex-wrap:wrap; gap:8px;}
+.lens{font-family:'Inter',sans-serif; cursor:pointer; text-align:left;
+  display:flex; flex-direction:column; gap:2px;
+  color:var(--ink-soft); background:none; border:1px solid var(--line);
+  border-radius:11px; padding:8px 13px; transition:all .16s; white-space:nowrap;}
+.lens-top{display:inline-flex; align-items:center; gap:6px;
+  font-size:12.5px; font-weight:600; color:var(--ink);}
+.lens-top svg{width:13px; height:13px; flex:none; color:var(--brass);}
+.lens-hint{font-size:11px; color:var(--ink-soft);}
+.lens:hover:not(:disabled){border-color:var(--brass); background:rgba(var(--brass-rgb),.06);}
 .lens:disabled{opacity:.45; cursor:default;}
+/* phones: hints fold away (title attr remains) and chips ride one row */
+@media (max-width:480px){
+  .lens-group{padding:10px 12px 11px;}
+  .lens-hint{display:none;}
+  .lens-row{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-bottom:2px;}
+  .lens-row::-webkit-scrollbar{display:none;}
+  .lens{flex:none;}
+}
 
 /* ── read-aloud: the page, spoken by the device ──────────────────────── */
 .title-row{display:flex; align-items:flex-start; gap:12px;}

@@ -4,14 +4,7 @@ import LinkedBlurb, { MarkedProse } from '../components/LinkedBlurb.jsx';
 import Loading from '../components/Loading.jsx';
 import StagedLoading from '../components/StagedLoading.jsx';
 import ReadAloud from '../components/ReadAloud.jsx';
-
-// The lenses: the same page, turned. Ids are the API contract; this wording
-// is the product's.
-const LENSES = [
-  { id: 'argument', label: 'The argument', busy: 'Finding the dispute…' },
-  { id: 'person', label: 'The person', busy: 'Finding the person…' },
-  { id: 'zoom', label: 'Zoom out', busy: 'Zooming out…' },
-];
+import Kebab from '../components/Kebab.jsx';
 
 function ShareIcon() {
   return (
@@ -20,6 +13,79 @@ function ShareIcon() {
     </svg>
   );
 }
+
+function DotsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
+      <circle cx="12" cy="5" r="1.7" />
+      <circle cx="12" cy="12" r="1.7" />
+      <circle cx="12" cy="19" r="1.7" />
+    </svg>
+  );
+}
+
+function TurnIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1" />
+      <path d="M20.5 2.5v4h-4" />
+    </svg>
+  );
+}
+
+function ScalesIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M12 4v16M8 20h8M5 7h14" />
+      <path d="M5 7l-2.6 5.5a2.9 2.9 0 0 0 5.2 0z" />
+      <path d="M19 7l-2.6 5.5a2.9 2.9 0 0 0 5.2 0z" />
+    </svg>
+  );
+}
+
+function PersonIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <circle cx="12" cy="7.5" r="3.5" />
+      <path d="M5 20.5a7 7 0 0 1 14 0" />
+    </svg>
+  );
+}
+
+function ZoomOutIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M8.5 11h5M16 16l4.5 4.5" />
+    </svg>
+  );
+}
+
+// The lenses: the same page, turned. Ids are the API contract; this wording
+// is the product's.
+const LENSES = [
+  {
+    id: 'argument',
+    label: 'The argument',
+    hint: 'who disagrees, and why',
+    icon: <ScalesIcon />,
+    busy: 'Finding the dispute…',
+  },
+  {
+    id: 'person',
+    label: 'The person',
+    hint: 'whose story this is',
+    icon: <PersonIcon />,
+    busy: 'Finding the person…',
+  },
+  {
+    id: 'zoom',
+    label: 'Zoom out',
+    hint: 'the bigger picture',
+    icon: <ZoomOutIcon />,
+    busy: 'Zooming out…',
+  },
+];
 
 function BookmarkIcon({ filled }) {
   return (
@@ -124,29 +190,54 @@ export default function Page({ w }) {
               {moreLoading && activeLens === 'more' ? 'Going deeper…' : 'Tell me more'}
             </button>
             {signedIn && (
-              <button className="save" onClick={sharePage} disabled={shareState === 'busy'}>
-                <ShareIcon />
-                {shareState === 'busy'
-                  ? 'Sharing…'
-                  : shareState === 'copied'
-                    ? 'Link copied'
-                    : 'Share'}
-              </button>
+              <Kebab
+                buttonClass={'save kebab' + (shareState === 'copied' ? ' on' : '')}
+                buttonTitle="More actions"
+                buttonContent={
+                  shareState === 'busy' ? (
+                    'Sharing…'
+                  ) : shareState === 'copied' ? (
+                    'Copied ✓'
+                  ) : (
+                    <DotsIcon />
+                  )
+                }
+                items={[
+                  {
+                    key: 'share',
+                    icon: <ShareIcon />,
+                    label: 'Share a link',
+                    disabled: shareState !== 'idle',
+                    onClick: sharePage,
+                  },
+                ]}
+              />
             )}
           </div>
 
-          <div className="lens-row">
-            <span className="lens-label">Or turn it over —</span>
-            {LENSES.map((l) => (
-              <button
-                key={l.id}
-                className="lens"
-                disabled={moreLoading}
-                onClick={() => tellMore(l.id)}
-              >
-                {moreLoading && activeLens === l.id ? l.busy : l.label}
-              </button>
-            ))}
+          <div className="lens-group">
+            <div className="lens-head">
+              <TurnIcon />
+              <span className="lens-title">Turn it over</span>
+              <span className="lens-sub">— same page, another angle</span>
+            </div>
+            <div className="lens-row">
+              {LENSES.map((l) => (
+                <button
+                  key={l.id}
+                  className="lens"
+                  disabled={moreLoading}
+                  title={l.hint}
+                  onClick={() => tellMore(l.id)}
+                >
+                  <span className="lens-top">
+                    {l.icon}
+                    {moreLoading && activeLens === l.id ? l.busy : l.label}
+                  </span>
+                  <span className="lens-hint">{l.hint}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
           {((current.qa || []).length > 0 || qaLoading) && (

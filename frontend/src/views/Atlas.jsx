@@ -251,9 +251,11 @@ function Territory({ entry, onBack, onOpenPage, onOpenDoor }) {
 
   return (
     <div className="territory">
-      <button className="linkbtn" onClick={onBack}>
-        ← Back to the atlas
-      </button>
+      <div className="terr-back">
+        <button className="linkbtn" onClick={onBack}>
+          ← Back to the atlas
+        </button>
+      </div>
       <h2 className="terr-name">{entry.name}</h2>
       <p className="sub">
         {entry.count > 0

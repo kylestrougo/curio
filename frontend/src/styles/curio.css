@@ -518,12 +518,16 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .astat{background:var(--card); border:1px solid rgba(var(--brass-rgb),.22);
   border-radius:10px; padding:10px 12px; min-width:0;}
 .astat-v{display:block; font-family:'Newsreader',serif; font-size:17px; color:var(--ink);
-  line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  line-height:1.25; overflow-wrap:anywhere;}
 .astat-l{display:block; font-family:'Inter',sans-serif; font-size:10.5px;
   letter-spacing:.5px; text-transform:uppercase; color:var(--ink-soft); margin-top:3px;}
 
 /* one territory, entered */
 .territory{animation:fade .35s ease both; padding-top:4px;}
+/* the way home stays pinned just under the sticky site header while the
+   trail scrolls; z 4 keeps it beneath the header (5) but over the trail */
+.terr-back{position:sticky; top:56px; z-index:4; margin:0 -20px;
+  padding:2px 20px 9px; background:linear-gradient(var(--paper) 72%, rgba(var(--paper-rgb),0));}
 .terr-name{margin:10px 0 2px;}
 .terr-deal{margin:14px 0 16px;}
 

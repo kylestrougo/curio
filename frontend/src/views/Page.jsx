@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import Door from '../components/Door.jsx';
 import AskBox from '../components/AskBox.jsx';
 import LinkedBlurb, { MarkedProse } from '../components/LinkedBlurb.jsx';
@@ -5,6 +6,43 @@ import Loading from '../components/Loading.jsx';
 import StagedLoading from '../components/StagedLoading.jsx';
 import { useReadAloud, SpeakerIcon } from '../components/ReadAloud.jsx';
 import Kebab from '../components/Kebab.jsx';
+import { getWiki } from '../api.js';
+
+// The Wikipedia footnote: fetched after the page lands, shown only when an
+// article genuinely matches. Silence is the failure mode — no card, no error.
+function useWikiFootnote(title) {
+  const [wiki, setWiki] = useState(null);
+  useEffect(() => {
+    setWiki(null);
+    if (!title) return undefined;
+    let stale = false;
+    getWiki(title)
+      .then((res) => {
+        if (!stale && res && res.found) setWiki(res);
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [title]);
+  return wiki;
+}
+
+function WikiCard({ wiki }) {
+  return (
+    <div className="wiki-card">
+      {wiki.thumb && <img className="wiki-thumb" src={wiki.thumb} alt="" loading="lazy" />}
+      <div className="wiki-body">
+        <span className="wiki-label">From Wikipedia</span>
+        <span className="wiki-title">{wiki.title}</span>
+        <p className="wiki-extract">{wiki.extract}</p>
+        <a className="wiki-link" href={wiki.url} target="_blank" rel="noopener noreferrer">
+          Read the full article ↗
+        </a>
+      </div>
+    </div>
+  );
+}
 
 function ShareIcon() {
   return (
@@ -139,6 +177,8 @@ export default function Page({ w }) {
     shareState,
     signedIn,
   } = w;
+
+  const wiki = useWikiFootnote(current && !loading ? current.title : '');
 
   const read = useReadAloud({
     title: current ? current.title : '',
@@ -299,6 +339,7 @@ export default function Page({ w }) {
               )}
             </div>
           )}
+          {wiki && <WikiCard wiki={wiki} />}
           <div className="next-label">Where to next?</div>
           <div className="doors">
             {(current.buttons || []).map((b, i) => (

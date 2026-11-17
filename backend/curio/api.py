@@ -12,7 +12,7 @@ import re
 from flask import Blueprint, Response, jsonify, request, stream_with_context
 from flask_login import current_user, login_required
 
-from . import pagecache, prompts
+from . import pagecache, prompts, wiki
 from .realms import REALMS, REALM_DOMAINS, REGION_REALM, valid_realm, valid_region
 from .db import execute, get_db, query
 from .llm import LLMError, generate, generate_stream, generate_stream_events
@@ -662,6 +662,18 @@ def recap():
         "synthesis": _clean_text(parsed.get("synthesis"), 1500),
         "thread": _clean_text(parsed.get("thread"), 300),
     })
+
+
+@bp.get("/wiki")
+@login_required
+def wiki_footnote():
+    """The Wikipedia footnote for a page topic. No quota gate: _gate()
+    protects the shared LLM budget, and this spends none of it — a cache
+    miss costs two small Wikimedia calls, a hit costs one SQLite read."""
+    topic = _clean_text(request.args.get("topic"), 300)
+    if not topic:
+        return _err("bad_request", "Which topic?", 400)
+    return jsonify(wiki.lookup(topic))
 
 
 # ── persistence ─────────────────────────────────────────────────────────

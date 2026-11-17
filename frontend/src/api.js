@@ -274,6 +274,12 @@ export function generateRecap({ path }) {
   return generate('/api/recap', { path });
 }
 
+// → { found:false } | { found:true, title, extract, url, thumb } — the
+// Wikipedia footnote for a page. Cheap on the server (cached, no LLM).
+export function getWiki(topic) {
+  return request('/api/wiki?topic=' + encodeURIComponent(topic));
+}
+
 // ── Auth ─────────────────────────────────────────────────────
 
 // → { user } | { user: null } — never 401

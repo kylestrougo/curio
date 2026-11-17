@@ -10,7 +10,7 @@ import click
 import requests
 from flask.cli import with_appcontext
 
-from . import pagecache, prompts
+from . import pagecache, prompts, wiki
 from .db import execute, get_db, query
 from .email_ import send_due_emails
 from .llm import get_chain, stats_rollup
@@ -35,12 +35,14 @@ def housekeeping_command():
     execute("DELETE FROM door_tokens WHERE created_at < datetime('now', '-30 days')")
     execute("DELETE FROM shared_pages WHERE created_at < datetime('now', '-90 days')")
     pages = pagecache.prune()
+    wiki_rows = wiki.prune()
     # SQLite's own recommended periodic maintenance: refreshes query-planner
     # statistics where they've gone stale, no-op otherwise. Cheap, and the
     # nightly cron is exactly where its docs say to run it.
     get_db().execute("PRAGMA optimize")
     click.echo(
-        f"pruned {counters} rate-limit counters and {pages} cached pages; "
+        f"pruned {counters} rate-limit counters, {pages} cached pages, "
+        f"and {wiki_rows} wikipedia footnotes; "
         "stats and door tokens older than 30d removed, share links older than 90d"
     )
 

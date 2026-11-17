@@ -135,3 +135,16 @@ CREATE TABLE IF NOT EXISTS page_cache (
     hits         INTEGER NOT NULL DEFAULT 0,
     created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Wikipedia footnotes, cached by topic. found=0 is a real answer ("no
+-- article matches"), cached so repeat taps don't re-ask Wikipedia; transport
+-- failures are never written here. Pruned by nightly housekeeping (~30d).
+CREATE TABLE IF NOT EXISTS wiki_cache (
+    topic_key  TEXT PRIMARY KEY,                -- lower(trim(topic))
+    found      INTEGER NOT NULL,
+    title      TEXT,
+    extract    TEXT,
+    url        TEXT,
+    thumb_url  TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

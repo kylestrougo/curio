@@ -35,7 +35,11 @@ body { margin: 0; background: #F4F2EB; }
 .top{position:sticky; top:0; z-index:5; background:linear-gradient(var(--paper) 78%, rgba(var(--paper-rgb),0));
   padding:12px 0 8px; margin:0 -20px; padding-left:20px; padding-right:20px;}
 .brandrow{display:flex; align-items:center; justify-content:space-between;}
-.brand{display:flex; align-items:center; gap:9px; cursor:pointer; user-select:none;}
+/* Ringed like the account circle, so "Curio" reads as the button it is. */
+.brand{display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none;
+  border:1px solid var(--brass); background:rgba(var(--brass-rgb),.1);
+  border-radius:999px; padding:4px 13px 4px 10px; transition:background .15s;}
+.brand:hover{background:rgba(var(--brass-rgb),.22);}
 .mark{width:16px; height:22px; border:1.5px solid var(--ink); border-radius:2px 8px 8px 2px; position:relative;}
 .mark::after{content:""; position:absolute; right:3px; top:9px; width:3px; height:3px; border-radius:50%; background:var(--brass);}
 .brand h1{font-family:'Fraunces',serif; font-weight:600; font-size:20px; letter-spacing:.2px; margin:0;}
@@ -303,11 +307,10 @@ body { margin: 0; background: #F4F2EB; }
    room — warm paper, navy ink, brass accent, serif headings.
    ───────────────────────────────────────────────────────────── */
 
-/* The tiles hug the brand — no dead gap between "Curio" and Trail — while
-   the account circle (always the row's last child) stays pinned right. */
-.brand-actions{display:flex; gap:7px; flex-wrap:nowrap; justify-content:flex-start;
-  align-items:center; flex:1; min-width:0; margin-left:12px;}
-.brand-actions > :last-child{margin-left:auto;}
+/* The wrapper melts out of the layout so brand, tiles and account circle
+   are all direct flex items of the brandrow: space-between then spreads
+   them evenly across the width — never crammed, never gappy. */
+.brand-actions{display:contents;}
 
 /* the account circle: one letter, everything personal behind it */
 .avatar-btn{flex:none; width:30px; height:30px; padding:0; border-radius:50%; cursor:pointer;
@@ -336,15 +339,14 @@ body { margin: 0; background: #F4F2EB; }
 
 /* phones: the whole row — brand, Trail, Saved, Atlas, circle — stays one line */
 @media (max-width:480px){
-  .brand-actions{gap:5px; margin-left:9px;}
+  .brand{padding:3px 10px 3px 8px;}
   .saved-btn{padding:6px 8px; font-size:11px; letter-spacing:.1px; gap:3px;}
   .saved-btn svg{width:14px; height:14px;}
   .avatar-btn{width:28px; height:28px; font-size:12px;}
 }
 @media (max-width:360px){
   .brand h1{font-size:18px;}
-  .brand{gap:7px;}
-  .brand-actions{margin-left:7px;}
+  .brand{gap:6px; padding:3px 9px 3px 7px;}
   .saved-btn{padding:5px 6px;}
   .saved-btn svg{width:13px; height:13px;}
 }

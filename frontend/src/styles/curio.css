@@ -39,9 +39,11 @@ body { margin: 0; background: #F4F2EB; }
 .mark{width:16px; height:22px; border:1.5px solid var(--ink); border-radius:2px 8px 8px 2px; position:relative;}
 .mark::after{content:""; position:absolute; right:3px; top:9px; width:3px; height:3px; border-radius:50%; background:var(--brass);}
 .brand h1{font-family:'Fraunces',serif; font-weight:600; font-size:20px; letter-spacing:.2px; margin:0;}
-.saved-btn{font-family:'Inter',sans-serif; font-size:12.5px; font-weight:500; letter-spacing:.3px;
+.saved-btn{font-family:'Inter',sans-serif; font-size:13.5px; font-weight:500; letter-spacing:.3px;
+  display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
   color:var(--ink-soft); background:none; border:1px solid var(--line); border-radius:999px;
-  padding:6px 13px; cursor:pointer; transition:all .15s;}
+  padding:8px 14px; cursor:pointer; transition:all .15s;}
+.saved-btn svg{width:14px; height:14px; flex:none;}
 .saved-btn:hover{border-color:var(--ink); color:var(--ink);}
 .saved-btn b{color:var(--brass); font-weight:600;}
 
@@ -70,6 +72,7 @@ body { margin: 0; background: #F4F2EB; }
 
 /* page */
 .page{padding-top:26px; animation:fade .35s ease both;}
+.page-fresh{margin:-6px 0 14px;}
 .page h2{font-family:'Fraunces',serif; font-weight:600; font-size:30px; line-height:1.15; margin:0 0 14px; letter-spacing:.1px;}
 .blurb{font-size:18.5px; line-height:1.6; margin:0 0 22px;}
 .blurb.deeper{margin-top:-6px; animation:fade .35s ease both;}
@@ -328,13 +331,15 @@ body { margin: 0; background: #F4F2EB; }
 /* phones: the whole row — brand, Trail, Saved, Atlas, circle — stays one line */
 @media (max-width:480px){
   .brand-actions{gap:6px;}
-  .saved-btn{padding:5px 10px; font-size:11.5px; letter-spacing:.2px;}
+  .saved-btn{padding:6px 10px; font-size:12px; letter-spacing:.2px; gap:5px;}
+  .saved-btn svg{width:13px; height:13px;}
   .avatar-btn{width:28px; height:28px; font-size:12px;}
 }
 @media (max-width:360px){
   .brand h1{font-size:18px;}
   .brand{gap:7px;}
-  .saved-btn{padding:5px 8px;}
+  .saved-btn{padding:6px 7px; gap:4px;}
+  .saved-btn svg{width:12px; height:12px;}
 }
 
 /* the return hook — shown once, quietly */
@@ -542,14 +547,21 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   letter-spacing:.5px; text-transform:uppercase; color:var(--ink-soft); margin-top:3px;}
 
 /* ── roam: the same world at walking pace, panned by finger ───────────── */
-.atlas-head{display:flex; align-items:center; justify-content:space-between; gap:10px;}
-.atlas-toggle{display:flex; gap:2px; background:rgba(var(--ink-rgb),.05);
-  border:1px solid rgba(var(--brass-rgb),.25); border-radius:999px; padding:2px;}
-.atlas-toggle button{border:1px solid transparent; background:transparent; cursor:pointer;
-  font-family:'Inter',sans-serif; font-size:11px; letter-spacing:.4px; color:var(--ink-soft);
-  padding:4px 11px; border-radius:999px;}
+/* Pinned under the sticky header (same offset and paper fade as .terr-back)
+   so the Panorama/Roam choice is always in reach while scrolling. */
+.atlas-head{display:flex; align-items:center; justify-content:space-between; gap:10px;
+  position:sticky; top:56px; z-index:4; margin:0 -20px; padding:2px 20px 10px;
+  background:linear-gradient(var(--paper) 72%, rgba(var(--paper-rgb),0));}
+.atlas-toggle{display:flex; gap:3px; background:rgba(var(--ink-rgb),.05);
+  border:1px solid rgba(var(--brass-rgb),.3); border-radius:999px; padding:3px;}
+.atlas-toggle button{display:inline-flex; align-items:center; gap:7px;
+  border:1px solid transparent; background:transparent; cursor:pointer;
+  font-family:'Inter',sans-serif; font-size:13px; font-weight:500; letter-spacing:.3px;
+  color:var(--ink-soft); padding:7px 14px; border-radius:999px; transition:all .15s;}
+.atlas-toggle button svg{width:15px; height:15px; flex:none;}
 .atlas-toggle button.on{background:var(--card); color:var(--ink);
-  border-color:rgba(var(--brass-rgb),.4); box-shadow:0 1px 2px rgba(0,0,0,.12);}
+  border-color:rgba(var(--brass-rgb),.5); box-shadow:0 1px 4px rgba(0,0,0,.16);}
+.atlas-toggle button.on svg{color:var(--brass);}
 
 .roam-viewport{position:relative; overflow:hidden; touch-action:none; margin-top:12px;
   border:1px solid rgba(var(--brass-rgb),.28); border-radius:12px;

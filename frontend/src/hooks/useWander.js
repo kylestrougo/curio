@@ -17,7 +17,13 @@ import { SEED_POOL, pickSeeds } from '../seedPool.js';
 // a refill is in flight well before the user can reach the end of the pool by
 // shuffling — the deal is always instant, so a late refill shows up as repeats
 // rather than as waiting.
-const REFILL_BELOW = 16;
+const REFILL_BELOW = 24;
+
+// The home hand: 8 doors in one grid. When interests exist, 3 of the 8 are
+// topical and only the first 5 general doors show — the hand is dealt at 8
+// regardless so the grid never shrinks while the topical call is in flight.
+const HAND = 8;
+const TOPICAL_HAND = 3;
 
 // Also restock every N shuffles regardless of how much pool is left.
 //
@@ -94,8 +100,8 @@ export function useWander(user) {
   const [seeds, setSeeds] = useState(() => {
     // Instant first paint, avoiding doors remembered from past visits. If the
     // memory ever outgrows the pool, a repeat beats a blank home.
-    const hand = pickSeeds(4, readDealtCache());
-    return hand.length ? hand : pickSeeds();
+    const hand = pickSeeds(HAND, readDealtCache());
+    return hand.length ? hand : pickSeeds(HAND);
   });
   const [saved, setSaved] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -157,7 +163,9 @@ export function useWander(user) {
     const cached = readTopicalCache();
     if (cached && cached.hand.length) {
       topicalPoolRef.current = cached.pool;
-      setTopicalSeeds(cached.hand);
+      // Old caches may hold the 4-door hand of the separate-row era; the
+      // folded grid wants exactly 3.
+      setTopicalSeeds(cached.hand.slice(0, TOPICAL_HAND));
       for (const s of cached.hand) topicalSeenRef.current.add(s.label);
       markDealt(cached.hand.map((s) => s.label));
     }
@@ -409,16 +417,16 @@ export function useWander(user) {
       const exclude = [
         ...new Set([...[...dealtRef.current].slice(-RECENT_EXCLUDE), ...onScreen]),
       ];
-      const j = await api.generateSeeds({ count: 4, exclude });
-      // Take whatever came back rather than insisting on exactly 4. Free models
-      // miscount constantly, and demanding 4 meant a perfectly good hand of 3
-      // was thrown away — leaving the static pool on screen and making the app
-      // look like it never generates anything.
+      const j = await api.generateSeeds({ count: HAND, exclude });
+      // Take whatever came back rather than insisting on a full hand. Free
+      // models miscount constantly, and demanding the exact count meant a
+      // perfectly good smaller hand was thrown away — leaving the static pool
+      // on screen and making the app look like it never generates anything.
       if (j.seeds && j.seeds.length) {
         addToPool(j.seeds);
-        const hand = j.seeds.slice(0, 4);
-        if (hand.length < 4) {
-          hand.push(...pickSeeds(4 - hand.length, hand.map((s) => s.label), poolRef.current));
+        const hand = j.seeds.slice(0, HAND);
+        if (hand.length < HAND) {
+          hand.push(...pickSeeds(HAND - hand.length, hand.map((s) => s.label), poolRef.current));
         }
         markDealt(hand.map((s) => s.label));
         handFreshAtRef.current = Date.now();
@@ -456,22 +464,22 @@ export function useWander(user) {
   }
 
   function shuffleDoors() {
-    // Instant: deal 4 unseen doors. If the session has exhausted the pool,
-    // recycle the oldest rather than ever making the user wait.
+    // Instant: deal a hand of unseen doors. If the session has exhausted the
+    // pool, recycle the oldest rather than ever making the user wait.
     setSeeds((currentSeeds) => {
       for (const s of currentSeeds) seenRef.current.add(s.label);
       const onScreen = currentSeeds.map((s) => s.label);
       markDealt(onScreen);
       let fresh = pickSeeds(
-        4,
+        HAND,
         onScreen,
         poolRef.current.filter((s) => !seenRef.current.has(s.label))
       );
-      if (fresh.length < 4) {
+      if (fresh.length < HAND) {
         seenRef.current = new Set(onScreen); // recycle: only avoid what's on screen
         fresh = [
           ...fresh,
-          ...pickSeeds(4 - fresh.length, [...onScreen, ...fresh.map((s) => s.label)], poolRef.current),
+          ...pickSeeds(HAND - fresh.length, [...onScreen, ...fresh.map((s) => s.label)], poolRef.current),
         ];
       }
       markDealt(fresh.map((s) => s.label));
@@ -522,7 +530,7 @@ export function useWander(user) {
       if (!stillLive()) return;
       if (j.seeds && j.seeds.length) {
         addToTopicalPool(j.seeds);
-        const hand = j.seeds.slice(0, 4);
+        const hand = j.seeds.slice(0, TOPICAL_HAND);
         for (const s of hand) topicalSeenRef.current.add(s.label);
         markDealt(hand.map((s) => s.label));
         setTopicalSeeds(hand);
@@ -586,15 +594,15 @@ export function useWander(user) {
       const onScreen = current.map((s) => s.label);
       markDealt(onScreen);
       let fresh = pickSeeds(
-        4,
+        TOPICAL_HAND,
         onScreen,
         topicalPoolRef.current.filter((s) => !topicalSeenRef.current.has(s.label))
       );
-      if (fresh.length < 4) {
+      if (fresh.length < TOPICAL_HAND) {
         topicalSeenRef.current = new Set(onScreen); // recycle, avoid what's showing
         fresh = [
           ...fresh,
-          ...pickSeeds(4 - fresh.length, [...onScreen, ...fresh.map((s) => s.label)], topicalPoolRef.current),
+          ...pickSeeds(TOPICAL_HAND - fresh.length, [...onScreen, ...fresh.map((s) => s.label)], topicalPoolRef.current),
         ];
       }
       markDealt(fresh.map((s) => s.label));
@@ -862,6 +870,7 @@ export function useWander(user) {
     wanderPromiseRef.current = null;
     serverIdsRef.current = new Map();
     shuffleDoors(); // fresh hand of doors for the new wander
+    if (topicalSeedsRef.current.length) shuffleTopicalDoors(); // the interest third too
   }
 
   function toggleSave() {

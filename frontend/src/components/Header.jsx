@@ -1,6 +1,35 @@
 import React, { useEffect, useRef } from 'react';
 import Kebab from './Kebab.jsx';
 
+// Little widget icons for the header buttons — same hand-rolled 24-box style
+// as the page-action icons, inked by the button's own text colour.
+function TrailIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M5 20c7 0 1.5-7.5 8.5-7.5S18 5 19 4" strokeDasharray="3.2 3" />
+      <circle cx="5" cy="20" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="4" r="1.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function BookmarkIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M6 3h12a1 1 0 0 1 1 1v16l-7-4-7 4V4a1 1 0 0 1 1-1z" />
+    </svg>
+  );
+}
+
+function MapIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" />
+      <path d="M9 4v14M15 6v14" />
+    </svg>
+  );
+}
+
 export default function Header({ w, user, onSignOut }) {
   const { view, trail, saved, visitedRef, goToCrumb, setView } = w;
   const signedIn = !!(user && user.id != null);
@@ -28,13 +57,16 @@ export default function Header({ w, user, onSignOut }) {
         </div>
         <div className="brand-actions">
           <button className="saved-btn" onClick={() => setView('map')}>
+            <TrailIcon />
             Trail{visitedRef.current.length ? <> · <b>{visitedRef.current.length}</b></> : ''}
           </button>
           <button className="saved-btn" onClick={() => setView('saved')}>
+            <BookmarkIcon />
             Saved{saved.length ? <> · <b>{saved.length}</b></> : ''}
           </button>
           {signedIn && (
             <button className="saved-btn" onClick={() => setView('atlas')}>
+              <MapIcon />
               Atlas
             </button>
           )}

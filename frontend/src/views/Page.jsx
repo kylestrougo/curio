@@ -231,6 +231,7 @@ export default function Page({ w }) {
     sharePage,
     shareState,
     signedIn,
+    startFresh,
   } = w;
 
   const wiki = useWikiFootnote(current && !loading ? current.title : '');
@@ -283,6 +284,14 @@ export default function Page({ w }) {
         </div>
       ) : current ? (
         <>
+          {/* The quick way out: drop this thread entirely and go home to a
+              brand-new hand of doors. Unlike "Close the wander" below, no
+              recap — just a fresh start. */}
+          <div className="page-fresh">
+            <button className="linkbtn" onClick={startFresh}>
+              ← Start a fresh wander
+            </button>
+          </div>
           <div className="title-row">
             <h2>{current.title}</h2>
             <Kebab

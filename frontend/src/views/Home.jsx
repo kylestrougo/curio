@@ -56,6 +56,18 @@ export default function Home({ w }) {
     dismissResume,
   } = w;
 
+  // The folded hand: 8 doors, 3 of them from the user's interests when any
+  // arrived, spliced in at spread-out slots. Without interests (signed out,
+  // none saved, or the call failed) the 8 general doors stand alone.
+  const topical = topicalSeeds.slice(0, 3);
+  const hand = (() => {
+    if (!topical.length) return seeds;
+    const out = seeds.slice(0, 8 - topical.length);
+    const slots = [2, 5, 7];
+    topical.forEach((s, i) => out.splice(Math.min(slots[i], out.length), 0, s));
+    return out;
+  })();
+
   return (
     <div className="home">
       <div className="ey">Today's doors</div>
@@ -70,13 +82,25 @@ export default function Home({ w }) {
         <div className="doors-label" style={{ margin: 0 }}>
           Pick a starting point
         </div>
-        <button className="shuffle" onClick={shuffleDoors} title="Show me different doors">
+        <button
+          className="shuffle"
+          onClick={() => {
+            shuffleDoors();
+            if (topicalSeeds.length) shuffleTopicalDoors();
+          }}
+          title="Show me different doors"
+        >
           <ShuffleIcon />
           Shuffle
         </button>
       </div>
-      <div className="doors" key={seeds.map((s) => s.label).join('|')}>
-        {seeds.map((s) => (
+      {/* One grid of 8. When interests exist, 3 of its doors come from them,
+          folded in at fixed slots (g g T g g T g T) rather than appended —
+          the hand reads as one deal, not two rows glued together. The general
+          hand is always dealt at 8, so the grid is full even while the
+          topical call (a generation) is still in flight. */}
+      <div className="doors" key={hand.map((s) => s.label).join('|')}>
+        {hand.map((s) => (
           <Door key={s.label} label={s.label} type={s.type} onClick={() => openPage(s.label, s.type, true)} />
         ))}
       </div>
@@ -87,37 +111,6 @@ export default function Home({ w }) {
         style={{ marginTop: 10 }}
         onClick={() => openPage(null, 'topic', true, true)}
       />
-
-      {/* Doors near the interests saved in settings. Arrives quietly after
-          the main grid (it needs a generation call), and sits below it so
-          its appearance never shifts the primary doors underfoot. */}
-      {topicalSeeds.length > 0 && (
-        <>
-          <div className="doors-row" style={{ marginTop: 26 }}>
-            <div className="doors-label" style={{ margin: 0 }}>
-              Things you're curious about
-            </div>
-            <button
-              className="shuffle"
-              onClick={shuffleTopicalDoors}
-              title="Show me different doors near my interests"
-            >
-              <ShuffleIcon />
-              Shuffle
-            </button>
-          </div>
-          <div className="doors" key={topicalSeeds.map((s) => s.label).join('|')}>
-            {topicalSeeds.map((s) => (
-              <Door
-                key={s.label}
-                label={s.label}
-                type={s.type}
-                onClick={() => openPage(s.label, s.type, true)}
-              />
-            ))}
-          </div>
-        </>
-      )}
 
       <AskBox
         value={ask}

@@ -231,14 +231,23 @@ function Territory({ entry, onBack, onOpenPage, onOpenDoor }) {
   );
 }
 
-// Which way of looking at the world the reader last chose. localStorage so
-// the choice survives sign-outs and new tabs — it's taste, not state.
-function storedMode() {
-  try {
-    return localStorage.getItem('curio-atlas-view') === 'roam' ? 'roam' : 'panorama';
-  } catch {
-    return 'panorama';
-  }
+// The toggle's widget icons: a wide view for Panorama, a compass for Roam.
+function PanoramaIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M3 18 9 8l4 6 3-4 5 8z" />
+      <circle cx="7.5" cy="5.5" r="1.8" />
+    </svg>
+  );
+}
+
+function CompassIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15.5 8.5-2.2 5-4.8 2 2.2-5z" />
+    </svg>
+  );
 }
 
 export default function Atlas({ w }) {
@@ -246,16 +255,9 @@ export default function Atlas({ w }) {
   const [atlas, setAtlas] = useState(null);
   const [error, setError] = useState(null);
   const [territory, setTerritory] = useState(null); // a realm entry, or null for the world
-  const [mode, setMode] = useState(storedMode); // 'panorama' | 'roam'
-
-  function switchMode(m) {
-    setMode(m);
-    try {
-      localStorage.setItem('curio-atlas-view', m);
-    } catch {
-      /* private windows forget; the toggle still works for the session */
-    }
-  }
+  // Panorama is the default, every visit. Roam is a per-visit choice —
+  // deliberately not remembered, so the atlas always opens on the overview.
+  const [mode, setMode] = useState('panorama'); // 'panorama' | 'roam'
 
   useEffect(() => {
     let live = true;
@@ -299,16 +301,18 @@ export default function Atlas({ w }) {
         role="tab"
         aria-selected={mode === 'panorama'}
         className={mode === 'panorama' ? 'on' : ''}
-        onClick={() => switchMode('panorama')}
+        onClick={() => setMode('panorama')}
       >
+        <PanoramaIcon />
         Panorama
       </button>
       <button
         role="tab"
         aria-selected={mode === 'roam'}
         className={mode === 'roam' ? 'on' : ''}
-        onClick={() => switchMode('roam')}
+        onClick={() => setMode('roam')}
       >
+        <CompassIcon />
         Roam
       </button>
     </div>

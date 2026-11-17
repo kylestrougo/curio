@@ -3,6 +3,18 @@ import * as api from '../api.js';
 import Door from '../components/Door.jsx';
 import Loading from '../components/Loading.jsx';
 import WindingTrail from '../components/WindingTrail.jsx';
+import Roam from './Roam.jsx';
+import {
+  ISLES,
+  VIEW_W,
+  VIEW_H,
+  islePath,
+  isleSeed,
+  scatterDots,
+  tierOf,
+  bridgePath,
+  nameLines,
+} from './atlasWorld.js';
 
 // The atlas: every page ever read, drawn as dots on a fixed world of eight
 // territories. The layout never changes — familiarity is the point — and
@@ -11,125 +23,21 @@ import WindingTrail from '../components/WindingTrail.jsx';
 // here is a door: a dot reopens its stored page (no generation, no quota),
 // and any territory deals fresh doors drawn from its own domains.
 //
+// Two ways to look at the same world (geometry in atlasWorld.js):
+// - Panorama: everything on one screen, this file.
+// - Roam: the same world at territory scale, panned by finger (Roam.jsx).
+//
 // Hand-rolled SVG like WindingTrail: no chart library, no physics. Each
 // island is a seeded wobbly ellipse, so the coastlines look drawn rather
 // than stamped but never move between visits.
 
-// Fixed world layout, in the 360×640 viewBox. Keyed by realm id; the order
-// and ids come from the server, the geography lives here.
-const ISLES = {
-  universe: { cx: 95, cy: 85, rx: 82, ry: 62 },
-  nature: { cx: 262, cy: 110, rx: 80, ry: 70 },
-  technology: { cx: 90, cy: 235, rx: 78, ry: 64 },
-  mind: { cx: 265, cy: 265, rx: 78, ry: 62 },
-  history: { cx: 100, cy: 390, rx: 84, ry: 68 },
-  society: { cx: 268, cy: 415, rx: 72, ry: 58 },
-  arts: { cx: 92, cy: 540, rx: 76, ry: 60 },
-  lifestyle: { cx: 262, cy: 560, rx: 80, ry: 64 },
-};
-const VIEW_W = 360;
-const VIEW_H = 640;
-const MAX_DOTS = 12; // most dots drawn per island on the world view
-
-// Small deterministic PRNG — coastlines and dot scatter must be the same on
-// every visit, or the map redraws itself under the reader's feet.
-function mulberry(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// A wobbly closed loop around an ellipse: points with jittered radii, joined
-// through their midpoints so the coast curves instead of cornering.
-function islePath(cx, cy, rx, ry, seed) {
-  const rnd = mulberry(seed);
-  const n = 9;
-  const pts = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const wob = 0.82 + rnd() * 0.3;
-    pts.push([cx + Math.cos(a) * rx * wob, cy + Math.sin(a) * ry * wob]);
-  }
-  const mid = (p, q) => `${(p[0] + q[0]) / 2} ${(p[1] + q[1]) / 2}`;
-  let d = `M ${mid(pts[n - 1], pts[0])}`;
-  for (let i = 0; i < n; i++) {
-    d += ` Q ${pts[i][0]} ${pts[i][1]} ${mid(pts[i], pts[(i + 1) % n])}`;
-  }
-  return d + ' Z';
-}
-
-// Scatter a realm's pages inside its island, seeded per page so each dot
-// keeps its spot for good. The island's name and its "N doors" count are
-// text the dots must not sit on: redraw from the same seeded stream until
-// the point clears both bands (names span the island, so the name band is
-// full-width), and failing that, tuck the dot just below the name.
-function scatterDots(isle, pages, nameTop, nameBot) {
-  const countTop = isle.cy + isle.ry - 26;
-  return pages.slice(0, MAX_DOTS).map((p) => {
-    const rnd = mulberry(p.id * 2654435761);
-    let x = isle.cx;
-    let y = nameBot + 8;
-    for (let tries = 0; tries < 8; tries++) {
-      const a = rnd() * Math.PI * 2;
-      const r = 0.25 + Math.sqrt(rnd()) * 0.45;
-      const px = isle.cx + Math.cos(a) * isle.rx * r;
-      const py = isle.cy + Math.sin(a) * isle.ry * r + 8;
-      if ((py < nameTop || py > nameBot) && py < countTop) {
-        x = px;
-        y = py;
-        break;
-      }
-      x = px; // keep the last x even when falling back to the tucked y
-    }
-    return { page: p, x, y };
-  });
-}
-
-// How settled a territory looks. The land itself fills in as its count
-// grows: an outpost is barely inked, a heartland is solid ground.
-function tierOf(count) {
-  if (count >= 15) return 'tier3';
-  if (count >= 5) return 'tier2';
-  return count > 0 ? 'tier1' : '';
-}
-
-// The point where an island's (idealised) coast meets the line toward a
-// point — where a bridge should land. `inset` pulls it slightly onto land so
-// the rope visibly ties to the island rather than floating at the coast.
-function coastPoint(isle, towardX, towardY, inset = 0.86) {
-  const dx = towardX - isle.cx;
-  const dy = towardY - isle.cy;
-  const t = 1 / Math.sqrt((dx / isle.rx) ** 2 + (dy / isle.ry) ** 2 || 1);
-  return [isle.cx + dx * t * inset, isle.cy + dy * t * inset];
-}
-
-// A bridge between two islands: a gentle dashed arc, bowed perpendicular to
-// the crossing so neighbouring routes don't lie on top of each other.
-function bridgePath(a, b) {
-  const [x1, y1] = coastPoint(a, b.cx, b.cy);
-  const [x2, y2] = coastPoint(b, a.cx, a.cy);
-  const mx = (x1 + x2) / 2;
-  const my = (y1 + y2) / 2;
-  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
-  const bow = Math.min(18, len * 0.18);
-  return `M ${x1} ${y1} Q ${mx + (-(y2 - y1) / len) * bow} ${my + ((x2 - x1) / len) * bow} ${x2} ${y2}`;
-}
-
-// "Science & the Cosmos" won't fit on one line of an island; break at the &.
-function nameLines(name) {
-  const at = name.indexOf(' & ');
-  return at === -1 ? [name] : [name.slice(0, at + 2), name.slice(at + 3)];
-}
+const MAX_DOTS = 12; // most dots drawn per island on the panorama
 
 function Isle({ entry, onTap }) {
   const isle = ISLES[entry.realm];
   const visited = entry.count > 0;
   const path = useMemo(
-    () => islePath(isle.cx, isle.cy, isle.rx, isle.ry, entry.realm.length * 7349 + 11),
+    () => islePath(isle.cx, isle.cy, isle.rx, isle.ry, isleSeed(entry.realm)),
     [entry.realm, isle]
   );
   const lines = nameLines(entry.name);
@@ -137,7 +45,7 @@ function Isle({ entry, onTap }) {
   const nameTop = labelY - 14;
   const nameBot = labelY + (lines.length - 1) * 15 + 6;
   const dots = useMemo(
-    () => (visited ? scatterDots(isle, entry.pages, nameTop, nameBot) : []),
+    () => (visited ? scatterDots(isle, entry.pages, nameTop, nameBot, MAX_DOTS) : []),
     [visited, isle, entry.pages, nameTop, nameBot]
   );
   // Mini-trails: when a dot's page was opened from another dot on this same
@@ -323,11 +231,31 @@ function Territory({ entry, onBack, onOpenPage, onOpenDoor }) {
   );
 }
 
+// Which way of looking at the world the reader last chose. localStorage so
+// the choice survives sign-outs and new tabs — it's taste, not state.
+function storedMode() {
+  try {
+    return localStorage.getItem('curio-atlas-view') === 'roam' ? 'roam' : 'panorama';
+  } catch {
+    return 'panorama';
+  }
+}
+
 export default function Atlas({ w }) {
   const { openSaved, openPage } = w;
   const [atlas, setAtlas] = useState(null);
   const [error, setError] = useState(null);
   const [territory, setTerritory] = useState(null); // a realm entry, or null for the world
+  const [mode, setMode] = useState(storedMode); // 'panorama' | 'roam'
+
+  function switchMode(m) {
+    setMode(m);
+    try {
+      localStorage.setItem('curio-atlas-view', m);
+    } catch {
+      /* private windows forget; the toggle still works for the session */
+    }
+  }
 
   useEffect(() => {
     let live = true;
@@ -365,6 +293,44 @@ export default function Atlas({ w }) {
     );
   }
 
+  const toggle = (
+    <div className="atlas-toggle" role="tablist" aria-label="Atlas view">
+      <button
+        role="tab"
+        aria-selected={mode === 'panorama'}
+        className={mode === 'panorama' ? 'on' : ''}
+        onClick={() => switchMode('panorama')}
+      >
+        Panorama
+      </button>
+      <button
+        role="tab"
+        aria-selected={mode === 'roam'}
+        className={mode === 'roam' ? 'on' : ''}
+        onClick={() => switchMode('roam')}
+      >
+        Roam
+      </button>
+    </div>
+  );
+
+  // Roam wants the room: a one-line heading, then the world edge to edge.
+  if (mode === 'roam') {
+    return (
+      <div className="atlas">
+        <div className="atlas-head">
+          <div className="ey">Your atlas</div>
+          {toggle}
+        </div>
+        <Roam
+          atlas={atlas}
+          onOpenPage={(p) => openSaved(p)}
+          onOpenTerritory={setTerritory}
+        />
+      </div>
+    );
+  }
+
   const visited = atlas.realms.filter((r) => r.count > 0).length;
 
   // The stats strip and the bridges are both pure arithmetic on the one
@@ -386,7 +352,10 @@ export default function Atlas({ w }) {
 
   return (
     <div className="atlas">
-      <div className="ey">Your atlas</div>
+      <div className="atlas-head">
+        <div className="ey">Your atlas</div>
+        {toggle}
+      </div>
       <h2>
         The shape of your <i>curiosity</i>.
       </h2>

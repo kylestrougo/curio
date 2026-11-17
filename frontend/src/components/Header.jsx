@@ -30,8 +30,17 @@ function MapIcon() {
   );
 }
 
+function PersonIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="12" cy="7.5" r="3.5" />
+      <path d="M5 20.5a7 7 0 0 1 14 0" />
+    </svg>
+  );
+}
+
 export default function Header({ w, user, onSignOut }) {
-  const { view, trail, saved, visitedRef, goToCrumb, setView } = w;
+  const { view, trail, visitedRef, goToCrumb, setView } = w;
   const signedIn = !!(user && user.id != null);
 
   // A long trail overflows to the right; keep the newest crumb — where the
@@ -56,18 +65,22 @@ export default function Header({ w, user, onSignOut }) {
           <h1>Curio</h1>
         </div>
         <div className="brand-actions">
+          {/* Each label is one span: the tile is a flex column, and a bare
+              text node + <b> would stack as two rows instead of one word. */}
           <button className="saved-btn" onClick={() => setView('map')}>
             <TrailIcon />
-            Trail{visitedRef.current.length ? <> · <b>{visitedRef.current.length}</b></> : ''}
+            <span>
+              Trail{visitedRef.current.length ? <> · <b>{visitedRef.current.length}</b></> : ''}
+            </span>
           </button>
           <button className="saved-btn" onClick={() => setView('saved')}>
             <BookmarkIcon />
-            Saved{saved.length ? <> · <b>{saved.length}</b></> : ''}
+            <span>Saved</span>
           </button>
           {signedIn && (
             <button className="saved-btn" onClick={() => setView('atlas')}>
               <MapIcon />
-              Atlas
+              <span>Atlas</span>
             </button>
           )}
           {signedIn ? (
@@ -89,7 +102,8 @@ export default function Header({ w, user, onSignOut }) {
             />
           ) : (
             <button className="saved-btn" onClick={() => setView('auth')}>
-              Sign in
+              <PersonIcon />
+              <span>Sign in</span>
             </button>
           )}
         </div>

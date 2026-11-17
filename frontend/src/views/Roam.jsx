@@ -437,15 +437,15 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     s.raf = requestAnimationFrame(coast);
   }
 
-  // Size the viewport to the room below its own top edge (leaving a strip
-  // for the Lifestyle chip underneath), and aim the first camera: where the
-  // reader left off this session, else the crossroads.
+  // Size the viewport to every pixel below its own top edge — the CSS has
+  // already bled it to the window's full width — and aim the first camera:
+  // where the reader left off this session, else the crossroads.
   useLayoutEffect(() => {
     const el = viewportRef.current;
     if (!el) return undefined;
     const measure = () => {
       const top = el.getBoundingClientRect().top;
-      const h = Math.max(340, window.innerHeight - Math.max(top, 0) - 14);
+      const h = Math.max(340, window.innerHeight - Math.max(top, 0));
       const w = el.clientWidth;
       st.current.size = { w, h };
       setSize({ w, h });
@@ -457,7 +457,7 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     const root = el.closest('.curio-root');
     if (root) root.scrollTo(0, 0);
     const top = el.getBoundingClientRect().top;
-    const h0 = Math.max(340, window.innerHeight - Math.max(top, 0) - 14);
+    const h0 = Math.max(340, window.innerHeight - Math.max(top, 0));
     st.current.size = { w: el.clientWidth, h: h0 };
     st.current.cam = loadPan() || {
       x: world.start.x - el.clientWidth / 2,

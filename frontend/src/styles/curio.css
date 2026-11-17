@@ -581,8 +581,13 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   border-color:rgba(var(--brass-rgb),.5); box-shadow:0 1px 4px rgba(0,0,0,.16);}
 .atlas-toggle button.on svg{color:var(--brass);}
 
-.roam-viewport{position:relative; overflow:hidden; touch-action:none; margin-top:12px;
-  border:1px solid rgba(var(--brass-rgb),.28); border-radius:12px;
+/* Full-bleed: the map steps out of the centered wrap to the window's own
+   edges and runs to the bottom — the whole pane, not a 600px porthole. The
+   wrap's scroll tail goes too, so no scrollbar appears to steal width. */
+.wrap:has(.roam-viewport){padding-bottom:0;}
+.roam-viewport{position:relative; overflow:hidden; touch-action:none; margin-top:8px;
+  width:100vw; left:50%; margin-left:-50vw;
+  border-top:1px solid rgba(var(--brass-rgb),.28);
   background:rgba(var(--ink-rgb),.02); cursor:grab;
   user-select:none; -webkit-user-select:none; animation:fade .35s ease both;}
 .roam-viewport:active{cursor:grabbing;}

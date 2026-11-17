@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import * as api from '../api.js';
+import { loadAtlas, peekAtlas } from '../atlasCache.js';
 import Door from '../components/Door.jsx';
 import Loading from '../components/Loading.jsx';
 import WindingTrail from '../components/WindingTrail.jsx';
@@ -252,7 +252,9 @@ function CompassIcon() {
 
 export default function Atlas({ w }) {
   const { openSaved, openPage } = w;
-  const [atlas, setAtlas] = useState(null);
+  // Open on the cached map when there is one, and refresh it quietly behind —
+  // the wait for the Pi happens at most once per app load, not per visit.
+  const [atlas, setAtlas] = useState(peekAtlas());
   const [error, setError] = useState(null);
   const [territory, setTerritory] = useState(null); // a realm entry, or null for the world
   // Panorama is the default, every visit. Roam is a per-visit choice —
@@ -261,10 +263,11 @@ export default function Atlas({ w }) {
 
   useEffect(() => {
     let live = true;
-    api
-      .getAtlas()
+    loadAtlas()
       .then((r) => live && setAtlas(r))
-      .catch((e) => live && setError(e));
+      // With a map already on screen, a failed refresh stays silent; the
+      // stale map is better company than an error over nothing.
+      .catch((e) => live && !peekAtlas() && setError(e));
     return () => {
       live = false;
     };

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import './styles/curio.css';
 import * as api from './api.js';
+import { clearAtlas, prefetchAtlas } from './atlasCache.js';
 import { applyTheme, watchSystemTheme } from './theme.js';
 import { useWander } from './hooks/useWander.js';
 import Header from './components/Header.jsx';
@@ -44,12 +45,23 @@ export default function App() {
     return watchSystemTheme();
   }, []);
 
+  // Warm the atlas once a signed-in reader is known, after the home screen
+  // has had the Pi to itself for a moment — so the first tap on Atlas finds
+  // the map already unrolled instead of starting the whole fetch then.
+  const userId = user && user.id != null ? user.id : null;
+  useEffect(() => {
+    if (userId == null) return;
+    const t = setTimeout(prefetchAtlas, 1500);
+    return () => clearTimeout(t);
+  }, [userId]);
+
   async function signOut() {
     try {
       await api.logout();
     } catch {
       /* the session is going away on this side regardless */
     }
+    clearAtlas(); // the cached map belongs to the account that just left
     setUser(null);
     goToCrumb(-1);
   }
@@ -72,6 +84,7 @@ export default function App() {
         {resolved === 'auth' && (
           <Auth
             onAuthed={(u) => {
+              clearAtlas(); // never show a map warmed for a previous account
               setUser(u);
               goToCrumb(-1);
             }}

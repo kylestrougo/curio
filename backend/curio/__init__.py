@@ -6,12 +6,13 @@ here.
 """
 from __future__ import annotations
 
+import gzip
 import logging
 import os
 import secrets
 from pathlib import Path
 
-from flask import Flask, current_app, jsonify, send_from_directory
+from flask import Flask, current_app, jsonify, request, send_from_directory
 
 from .config import Config
 
@@ -37,6 +38,33 @@ def create_app(config_object=Config) -> Flask:
     app.register_blueprint(share.bp)
 
     _register_frontend(app)
+
+    # JSON rides compressed when the client can take it. The atlas response —
+    # every page a reader owns, full text included — is the heavy one, and on
+    # the Pi the bytes on the wire are most of its wait; gzip cuts that JSON
+    # roughly 5–10×. Static files are left alone: the hashed bundle is cached
+    # forever after one load, and index.html is tiny.
+    GZIP_MIN = 500  # below this the gzip header outweighs the saving
+
+    @app.after_request
+    def _gzip_json(response):
+        if response.mimetype != "application/json" or response.direct_passthrough:
+            return response
+        response.vary.add("Accept-Encoding")
+        if (
+            response.status_code == 200
+            and "gzip" in request.headers.get("Accept-Encoding", "").lower()
+            and "Content-Encoding" not in response.headers
+        ):
+            body = response.get_data()
+            if len(body) >= GZIP_MIN:
+                # Level 5: on the Pi's CPU the last two levels cost more time
+                # than their few extra percent of shrink ever gives back.
+                packed = gzip.compress(body, compresslevel=5)
+                if len(packed) < len(body):
+                    response.set_data(packed)
+                    response.headers["Content-Encoding"] = "gzip"
+        return response
 
     @app.get("/healthz")
     def healthz():

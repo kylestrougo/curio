@@ -77,7 +77,7 @@ export function isleSeed(realm) {
 // text the dots must not sit on: redraw from the same seeded stream until
 // the point clears both bands (names span the island, so the name band is
 // full-width), and failing that, tuck the dot just below the name.
-export function scatterDots(isle, pages, nameTop, nameBot, maxDots, countGap = 26) {
+export function scatterDots(isle, pages, nameTop, nameBot, maxDots, countGap = 26, spread = 0.45) {
   const countTop = isle.cy + isle.ry - countGap;
   return pages.slice(0, maxDots).map((p) => {
     const rnd = mulberry(p.id * 2654435761);
@@ -85,7 +85,7 @@ export function scatterDots(isle, pages, nameTop, nameBot, maxDots, countGap = 2
     let y = nameBot + 8;
     for (let tries = 0; tries < 8; tries++) {
       const a = rnd() * Math.PI * 2;
-      const r = 0.25 + Math.sqrt(rnd()) * 0.45;
+      const r = 0.25 + Math.sqrt(rnd()) * spread;
       const px = isle.cx + Math.cos(a) * isle.rx * r;
       const py = isle.cy + Math.sin(a) * isle.ry * r + 8;
       if ((py < nameTop || py > nameBot) && py < countTop) {

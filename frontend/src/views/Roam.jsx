@@ -48,14 +48,21 @@ function savePan(cam) {
   }
 }
 
-// Which arrow points the way from the viewport centre toward a point.
-function arrowFor(dx, dy) {
-  const a = Math.atan2(dy, dx); // -π..π, 0 = east
-  const oct = Math.round(a / (Math.PI / 4));
-  return { '-4': '←', '-3': '↖', '-2': '↑', '-1': '↗', 0: '→', 1: '↘', 2: '↓', 3: '↙', 4: '←' }[
-    oct
-  ];
-}
+// The realm chips sit at fixed screen spots mirroring the compass layout —
+// they never move, so the hand learns where they are. U+FE0E pins each
+// arrow to its text form; without it, phones render some of these as emoji.
+const T = '︎';
+const REALM_CHIPS = [
+  { realm: 'universe', arrow: `↖${T}`, pre: true, style: { left: 10, top: 10 } },
+  { realm: 'nature', arrow: `↑${T}`, pre: true, style: { left: '50%', top: 10, transform: 'translateX(-50%)' } },
+  { realm: 'mind', arrow: `↗${T}`, pre: false, style: { right: 10, top: 10 } },
+  { realm: 'technology', arrow: `←${T}`, pre: true, style: { left: 10, top: '50%', transform: 'translateY(-50%)' } },
+  { realm: 'society', arrow: `→${T}`, pre: false, style: { right: 10, top: '50%', transform: 'translateY(-50%)' } },
+  { realm: 'history', arrow: `↙${T}`, pre: true, style: { left: 10, bottom: 10 } },
+  { realm: 'arts', arrow: `↓${T}`, pre: false, style: { left: '50%', bottom: 10, transform: 'translateX(-50%)' } },
+  // the bottom-right corner belongs to the minimap; its chip sits above it
+  { realm: 'lifestyle', arrow: `↘${T}`, pre: false, style: { right: 10, bottom: 168 } },
+];
 
 // The world's static geometry: isle paths, label bands, every dot's place,
 // and the threads between dots. Pure arithmetic on the atlas payload — built
@@ -70,9 +77,11 @@ function buildWorld(atlas) {
     const labelY = isle.cy - (lines.length > 1 ? 30 : 14);
     const nameTop = labelY - 26;
     const nameBot = labelY + (lines.length - 1) * 28 + 10;
+    // A wider spread than the panorama (0.55): the dots carry labels here,
+    // so they want the whole island, not just its middle.
     const dots =
       entry.count > 0
-        ? scatterDots(isle, entry.pages, nameTop, nameBot, MAX_ROAM_DOTS, 44)
+        ? scatterDots(isle, entry.pages, nameTop, nameBot, MAX_ROAM_DOTS, 44, 0.55)
         : [];
     for (const d of dots) dotAt.set(d.page.id, { x: d.x, y: d.y, realm: entry.realm, page: d.page });
     isles.push({
@@ -113,10 +122,12 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
   const worldRef = useRef(null);
   const miniRectRef = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [callout, setCallout] = useState(null); // {page, x, y} in world coords
-  const [hints, setHints] = useState([]);
 
   const world = useMemo(() => buildWorld(atlas), [atlas]);
+  const nameOf = useMemo(
+    () => Object.fromEntries(atlas.realms.map((r) => [r.realm, r.name])),
+    [atlas]
+  );
 
   // Everything the pointer handlers need without re-rendering: the camera
   // (top-left of the viewport in world coords), the live drag, inertia and
@@ -150,74 +161,8 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     }
   }
 
-  // Edge hints: one chip per realm whose island is fully off-screen, sitting
-  // on the viewport edge in that realm's direction. Recomputed when the pan
-  // settles, never per-frame.
-  function computeHints() {
-    const { cam, size: sz } = st.current;
-    if (!sz.w) return;
-    const cx = cam.x + sz.w / 2;
-    const cy = cam.y + sz.h / 2;
-    const next = [];
-    for (const { entry, isle } of world.isles) {
-      const visible =
-        isle.cx + isle.rx > cam.x &&
-        isle.cx - isle.rx < cam.x + sz.w &&
-        isle.cy + isle.ry > cam.y &&
-        isle.cy - isle.ry < cam.y + sz.h;
-      if (visible) continue;
-      const dx = isle.cx - cx;
-      const dy = isle.cy - cy;
-      // Where the ray toward the isle leaves the viewport, inset so chips
-      // sit just inside the edge.
-      const inset = 46;
-      const t = Math.min(
-        (sz.w / 2 - inset) / Math.abs(dx || 1e-6),
-        (sz.h / 2 - inset) / Math.abs(dy || 1e-6)
-      );
-      let hx = sz.w / 2 + dx * t;
-      const hy = sz.h / 2 + dy * t;
-      // the bottom-right corner belongs to the minimap; nudge chips clear
-      if (hx > sz.w - 112 && hy > sz.h - 185) hx = sz.w - 130;
-      next.push({
-        realm: entry.realm,
-        name: entry.name,
-        arrow: arrowFor(dx, dy),
-        x: hx,
-        y: hy,
-        tx: isle.cx,
-        ty: isle.cy,
-      });
-    }
-    // Chips for realms in the same direction land on each other; nudge any
-    // crowding pair apart (a handful of chips — brute force is fine).
-    for (let pass = 0; pass < 3; pass++) {
-      for (let i = 0; i < next.length; i++) {
-        for (let j = i + 1; j < next.length; j++) {
-          const a = next[i];
-          const b = next[j];
-          if (Math.abs(a.y - b.y) < 26 && Math.abs(a.x - b.x) < 92) {
-            const sideways = Math.abs(a.y - b.y) <= Math.abs(a.x - b.x);
-            if (sideways) {
-              const push = (92 - Math.abs(a.x - b.x)) / 2 + 2;
-              a.x += a.x <= b.x ? -push : push;
-              b.x += a.x <= b.x ? push : -push;
-            } else {
-              a.y -= 15;
-              b.y += 15;
-            }
-            a.x = Math.min(Math.max(a.x, 52), sz.w - 52);
-            b.x = Math.min(Math.max(b.x, 52), sz.w - 52);
-          }
-        }
-      }
-    }
-    setHints(next);
-  }
-
   function settle() {
     savePan(st.current.cam);
-    computeHints();
   }
 
   function glideTo(wx, wy) {
@@ -230,7 +175,6 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
       toY: clampCam({ x: wx - s.size.w / 2, y: wy - s.size.h / 2 }).y,
       t0: performance.now(),
     };
-    setCallout(null);
     cancelAnimationFrame(s.raf);
     const step = (now) => {
       const a = s.anim;
@@ -249,15 +193,15 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     s.raf = requestAnimationFrame(step);
   }
 
-  // A tap, resolved in world coordinates: nearest dot within reach opens its
-  // callout; a tap on an island's name opens the territory; open water just
-  // dismisses whatever was up.
+  // A tap, resolved in world coordinates: the nearest dot within a finger's
+  // reach walks straight back through its door; a tap on an island's name
+  // opens the territory; open water is just water.
   function handleTap(clientX, clientY) {
     const rect = viewportRef.current.getBoundingClientRect();
     const wx = clientX - rect.left + st.current.cam.x;
     const wy = clientY - rect.top + st.current.cam.y;
     let best = null;
-    let bestD = 24; // finger-sized reach
+    let bestD = 26; // finger-sized reach
     for (const d of world.dots) {
       const dist = Math.hypot(d.x - wx, d.y - wy);
       if (dist < bestD) {
@@ -266,7 +210,7 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
       }
     }
     if (best) {
-      setCallout({ page: best.page, x: best.x, y: best.y });
+      onOpenPage(best.page);
       return;
     }
     for (const { entry, isle, nameTop, nameBot } of world.isles) {
@@ -275,7 +219,6 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
         return;
       }
     }
-    setCallout(null);
   }
 
   function onPointerDown(e) {
@@ -302,7 +245,6 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     const dy = e.clientY - s.drag.py;
     if (!s.drag.moved && Math.hypot(dx, dy) > TAP_SLOP) {
       s.drag.moved = true;
-      setCallout(null);
     }
     if (!s.drag.moved) return;
     const now = performance.now();
@@ -372,8 +314,11 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
       setSize({ w, h });
       st.current.cam = clampCam(st.current.cam);
       applyCam();
-      computeHints();
     };
+    // Roam owns the screen: any leftover scroll from another view would
+    // crop the map and shift the fixed chips, so start from the top.
+    const root = el.closest('.curio-root');
+    if (root) root.scrollTo(0, 0);
     // First camera: where the reader left off this session, else dead
     // centre — the crossroads. Measure first so centring uses real size.
     const top = el.getBoundingClientRect().top;
@@ -396,15 +341,6 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     };
   }, []);
 
-  // The callout's screen position follows its world position; while it's
-  // open the camera is still, so static placement per open is enough.
-  const co = callout
-    ? {
-        left: Math.min(Math.max(callout.x - st.current.cam.x, 10), Math.max(size.w - 190, 10)),
-        top: Math.max(callout.y - st.current.cam.y - 64, 8),
-      }
-    : null;
-
   // Minimap scale: the world in a palm-sized corner.
   const MINI_W = 84;
   const MINI_H = Math.round((MINI_W * ROAM_H) / ROAM_W); // keeps the aspect
@@ -419,76 +355,80 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
-      <svg
+      <div
         className="roam-world"
         ref={worldRef}
-        width={ROAM_W}
-        height={ROAM_H}
-        viewBox={`0 0 ${ROAM_W} ${ROAM_H}`}
+        style={{ width: ROAM_W, height: ROAM_H }}
         role="img"
         aria-label="A roaming map of eight territories of knowledge"
       >
-        {world.threads.map((t) => (
-          <path key={t.key} className={'roam-thread' + (t.cross ? ' cross' : '')} d={t.d} />
-        ))}
-        {world.isles.map(({ entry, isle, lines, labelY, dots, path }) => {
-          const visited = entry.count > 0;
-          return (
-            <g
-              key={entry.realm}
-              className={'isle' + (visited ? ' visited ' + tierOf(entry.count) : ' fog')}
-            >
-              <path className="isle-land" d={path} />
-              {lines.map((ln, i) => (
-                <text key={i} className="isle-name" x={isle.cx} y={labelY + i * 28}>
-                  {ln}
-                </text>
-              ))}
-              <text
-                className={'isle-count' + (visited ? '' : ' unexplored')}
-                x={isle.cx}
-                y={isle.cy + isle.ry - 24}
+        <svg
+          className="roam-svg"
+          width={ROAM_W}
+          height={ROAM_H}
+          viewBox={`0 0 ${ROAM_W} ${ROAM_H}`}
+          aria-hidden="true"
+        >
+          {world.threads.map((t) => (
+            <path key={t.key} className={'roam-thread' + (t.cross ? ' cross' : '')} d={t.d} />
+          ))}
+          {world.isles.map(({ entry, isle, lines, labelY, path }) => {
+            const visited = entry.count > 0;
+            return (
+              <g
+                key={entry.realm}
+                className={'isle' + (visited ? ' visited ' + tierOf(entry.count) : ' fog')}
               >
-                {visited ? `${entry.count} door${entry.count === 1 ? '' : 's'}` : 'unexplored'}
-              </text>
-              {dots.map((d) => (
-                <circle
-                  key={d.page.id}
-                  className={'isle-dot ' + (d.page.kind || 'topic')}
-                  cx={d.x}
-                  cy={d.y}
-                  r="5.5"
-                />
-              ))}
-            </g>
+                <path className="isle-land" d={path} />
+                {lines.map((ln, i) => (
+                  <text key={i} className="isle-name" x={isle.cx} y={labelY + i * 28}>
+                    {ln}
+                  </text>
+                ))}
+                <text
+                  className={'isle-count' + (visited ? '' : ' unexplored')}
+                  x={isle.cx}
+                  y={isle.cy + isle.ry - 24}
+                >
+                  {visited ? `${entry.count} door${entry.count === 1 ? '' : 's'}` : 'unexplored'}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+        {/* Every door, named: the same dot-and-label stops as the territory
+            view. Labels flow away from their island's centre so they tend
+            outward, toward the open water. Taps are resolved by the viewport
+            (pointer-events:none here), so a graze mid-pan opens nothing. */}
+        {world.dots.map((d) => {
+          const lft = d.x > ROAM_ISLES[d.realm].cx;
+          return (
+            <div
+              key={d.page.id}
+              className={'wnode roam-node' + (lft ? ' lft' : '')}
+              style={lft ? { right: ROAM_W - d.x, top: d.y } : { left: d.x, top: d.y }}
+            >
+              <span className={'tdot ' + (d.page.kind || 'topic')} />
+              <span className="wlbl">{d.page.title}</span>
+            </div>
           );
         })}
-      </svg>
+      </div>
 
-      {hints.map((h) => (
-        <button
-          key={h.realm}
-          className="roam-hint"
-          style={{ left: h.x, top: h.y }}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => glideTo(h.tx, h.ty)}
-        >
-          {h.arrow === '←' || h.arrow === '↖' || h.arrow === '↙' ? `${h.arrow} ${h.name}` : `${h.name} ${h.arrow}`}
-        </button>
-      ))}
-
-      {callout && co && (
-        <button
-          className="roam-callout"
-          style={{ left: co.left, top: co.top }}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => onOpenPage(callout.page)}
-        >
-          <span className={'roam-callout-dot ' + (callout.page.kind || 'topic')} />
-          <span className="roam-callout-title">{callout.page.title}</span>
-          <span className="roam-callout-go">open →</span>
-        </button>
-      )}
+      {REALM_CHIPS.map((c) => {
+        const isle = ROAM_ISLES[c.realm];
+        return (
+          <button
+            key={c.realm}
+            className="roam-hint"
+            style={c.style}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => glideTo(isle.cx, isle.cy)}
+          >
+            {c.pre ? `${c.arrow} ${nameOf[c.realm] || c.realm}` : `${nameOf[c.realm] || c.realm} ${c.arrow}`}
+          </button>
+        );
+      })}
 
       <svg
         className="roam-minimap"

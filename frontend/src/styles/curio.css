@@ -556,10 +556,20 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   background:rgba(var(--ink-rgb),.02); cursor:grab;
   user-select:none; -webkit-user-select:none; animation:fade .35s ease both;}
 .roam-viewport:active{cursor:grabbing;}
-.roam-world{display:block; position:absolute; left:0; top:0; will-change:transform;}
+.roam-world{position:absolute; left:0; top:0; will-change:transform;}
+.roam-svg{display:block; position:absolute; inset:0;}
 /* world-scale type: the same classes as the panorama, at territory size */
 .roam-world .isle-name{font-size:26px;}
 .roam-world .isle-count{font-size:15px; letter-spacing:.6px;}
+/* every door named: the territory view's dot-and-label stops, compacted.
+   pointer-events none — the viewport resolves taps, so panning over a
+   label never opens it */
+.roam-node{pointer-events:none; max-width:150px; gap:6px; padding:2px 3px;
+  font-size:12.5px; line-height:1.22; transform:translate(-8px,-50%);}
+.roam-node.lft{transform:translate(8px,-50%);}
+.roam-node .tdot{width:9px; height:9px;}
+.roam-node .wlbl{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; text-shadow:0 0 5px var(--paper), 0 0 9px var(--paper);}
 
 /* the network of doors, drawn for real: in-realm threads in brass, hops
    between realms in moss — the journeys the panorama can only aggregate */
@@ -568,27 +578,13 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .roam-thread.cross{stroke:rgba(var(--moss-rgb),.6); stroke-width:1.6;
   stroke-dasharray:1.5 5.5;}
 
-/* directional nav: a chip on the edge for every realm beyond it */
-.roam-hint{position:absolute; transform:translate(-50%,-50%); white-space:nowrap;
+/* directional nav: one chip per realm, each fixed in its compass spot */
+.roam-hint{position:absolute; white-space:nowrap; max-width:36%;
+  overflow:hidden; text-overflow:ellipsis;
   background:var(--card); border:1px solid rgba(var(--brass-rgb),.4);
   color:var(--ink-soft); font-family:'Inter',sans-serif; font-size:10.5px;
   letter-spacing:.3px; padding:4px 9px; border-radius:999px; opacity:.88;
   cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.1); z-index:2;}
-
-/* first tap names the dot, second walks through it */
-.roam-callout{position:absolute; display:flex; align-items:center; gap:7px;
-  max-width:190px; background:var(--card); border:1px solid rgba(var(--brass-rgb),.45);
-  border-radius:10px; padding:7px 10px; box-shadow:0 3px 10px rgba(0,0,0,.16);
-  cursor:pointer; text-align:left; animation:fade .18s ease both; z-index:3;}
-.roam-callout-dot{width:8px; height:8px; border-radius:50%; flex:none;}
-.roam-callout-dot.topic{background:var(--green);}
-.roam-callout-dot.fact{background:var(--slate);}
-.roam-callout-dot.question{background:var(--brass);}
-.roam-callout-title{font-family:'Newsreader',serif; font-size:13.5px; color:var(--ink);
-  line-height:1.25; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2;
-  -webkit-box-orient:vertical;}
-.roam-callout-go{font-family:'Inter',sans-serif; font-size:10px; flex:none;
-  white-space:nowrap; color:rgb(var(--brass-deep-rgb));}
 
 /* quick nav: the whole world in a corner, with the viewport as a frame */
 .roam-minimap{position:absolute; right:10px; bottom:10px; background:var(--card);

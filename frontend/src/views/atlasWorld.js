@@ -18,21 +18,9 @@ export const ISLES = {
 export const VIEW_W = 360;
 export const VIEW_H = 640;
 
-// ── the roam world: the same eight, compass-laid at territory scale ─────
-// Roughly 3×3 phone screens. The centre is an open crossroads — roaming
-// starts there with the nearest coasts of several realms already in view.
-export const ROAM_W = 1080;
-export const ROAM_H = 1920;
-export const ROAM_ISLES = {
-  universe: { cx: 195, cy: 330, rx: 200, ry: 160 },
-  nature: { cx: 540, cy: 275, rx: 210, ry: 155 },
-  mind: { cx: 885, cy: 330, rx: 200, ry: 160 },
-  technology: { cx: 190, cy: 960, rx: 195, ry: 165 },
-  society: { cx: 890, cy: 960, rx: 195, ry: 165 },
-  history: { cx: 200, cy: 1590, rx: 200, ry: 160 },
-  arts: { cx: 540, cy: 1645, rx: 210, ry: 155 },
-  lifestyle: { cx: 880, cy: 1590, rx: 200, ry: 160 },
-};
+// The roam world's geometry is data-driven (each island grows to fit its
+// trail of labelled stops), so it lives in Roam.jsx; only the shared seeded
+// primitives below are common to both views.
 
 // Small deterministic PRNG — coastlines and dot scatter must be the same on
 // every visit.

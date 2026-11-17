@@ -33,8 +33,30 @@ class FakeSession:
         return answer
 
 
-SEARCH_HIT = FakeResponse(payload={"query": {"search": [{"title": "Venus"}]}})
-SEARCH_MISS = FakeResponse(payload={"query": {"search": []}})
+def search_hits(*titles):
+    return FakeResponse(payload={"query": {"search": [{"title": t} for t in titles]}})
+
+
+SEARCH_HIT = search_hits("Venus")
+SEARCH_MISS = search_hits()
+# The real-world miss that motivated the relevance guard: a poetic page title
+# whose words appear in an unrelated article's body text.
+DOLORES = FakeResponse(
+    payload={
+        "title": "Dolores Cannon",
+        "description": "American author and hypnotherapist",
+        "extract": "Dolores Eilene Taylor Cannon was an American author, self-trained "
+        "hypnotherapist, and publisher.",
+        "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Dolores_Cannon"}},
+    }
+)
+FOSSIL = FakeResponse(
+    payload={
+        "title": "Fossil Mountain",
+        "extract": "Fossil Mountain is a limestone peak whose strata hold marine fossils.",
+        "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Fossil_Mountain"}},
+    }
+)
 SUMMARY = FakeResponse(
     payload={
         "title": "Venus",
@@ -105,6 +127,41 @@ def test_search_5xx_not_cached(app, monkeypatch):
     with app.app_context():
         assert wiki.lookup("venus") == {"found": False}
         assert query("SELECT 1 FROM wiki_cache WHERE topic_key = ?", ("venus",), one=True) is None
+
+
+def test_unrelated_article_rejected_and_negative_cached(app, monkeypatch):
+    session = _patch(monkeypatch, [search_hits("Dolores Cannon"), DOLORES])
+    with app.app_context():
+        assert wiki.lookup("The Mountain That Remembers the Sea") == {"found": False}
+        row = query(
+            "SELECT found FROM wiki_cache WHERE topic_key = ?",
+            ("the mountain that remembers the sea",),
+            one=True,
+        )
+        assert row is not None and row["found"] == 0
+        assert len(session.calls) == 2
+
+
+def test_second_candidate_wins_when_first_is_unrelated(app, monkeypatch):
+    session = _patch(
+        monkeypatch,
+        [search_hits("Dolores Cannon", "Fossil Mountain"), DOLORES, FOSSIL],
+    )
+    with app.app_context():
+        out = wiki.lookup("The Mountain That Remembers the Sea")
+        assert out["found"] is True
+        assert out["title"] == "Fossil Mountain"
+        assert "description" not in out
+        assert len(session.calls) == 3
+
+
+def test_all_candidates_unrelated_means_no_card(app, monkeypatch):
+    _patch(
+        monkeypatch,
+        [search_hits("Dolores Cannon", "Dolores Cannon", "Dolores Cannon"), DOLORES, DOLORES, DOLORES],
+    )
+    with app.app_context():
+        assert wiki.lookup("The Mountain That Remembers the Sea") == {"found": False}
 
 
 def test_disambiguation_and_empty_extract_are_no_match(app, monkeypatch):

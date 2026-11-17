@@ -28,18 +28,34 @@ function useWikiFootnote(title) {
   return wiki;
 }
 
-function WikiCard({ wiki }) {
+function ChevronIcon() {
   return (
-    <div className="wiki-card">
-      {wiki.thumb && <img className="wiki-thumb" src={wiki.thumb} alt="" loading="lazy" />}
-      <div className="wiki-body">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M6 9.5 12 15.5 18 9.5" />
+    </svg>
+  );
+}
+
+// Collapsed to one quiet line by default; the extract unfolds on tap. The
+// link out to the article is deliberately not rendered for now (the payload
+// still carries `url` so it can come back).
+function WikiCard({ wiki }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={'wiki-card' + (open ? ' open' : '')}>
+      <button className="wiki-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <span className="wiki-label">From Wikipedia</span>
         <span className="wiki-title">{wiki.title}</span>
-        <p className="wiki-extract">{wiki.extract}</p>
-        <a className="wiki-link" href={wiki.url} target="_blank" rel="noopener noreferrer">
-          Read the full article ↗
-        </a>
-      </div>
+        <span className="wiki-chev">
+          <ChevronIcon />
+        </span>
+      </button>
+      {open && (
+        <div className="wiki-drop">
+          {wiki.thumb && <img className="wiki-thumb" src={wiki.thumb} alt="" loading="lazy" />}
+          <p className="wiki-extract">{wiki.extract}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -339,7 +355,7 @@ export default function Page({ w }) {
               )}
             </div>
           )}
-          {wiki && <WikiCard wiki={wiki} />}
+          {wiki && <WikiCard key={wiki.title} wiki={wiki} />}
           <div className="next-label">Where to next?</div>
           <div className="doors">
             {(current.buttons || []).map((b, i) => (

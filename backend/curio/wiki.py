@@ -3,10 +3,11 @@
 Two free, keyless Wikimedia calls, made server-side from the Pi:
 
 1. Full-text search (`action=query&list=search`) maps a stylized page title
-   like "Why Venus spins backwards" to the closest article. Full-text search
+   like "Why Venus spins backwards" to candidate articles. Full-text search
    handles question-shaped titles far better than title-prefix search.
 2. The REST summary endpoint returns a clean 1-3 sentence extract, a
-   thumbnail, and the canonical article URL.
+   thumbnail, and the canonical article URL. Up to 3 candidates are tried;
+   the first whose summary passes the `_related` relevance guard wins.
 
 Results land in `wiki_cache`, **including negative results** — "no article
 for this" is an answer worth remembering. Transport errors are never cached,
@@ -16,6 +17,7 @@ tap law is untouched: this spends none of the model budget.
 from __future__ import annotations
 
 import logging
+import re
 import urllib.parse
 
 import requests
@@ -51,15 +53,15 @@ def _topic_key(topic: str) -> str:
     return topic.strip().lower()
 
 
-def _search_title(topic: str) -> str | None:
-    """The closest article title for a topic, or None when search finds none."""
+def _search_titles(topic: str) -> list[str]:
+    """Candidate article titles for a topic, best-ranked first (up to 3)."""
     res = _session.get(
         SEARCH_URL,
         params={
             "action": "query",
             "list": "search",
             "srsearch": topic,
-            "srlimit": 1,
+            "srlimit": 3,
             "srprop": "",
             "format": "json",
         },
@@ -68,9 +70,46 @@ def _search_title(topic: str) -> str | None:
     if res.status_code != 200:
         raise WikiUnavailable(f"search HTTP {res.status_code}")
     hits = (((res.json() or {}).get("query") or {}).get("search")) or []
-    if not hits or not hits[0].get("title"):
-        return None
-    return hits[0]["title"]
+    return [h["title"] for h in hits if h.get("title")]
+
+
+# Words too common to count as evidence that a topic and an article are about
+# the same thing. Everything under 4 letters is already ignored.
+_STOPWORDS = frozenset(
+    "that this with from what when where which while whose "
+    "does have into onto about their there these those they "
+    "over under between through because could would should "
+    "ever every never always other another more most some "
+    "thing things like just also than then them your".split()
+)
+
+
+def _words(text: str) -> set[str]:
+    return {
+        w
+        for w in re.findall(r"[a-z0-9]+", (text or "").lower())
+        if len(w) >= 4 and w not in _STOPWORDS
+    }
+
+
+def _related(topic: str, summary: dict) -> bool:
+    """Does this article plausibly concern this topic?
+
+    Full-text search ranks by where the words appear in article *text*, so a
+    poetic page title can top-rank an article that merely quotes it (a mountain
+    page once matched a hypnotherapist via her book's prose). The guard:
+    a meaningful word must be shared — a topic word somewhere in the article's
+    title/description/extract, or an article-title word in the topic. A wrong
+    article is worse than none, so ties break toward silence.
+    """
+    topic_words = _words(topic)
+    haystack = " ".join(
+        [summary.get("title") or "", summary.get("description") or "", summary.get("extract") or ""]
+    ).lower()
+    if any(w in haystack for w in topic_words):
+        return True
+    topic_lower = topic.lower()
+    return any(w in topic_lower for w in _words(summary.get("title") or ""))
 
 
 def _summary(title: str) -> dict | None:
@@ -98,15 +137,22 @@ def _summary(title: str) -> dict | None:
         "url": ((data.get("content_urls") or {}).get("desktop") or {}).get("page")
         or f"https://en.wikipedia.org/wiki/{urllib.parse.quote(title.replace(' ', '_'))}",
         "thumb": (data.get("thumbnail") or {}).get("source"),
+        # For the relevance guard only; dropped before caching or serving.
+        "description": (data.get("description") or "").strip(),
     }
 
 
 def _lookup_live(topic: str) -> dict | None:
     try:
-        title = _search_title(topic)
-        if title is None:
-            return None
-        return _summary(title)
+        for title in _search_titles(topic):
+            summary = _summary(title)
+            if summary is None:
+                continue
+            if _related(topic, summary):
+                summary.pop("description", None)
+                return summary
+            log.info("wiki guard rejected %r for topic %r", summary.get("title"), topic)
+        return None
     except (requests.RequestException, ValueError) as exc:
         raise WikiUnavailable(f"{type(exc).__name__}: {exc}") from exc
 

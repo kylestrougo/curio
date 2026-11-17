@@ -564,8 +564,8 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 /* every door named: the territory view's dot-and-label stops, compacted.
    pointer-events none — the viewport resolves taps, so panning over a
    label never opens it */
-.roam-node{pointer-events:none; max-width:160px; gap:6px; padding:2px 3px;
-  font-size:14.5px; line-height:1.2; transform:translate(-8px,-50%);}
+.roam-node{pointer-events:none; max-width:170px; gap:6px; padding:2px 3px;
+  font-size:15.5px; line-height:1.2; transform:translate(-8px,-50%);}
 .roam-node.lft{transform:translate(8px,-50%);}
 /* no paper halo here: the balloon grid already keeps stops apart, and the
    ring just ate space around every dot */
@@ -596,8 +596,9 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
    watermark that never blocks a tap */
 .roam-where{position:absolute; left:50%; top:44px; transform:translateX(-50%);
   pointer-events:none; z-index:1; white-space:nowrap;
-  font-family:'Newsreader',serif; font-style:italic; font-size:27px;
-  color:var(--ink); opacity:.18; letter-spacing:.5px;}
+  font-family:'Newsreader',serif; font-style:italic; font-size:30px;
+  color:var(--ink); opacity:.32; letter-spacing:.5px;
+  text-shadow:0 0 6px var(--paper), 0 0 12px var(--paper);}
 
 /* one territory, entered */
 .territory{animation:fade .35s ease both; padding-top:4px;}

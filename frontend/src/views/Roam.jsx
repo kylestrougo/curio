@@ -19,8 +19,8 @@ import { islePath, isleSeed, tierOf, nameLines, mulberry } from './atlasWorld.js
 // The balloon's grid: one labelled stop per cell. Wide cells because labels
 // flow sideways; the fill metric halves dx so the balloon still reads
 // roundly two-to-one rather than as a thin strip.
-const CELL_W = 190;
-const CELL_H = 52;
+const CELL_W = 215;
+const CELL_H = 58;
 const MIN_RX = 185;
 const MIN_RY = 150;
 const COL_GAP = 110; // water between stacked islands
@@ -77,7 +77,11 @@ function balloonCells(n) {
   const cells = [];
   for (let j = -5; j <= 5; j++) {
     for (let i = -6; i <= 6; i++) {
-      const dx = j * CELL_W;
+      // Hex stagger: odd rows sit half a cell over, so stops never line up
+      // in ruled vertical columns. Same-row spacing is unchanged, and
+      // diagonal neighbours are still a full row apart — the no-overlap
+      // guarantee holds.
+      const dx = (j + (i % 2 ? 0.5 : 0)) * CELL_W;
       const dy = i * CELL_H;
       cells.push({ dx, dy, m: (dx / 2) ** 2 + dy ** 2 });
     }
@@ -101,13 +105,15 @@ function buildWorld(atlas) {
       maxDx = Math.max(maxDx, Math.abs(c.dx));
       maxDy = Math.max(maxDy, Math.abs(c.dy));
     }
-    sized[entry.realm] = {
-      entry,
-      lines,
-      cells,
-      rx: Math.max(MIN_RX, maxDx + 150),
-      ry: Math.max(MIN_RY, maxDy + (lines.length > 1 ? 128 : 100)),
-    };
+    const ry = Math.max(MIN_RY, maxDy + (lines.length > 1 ? 128 : 100));
+    // Wide enough that every label (≈190px outward from its dot) stays
+    // inside the ellipse, even where it narrows toward top and bottom.
+    let rx = MIN_RX;
+    for (const c of cells) {
+      const squeeze = Math.sqrt(1 - ((Math.abs(c.dy) + 26) / ry) ** 2) || 1;
+      rx = Math.max(rx, (Math.abs(c.dx) + 205) / squeeze);
+    }
+    sized[entry.realm] = { entry, lines, cells, rx, ry };
   }
 
   // Columns are as wide as their widest balloon; the world stretches to fit.
@@ -149,8 +155,8 @@ function buildWorld(atlas) {
       const dots = ordered.map((p, i) => {
         const rnd = mulberry(p.id * 2654435761);
         const d = {
-          x: cx + cells[i].dx + (rnd() - 0.5) * 8,
-          y: cy + cells[i].dy + (rnd() - 0.5) * 6,
+          x: cx + cells[i].dx + (rnd() - 0.5) * 22,
+          y: cy + cells[i].dy + (rnd() - 0.5) * 14,
           realm,
           page: p,
         };
@@ -162,7 +168,9 @@ function buildWorld(atlas) {
         entry,
         isle,
         lines,
-        nameY: visited ? cy - ry + 58 : cy - (lines.length > 1 ? 30 : 14),
+        // Only fog islands draw their name on the land: a settled island is
+        // named by the watermark, and the big title just fought the stops.
+        nameY: cy - (lines.length > 1 ? 30 : 14),
         countY: cy + ry - 30,
         dots,
         path: islePath(cx, cy, rx, ry, isleSeed(realm)),
@@ -313,8 +321,8 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
       const lft = d.x < world.isleOf[d.realm].cx;
       const dx = wx - d.x;
       const dy = Math.abs(wy - d.y);
-      const inX = lft ? dx > -185 && dx < 25 : dx > -25 && dx < 185;
-      if (inX && dy < 24) {
+      const inX = lft ? dx > -195 && dx < 25 : dx > -25 && dx < 195;
+      if (inX && dy < 27) {
         const score = Math.abs(dx) + dy * 4;
         if (score < bestD) {
           best = d;
@@ -326,12 +334,20 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
       onOpenPage(best.page);
       return;
     }
-    for (const { entry, isle, nameY, lines } of world.isles) {
-      const top = nameY - 30;
-      const bot = nameY + (lines.length - 1) * 28 + 10;
-      if (wy > top && wy < bot && Math.abs(wx - isle.cx) < isle.rx * 0.85) {
+    // The "N doors" count at an island's foot (or a fog island's name) is
+    // the way into the territory view from here.
+    for (const { entry, isle, nameY, lines, countY } of world.isles) {
+      if (Math.abs(wy - countY) < 22 && Math.abs(wx - isle.cx) < isle.rx * 0.5) {
         onOpenTerritory(entry);
         return;
+      }
+      if (entry.count === 0) {
+        const top = nameY - 30;
+        const bot = nameY + (lines.length - 1) * 28 + 10;
+        if (wy > top && wy < bot && Math.abs(wx - isle.cx) < isle.rx * 0.85) {
+          onOpenTerritory(entry);
+          return;
+        }
       }
     }
   }
@@ -490,11 +506,12 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
                   className={'isle' + (visited ? ' visited ' + tierOf(entry.count) : ' fog')}
                 >
                   <path className="isle-land" d={path} />
-                  {lines.map((ln, i) => (
-                    <text key={i} className="isle-name" x={isle.cx} y={nameY + i * 28}>
-                      {ln}
-                    </text>
-                  ))}
+                  {!visited &&
+                    lines.map((ln, i) => (
+                      <text key={i} className="isle-name" x={isle.cx} y={nameY + i * 28}>
+                        {ln}
+                      </text>
+                    ))}
                   <text
                     className={'isle-count' + (visited ? '' : ' unexplored')}
                     x={isle.cx}

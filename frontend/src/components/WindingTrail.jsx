@@ -16,8 +16,7 @@ const BOT_PAD = 20;
 
 // Depth-first flatten: children in insertion order, so a branch reads as a
 // contiguous stretch of trail before the map moves on to the next fork.
-// (Exported for Roam, which lays each island out as one of these trails.)
-export function flatten(nodes) {
+function flatten(nodes) {
   const byParent = new Map();
   for (const n of nodes) {
     const key = n.parentId ?? null;
@@ -44,13 +43,13 @@ export function flatten(nodes) {
 // The meander: two sines out of phase, so the sway drifts rather than
 // repeating cleanly. Returns a fraction of the container width, kept well
 // clear of the edges so labels have room beside their dot.
-export function waveU(i) {
+function waveU(i) {
   return 0.5 + 0.3 * Math.sin(i * 0.85) + 0.08 * Math.sin(i * 2.1 + 1.3);
 }
 
 // A flowing segment between two stops: vertical tangents at both ends, so
 // consecutive segments join into one continuous river.
-export function curve(a, b) {
+function curve(a, b) {
   const lead = Math.min((b.y - a.y) / 2, 60);
   return `M ${a.x} ${a.y} C ${a.x} ${a.y + lead}, ${b.x} ${b.y - lead}, ${b.x} ${b.y}`;
 }

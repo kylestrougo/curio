@@ -1,34 +1,36 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { flatten, waveU, curve } from '../components/WindingTrail.jsx';
-import { islePath, isleSeed, tierOf, nameLines } from './atlasWorld.js';
+import { islePath, isleSeed, tierOf, nameLines, mulberry } from './atlasWorld.js';
 
 // Roam: the atlas at walking pace, panned by finger at a fixed zoom. Three
 // compass columns of islands — Universe/Technology/History in the west,
 // Nature and Arts around the central crossroads, Mind/Society/Lifestyle in
-// the east — and inside every island its pages laid out exactly the way the
-// territory view lays them out: a winding trail of labelled stops, one per
-// row, so nothing ever overlaps. An island simply grows taller as its trail
-// grows; the world stretches to hold it, and the finger does the rest.
+// the east — and inside every island its pages grow outward from the centre
+// like a balloon inflating: the first door ever opened sits at the heart,
+// each later one takes the nearest free spot on a ring further out, and the
+// island (and the world) swells to hold them. Stops sit on a generous grid
+// with their labels pointing away from the centre, so nothing can overlap
+// however big a heartland grows.
 //
 // Performance is a two-rule affair: the world is one layer whose position is
 // a single composited translate3d written straight to the element inside
 // requestAnimationFrame (React never hears a pointermove), and all geometry
 // is computed once per atlas payload, never during a drag.
 
-const WORLD_W = 1260;
-const COL_X = [215, 630, 1045]; // west, centre, east column centres
+// The balloon's grid: one labelled stop per cell. Wide cells because labels
+// flow sideways; the fill metric halves dx so the balloon still reads
+// roundly two-to-one rather than as a thin strip.
+const CELL_W = 190;
+const CELL_H = 52;
+const MIN_RX = 185;
+const MIN_RY = 150;
+const COL_GAP = 110; // water between stacked islands
+const CROSS_GAP = 300; // the open crossroads between Nature and Arts
+const TOP_Y = 80;
 const COLUMNS = [
   ['universe', 'technology', 'history'],
   ['nature', 'arts'],
   ['mind', 'society', 'lifestyle'],
 ];
-const STEP = 46; // vertical distance between stops, like the territory trail
-const MEANDER = 150; // full width of the trail's sway inside an island
-const RX = 185; // island half-width; height grows with the trail instead
-const MIN_RY = 150;
-const COL_GAP = 90; // water between stacked islands
-const CROSS_GAP = 300; // the open crossroads between Nature and Arts
-const TOP_Y = 80;
 const TAP_SLOP = 8; // px of movement that still counts as a tap
 const TAP_MS = 350;
 const PAN_KEY = 'curio-roam-pan';
@@ -55,7 +57,7 @@ function savePan(cam) {
 // The realm chips sit at fixed screen spots mirroring the compass layout —
 // they never move, so the hand learns where they are. U+FE0E pins each
 // arrow to its text form; without it, phones render some of these as emoji.
-// Lifestyle's chip lives under the map (its corner belongs to the minimap).
+// Lifestyle's chip lives under the map.
 const T = '︎';
 const REALM_CHIPS = [
   { realm: 'universe', arrow: `↖${T}`, pre: true, style: { left: 10, top: 10 } },
@@ -68,12 +70,58 @@ const REALM_CHIPS = [
 ];
 const LIFESTYLE_ARROW = `↘${T}`;
 
+// The first n cells of the balloon, nearest the centre first — the order the
+// island fills as its collection grows. Deterministic, so a stop keeps its
+// cell for good; new doors only ever take cells further out.
+function balloonCells(n) {
+  const cells = [];
+  for (let j = -5; j <= 5; j++) {
+    for (let i = -6; i <= 6; i++) {
+      const dx = j * CELL_W;
+      const dy = i * CELL_H;
+      cells.push({ dx, dy, m: (dx / 2) ** 2 + dy ** 2 });
+    }
+  }
+  cells.sort((a, b) => a.m - b.m || a.dy - b.dy || a.dx - b.dx);
+  return cells.slice(0, n);
+}
+
 // The world's full geometry, computed once per atlas payload: each island's
-// place and size, every stop's spot on its island's trail, and the edges —
-// the territory view's own dashed trail curves inside an island, plus the
-// cross-realm hops between islands. Deterministic: same payload, same world.
+// place and size (grown to its balloon), every stop's cell, and the threads
+// between stops — in-realm in brass, cross-realm hops in moss. Same payload,
+// same world.
 function buildWorld(atlas) {
-  const entryOf = Object.fromEntries(atlas.realms.map((r) => [r.realm, r]));
+  const sized = {};
+  for (const entry of atlas.realms) {
+    const lines = nameLines(entry.name);
+    const cells = balloonCells(entry.pages.length);
+    let maxDx = 0;
+    let maxDy = 0;
+    for (const c of cells) {
+      maxDx = Math.max(maxDx, Math.abs(c.dx));
+      maxDy = Math.max(maxDy, Math.abs(c.dy));
+    }
+    sized[entry.realm] = {
+      entry,
+      lines,
+      cells,
+      rx: Math.max(MIN_RX, maxDx + 150),
+      ry: Math.max(MIN_RY, maxDy + (lines.length > 1 ? 128 : 100)),
+    };
+  }
+
+  // Columns are as wide as their widest balloon; the world stretches to fit.
+  const colW = COLUMNS.map(
+    (col) => 2 * Math.max(...col.map((r) => (sized[r] ? sized[r].rx : MIN_RX))) + 100
+  );
+  const colX = [];
+  let xc = 30;
+  for (const w of colW) {
+    colX.push(xc + w / 2);
+    xc += w;
+  }
+  const W = xc + 30;
+
   const isles = [];
   const dotAt = new Map(); // page id -> {x, y, realm, page}
   const colBottoms = [];
@@ -81,42 +129,32 @@ function buildWorld(atlas) {
   let artsTop = 0;
 
   COLUMNS.forEach((column, ci) => {
-    const cx = COL_X[ci];
+    const cx = colX[ci];
     let cursor = TOP_Y;
     for (const realm of column) {
-      const entry = entryOf[realm];
-      if (!entry) continue;
+      const s = sized[realm];
+      if (!s) continue;
       if (realm === 'arts') {
         cursor += CROSS_GAP; // leave the crossroads open
         artsTop = cursor;
       }
-      const lines = nameLines(entry.name);
-      const nameZone = lines.length > 1 ? 118 : 92;
-      // The trail, ordered the way the territory orders it: children right
-      // under their parents, so a wander reads as a contiguous stretch.
-      const flat =
-        entry.count > 0
-          ? flatten(
-              entry.pages.map((p) => ({ nodeId: p.id, parentId: p.parentId ?? null, page: p }))
-            )
-          : [];
-      const contentH = flat.length ? nameZone + flat.length * STEP + 64 : 0;
-      const ry = Math.max(MIN_RY, contentH / 2 + 8);
-      const isleTop = cursor;
-      const cy = isleTop + ry;
-      const isle = { cx, cy, rx: RX, ry };
+      const { entry, lines, cells, rx, ry } = s;
+      const cy = cursor + ry;
+      const isle = { cx, cy, rx, ry };
+      const visited = entry.count > 0;
 
-      // Stops: the meander gives each row its sway; the island's name sits
-      // at the top of settled land (centred on fog), the count at the foot.
-      const dots = flat.map((n, i) => {
+      // The balloon fills oldest-first (the API serves newest-first), with a
+      // seeded nudge per page so the grid reads as scattered, not ruled.
+      const ordered = [...entry.pages].reverse();
+      const dots = ordered.map((p, i) => {
+        const rnd = mulberry(p.id * 2654435761);
         const d = {
-          x: cx + (waveU(i) - 0.5) * MEANDER,
-          y: isleTop + nameZone + (i + 0.5) * STEP,
+          x: cx + cells[i].dx + (rnd() - 0.5) * 8,
+          y: cy + cells[i].dy + (rnd() - 0.5) * 6,
           realm,
-          page: n.page,
-          fork: n.parentId != null && (!flat[i - 1] || flat[i - 1].nodeId !== n.parentId),
+          page: p,
         };
-        dotAt.set(n.page.id, d);
+        dotAt.set(p.id, d);
         return d;
       });
 
@@ -124,10 +162,10 @@ function buildWorld(atlas) {
         entry,
         isle,
         lines,
-        nameY: flat.length ? isleTop + 58 : cy - (lines.length > 1 ? 30 : 14),
-        countY: isleTop + 2 * ry - 30,
+        nameY: visited ? cy - ry + 58 : cy - (lines.length > 1 ? 30 : 14),
+        countY: cy + ry - 30,
         dots,
-        path: islePath(cx, cy, RX, ry, isleSeed(realm)),
+        path: islePath(cx, cy, rx, ry, isleSeed(realm)),
       });
 
       cursor += 2 * ry + COL_GAP;
@@ -136,42 +174,37 @@ function buildWorld(atlas) {
     colBottoms.push(cursor - COL_GAP);
   });
 
-  const h = Math.max(1500, ...colBottoms) + 60;
+  const h = Math.max(1200, ...colBottoms) + 60;
   // The crossroads: the open water the first visit lands on.
   const crossY = artsTop ? (natureBottom + artsTop) / 2 : h / 2;
 
-  // Edges. Within an island: the territory view's own flowing curves (the
-  // parent is always higher on the trail, so the vertical tangents hold).
-  // Between islands: a bowed moss arc — the hop the panorama can only
-  // aggregate into a bridge.
-  const trails = [];
-  const crossings = [];
+  // Threads: child → the dot its page was opened from, wherever it lives. A
+  // parent beyond the API's per-realm cap simply isn't here, and its thread
+  // quietly isn't either.
+  const threads = [];
   for (const d of dotAt.values()) {
     const pid = d.page.parentId;
     if (pid == null) continue;
     const p = dotAt.get(pid);
-    if (!p) continue; // beyond the API's per-realm cap: quietly no thread
-    if (p.realm === d.realm) {
-      trails.push({ key: d.page.id, fork: d.fork, d: curve(p, d) });
-    } else {
-      const mx = (p.x + d.x) / 2;
-      const my = (p.y + d.y) / 2;
-      const len = Math.hypot(d.x - p.x, d.y - p.y) || 1;
-      const bow = Math.min(60, len * 0.12);
-      crossings.push({
-        key: d.page.id,
-        d: `M ${p.x} ${p.y} Q ${mx + (-(d.y - p.y) / len) * bow} ${my + ((d.x - p.x) / len) * bow} ${d.x} ${d.y}`,
-      });
-    }
+    if (!p) continue;
+    const mx = (p.x + d.x) / 2;
+    const my = (p.y + d.y) / 2;
+    const len = Math.hypot(d.x - p.x, d.y - p.y) || 1;
+    const bow = Math.min(44, len * 0.16);
+    threads.push({
+      key: d.page.id,
+      cross: p.realm !== d.realm,
+      d: `M ${p.x} ${p.y} Q ${mx + (-(d.y - p.y) / len) * bow} ${my + ((d.x - p.x) / len) * bow} ${d.x} ${d.y}`,
+    });
   }
 
   return {
     isles,
     dots: [...dotAt.values()],
-    trails,
-    crossings,
+    threads,
+    w: W,
     h,
-    start: { x: COL_X[1], y: crossY },
+    start: { x: colX[1], y: crossY },
     isleOf: Object.fromEntries(isles.map((i) => [i.entry.realm, i.isle])),
   };
 }
@@ -179,7 +212,7 @@ function buildWorld(atlas) {
 export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
   const viewportRef = useRef(null);
   const worldRef = useRef(null);
-  const miniRectRef = useRef(null);
+  const whereRef = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
   const world = useMemo(() => buildWorld(atlas), [atlas]);
@@ -194,32 +227,49 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
   const st = useRef({
     cam: { x: 0, y: 0 },
     size: { w: 0, h: 0 },
-    worldH: 0,
+    world: { w: 0, h: 0 },
+    where: '',
     drag: null,
     vel: { x: 0, y: 0, t: 0 },
     raf: 0,
     anim: null, // glide: {fromX, fromY, toX, toY, t0}
     inertia: false,
   });
-  st.current.worldH = world.h;
+  st.current.world = { w: world.w, h: world.h };
 
   function clampCam(cam) {
     const { w, h } = st.current.size;
-    const wh = st.current.worldH;
+    const ww = st.current.world.w;
+    const wh = st.current.world.h;
     // A viewport wider or taller than the world pins that axis centred.
-    const cx = w >= WORLD_W ? (WORLD_W - w) / 2 : Math.min(Math.max(cam.x, 0), WORLD_W - w);
+    const cx = w >= ww ? (ww - w) / 2 : Math.min(Math.max(cam.x, 0), ww - w);
     const cy = h >= wh ? (wh - h) / 2 : Math.min(Math.max(cam.y, 0), wh - h);
     return { x: cx, y: cy };
   }
 
   function applyCam() {
-    const { cam } = st.current;
+    const { cam, size: sz } = st.current;
     if (worldRef.current) {
       worldRef.current.style.transform = `translate3d(${-cam.x}px, ${-cam.y}px, 0)`;
     }
-    if (miniRectRef.current) {
-      miniRectRef.current.setAttribute('x', cam.x);
-      miniRectRef.current.setAttribute('y', cam.y);
+    // The watermark: whichever realm owns the middle of the view right now.
+    // Written straight to the DOM — it rides along with the pan itself.
+    if (whereRef.current && sz.w) {
+      const vx = cam.x + sz.w / 2;
+      const vy = cam.y + sz.h / 2;
+      let best = '';
+      let bm = Infinity;
+      for (const { entry, isle } of world.isles) {
+        const m = ((isle.cx - vx) / isle.rx) ** 2 + ((isle.cy - vy) / isle.ry) ** 2;
+        if (m < bm) {
+          bm = m;
+          best = entry.name;
+        }
+      }
+      if (best !== st.current.where) {
+        st.current.where = best;
+        whereRef.current.textContent = best;
+      }
     }
   }
 
@@ -250,10 +300,9 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     s.raf = requestAnimationFrame(step);
   }
 
-  // A tap, resolved in world coordinates: the nearest stop within a finger's
-  // reach walks straight back through its door (the label counts as part of
-  // the stop); a tap on an island's name opens the territory; open water is
-  // just water.
+  // A tap, resolved in world coordinates: a stop's whole row — dot plus the
+  // label flowing outward from it — walks straight back through its door; a
+  // tap on an island's name opens the territory; open water is just water.
   function handleTap(clientX, clientY) {
     const rect = viewportRef.current.getBoundingClientRect();
     const wx = clientX - rect.left + st.current.cam.x;
@@ -261,15 +310,15 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     let best = null;
     let bestD = Infinity;
     for (const d of world.dots) {
-      // Reach is generous sideways (labels flow beside the dot) and a row
-      // tall vertically, so tapping a title opens its page.
-      const dx = Math.abs(d.x - wx);
-      const dy = Math.abs(d.y - wy);
-      if (dx < 110 && dy < STEP / 2) {
-        const dist = dx + dy * 3;
-        if (dist < bestD) {
+      const lft = d.x < world.isleOf[d.realm].cx;
+      const dx = wx - d.x;
+      const dy = Math.abs(wy - d.y);
+      const inX = lft ? dx > -185 && dx < 25 : dx > -25 && dx < 185;
+      if (inX && dy < 24) {
+        const score = Math.abs(dx) + dy * 4;
+        if (score < bestD) {
           best = d;
-          bestD = dist;
+          bestD = score;
         }
       }
     }
@@ -408,13 +457,6 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     };
   }, []);
 
-  // Minimap scale: the whole world in a palm-sized corner, whatever its
-  // height this payload gave it.
-  const MINI_H = 140;
-  const MINI_W = Math.max(40, Math.round((MINI_H * WORLD_W) / world.h));
-
-  const lifestyleIsle = world.isleOf.lifestyle;
-
   return (
     <>
       <div
@@ -429,20 +471,17 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
         <div
           className="roam-world"
           ref={worldRef}
-          style={{ width: WORLD_W, height: world.h }}
+          style={{ width: world.w, height: world.h }}
           role="img"
           aria-label="A roaming map of eight territories of knowledge"
         >
           <svg
             className="roam-svg"
-            width={WORLD_W}
+            width={world.w}
             height={world.h}
-            viewBox={`0 0 ${WORLD_W} ${world.h}`}
+            viewBox={`0 0 ${world.w} ${world.h}`}
             aria-hidden="true"
           >
-            {world.crossings.map((t) => (
-              <path key={t.key} className="roam-thread cross" d={t.d} />
-            ))}
             {world.isles.map(({ entry, isle, lines, nameY, countY, path }) => {
               const visited = entry.count > 0;
               return (
@@ -466,22 +505,21 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
                 </g>
               );
             })}
-            {/* the trails inside each island — the territory view's own curves */}
-            {world.trails.map((t) => (
-              <path key={t.key} className={t.fork ? 'wtrail fork' : 'wtrail'} d={t.d} />
+            {world.threads.map((t) => (
+              <path key={t.key} className={'roam-thread' + (t.cross ? ' cross' : '')} d={t.d} />
             ))}
           </svg>
-          {/* Every door, named: the same dot-and-label stops as the territory
-              view, one per trail row so labels never overlap. Taps are
-              resolved by the viewport (pointer-events:none here), so a graze
-              mid-pan opens nothing. */}
+          {/* Every door, named: dot-and-label stops on the balloon's grid,
+              labels pointing away from the island's heart so they can never
+              meet. Taps are resolved by the viewport (pointer-events:none
+              here), so a graze mid-pan opens nothing. */}
           {world.dots.map((d) => {
-            const lft = d.x > world.isleOf[d.realm].cx;
+            const lft = d.x < world.isleOf[d.realm].cx;
             return (
               <div
                 key={d.page.id}
                 className={'wnode roam-node' + (lft ? ' lft' : '')}
-                style={lft ? { right: WORLD_W - d.x, top: d.y } : { left: d.x, top: d.y }}
+                style={lft ? { right: world.w - d.x, top: d.y } : { left: d.x, top: d.y }}
               >
                 <span className={'tdot ' + (d.page.kind || 'topic')} />
                 <span className="wlbl">{d.page.title}</span>
@@ -489,6 +527,9 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
             );
           })}
         </div>
+
+        {/* always-on bearings: whichever realm owns the centre of the view */}
+        <div className="roam-where" ref={whereRef} aria-live="polite" />
 
         {REALM_CHIPS.map((c) => {
           const isle = world.isleOf[c.realm];
@@ -505,48 +546,13 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
             </button>
           );
         })}
-
-        <svg
-          className="roam-minimap"
-          width={MINI_W}
-          height={MINI_H}
-          viewBox={`0 0 ${WORLD_W} ${world.h}`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            glideTo(
-              ((e.clientX - r.left) / r.width) * WORLD_W,
-              ((e.clientY - r.top) / r.height) * world.h
-            );
-          }}
-        >
-          {world.isles.map(({ entry, isle }) => (
-            <ellipse
-              key={entry.realm}
-              className={'roam-mini-isle' + (entry.count > 0 ? ' visited' : '')}
-              cx={isle.cx}
-              cy={isle.cy}
-              rx={isle.rx}
-              ry={isle.ry}
-            />
-          ))}
-          <rect
-            ref={miniRectRef}
-            className="roam-mini-view"
-            x="0"
-            y="0"
-            width={size.w || 1}
-            height={size.h || 1}
-          />
-        </svg>
       </div>
-      {/* The south-east chip lives under the map: its corner of the
-          viewport belongs to the minimap. */}
+      {/* The south-east chip lives under the map view. */}
       <div className="roam-underrow">
-        {lifestyleIsle && (
+        {world.isleOf.lifestyle && (
           <button
             className="roam-hint under"
-            onClick={() => glideTo(lifestyleIsle.cx, lifestyleIsle.cy)}
+            onClick={() => glideTo(world.isleOf.lifestyle.cx, world.isleOf.lifestyle.cy)}
           >
             {`${nameOf.lifestyle || 'lifestyle'} ${LIFESTYLE_ARROW}`}
           </button>

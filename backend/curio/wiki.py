@@ -93,23 +93,30 @@ def _words(text: str) -> set[str]:
 
 
 def _related(topic: str, summary: dict) -> bool:
-    """Does this article plausibly concern this topic?
+    """Does this article plausibly concern this topic? High bar, two tiers.
 
     Full-text search ranks by where the words appear in article *text*, so a
     poetic page title can top-rank an article that merely quotes it (a mountain
     page once matched a hypnotherapist via her book's prose). The guard:
-    a meaningful word must be shared — a topic word somewhere in the article's
-    title/description/extract, or an article-title word in the topic. A wrong
-    article is worse than none, so ties break toward silence.
+
+    - Strong signal: the article's *title* shares a meaningful word with the
+      topic (substring-tolerant for morphology: "mountain" ⊂ "mountains").
+    - Weak signal needs more of it: at least TWO distinct topic words in the
+      description+extract. One incidental word in a long extract is no longer
+      enough.
+
+    A wrong article is worse than none, so ties break toward silence.
     """
     topic_words = _words(topic)
-    haystack = " ".join(
-        [summary.get("title") or "", summary.get("description") or "", summary.get("extract") or ""]
-    ).lower()
-    if any(w in haystack for w in topic_words):
+    title_words = _words(summary.get("title") or "")
+    if topic_words & title_words:
         return True
     topic_lower = topic.lower()
-    return any(w in topic_lower for w in _words(summary.get("title") or ""))
+    title_lower = (summary.get("title") or "").lower()
+    if any(w in title_lower for w in topic_words) or any(w in topic_lower for w in title_words):
+        return True
+    body = " ".join([summary.get("description") or "", summary.get("extract") or ""]).lower()
+    return sum(1 for w in topic_words if w in body) >= 2
 
 
 def _summary(title: str) -> dict | None:

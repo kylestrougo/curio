@@ -155,6 +155,46 @@ def test_second_candidate_wins_when_first_is_unrelated(app, monkeypatch):
         assert len(session.calls) == 3
 
 
+def test_single_extract_word_is_not_enough(app, monkeypatch):
+    """High threshold: one topic word buried in an unrelated article's extract
+    no longer counts as a match."""
+    one_word = FakeResponse(
+        payload={
+            "title": "Hypnotic Regression",
+            "description": "Therapeutic technique",
+            "extract": "Hypnotic regression is a technique; one session recalled a mountain.",
+            "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Hypnotic_regression"}},
+        }
+    )
+    _patch(monkeypatch, [search_hits("Hypnotic Regression"), one_word])
+    with app.app_context():
+        assert wiki.lookup("The Mountain That Remembers the Sea") == {"found": False}
+        row = query(
+            "SELECT found FROM wiki_cache WHERE topic_key = ?",
+            ("the mountain that remembers the sea",),
+            one=True,
+        )
+        assert row is not None and row["found"] == 0
+
+
+def test_two_extract_words_pass(app, monkeypatch):
+    """Two distinct topic words in the body is still a match, even when the
+    article's title shares nothing with the topic."""
+    two_words = FakeResponse(
+        payload={
+            "title": "Marine Orogeny",
+            "description": "Geological process",
+            "extract": "How a mountain forms from a seabed: the rock remembers its marine origin.",
+            "content_urls": {"desktop": {"page": "https://en.wikipedia.org/wiki/Orogeny"}},
+        }
+    )
+    _patch(monkeypatch, [search_hits("Marine Orogeny"), two_words])
+    with app.app_context():
+        out = wiki.lookup("The Mountain That Remembers the Sea")
+        assert out["found"] is True
+        assert out["title"] == "Marine Orogeny"
+
+
 def test_all_candidates_unrelated_means_no_card(app, monkeypatch):
     _patch(
         monkeypatch,

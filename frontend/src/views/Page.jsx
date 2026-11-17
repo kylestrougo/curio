@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Door from '../components/Door.jsx';
 import AskBox from '../components/AskBox.jsx';
 import LinkedBlurb, { MarkedProse } from '../components/LinkedBlurb.jsx';
@@ -41,11 +41,27 @@ function ChevronIcon() {
 // still carries `url` so it can come back).
 function WikiCard({ wiki }) {
   const [open, setOpen] = useState(false);
+  const lineRef = useRef(null);
+
+  // The row must stay on one line without truncation, whatever the title's
+  // length: shrink the font until the text fits (CSS can't size to content).
+  useLayoutEffect(() => {
+    const el = lineRef.current;
+    if (!el) return;
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth && size > 10) {
+      size -= 0.5;
+      el.style.fontSize = size + 'px';
+    }
+  }, [wiki.title]);
+
   return (
     <div className={'wiki-card' + (open ? ' open' : '')}>
       <button className="wiki-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <span className="wiki-label">From Wikipedia</span>
-        <span className="wiki-title">{wiki.title}</span>
+        <span className="wiki-line" ref={lineRef}>
+          Similar article from Wikipedia: <strong>{wiki.title}</strong>
+        </span>
         <span className="wiki-chev">
           <ChevronIcon />
         </span>

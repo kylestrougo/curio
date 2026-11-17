@@ -110,10 +110,10 @@ body { margin: 0; background: #F4F2EB; }
   border-radius:10px; animation:fade .4s ease both;}
 .wiki-toggle{display:flex; width:100%; align-items:center; gap:9px; cursor:pointer;
   background:none; border:none; padding:9px 12px; text-align:left; color:inherit;}
-.wiki-label{font-family:'Inter',sans-serif; font-size:10px; letter-spacing:1.3px;
-  text-transform:uppercase; color:var(--ink-soft); white-space:nowrap; flex:0 0 auto;}
-.wiki-title{font-family:'Newsreader',serif; font-size:15.5px; font-weight:600;
-  color:var(--ink); min-width:0; overflow-wrap:anywhere; flex:1 1 auto;}
+.wiki-line{font-family:'Inter',sans-serif; font-size:13.5px; color:var(--ink-soft);
+  flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden;}
+.wiki-line strong{font-family:'Newsreader',serif; font-size:1.1em; font-weight:600;
+  color:var(--ink);}
 .wiki-chev{flex:0 0 auto; color:var(--ink-soft); display:flex;}
 .wiki-chev svg{width:15px; height:15px; transition:transform .18s ease;}
 .wiki-card.open .wiki-chev svg{transform:rotate(180deg);}

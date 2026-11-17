@@ -588,9 +588,16 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   letter-spacing:.3px; padding:4px 9px; border-radius:999px; opacity:.88;
   cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.1); z-index:2;}
 
-/* the south-east chip sits under the map, clear of the minimap's corner */
-.roam-underrow{display:flex; justify-content:flex-end; margin-top:9px;}
-.roam-hint.under{position:static;}
+/* quick nav: the whole world in a corner as plain shapes, the viewport as
+   a frame; the Lifestyle chip sits right beneath it, inside the view */
+.roam-minimap{position:absolute; right:10px; background:var(--card);
+  border:1px solid rgba(var(--brass-rgb),.35); border-radius:8px; opacity:.92;
+  cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.14); z-index:2;}
+.roam-mini-isle{fill:rgba(var(--slate-rgb),.15); stroke:rgba(var(--slate-rgb),.3);
+  stroke-width:1;}
+.roam-mini-isle.visited{fill:rgba(var(--brass-rgb),.3); stroke:rgba(var(--brass-rgb),.55);}
+.roam-mini-view{fill:rgba(var(--brass-rgb),.12); stroke:rgb(var(--brass-deep-rgb));
+  stroke-width:1.4;}
 
 /* always-on bearings: the realm under the middle of the view, as a
    watermark that never blocks a tap */

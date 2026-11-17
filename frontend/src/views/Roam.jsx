@@ -57,7 +57,7 @@ function savePan(cam) {
 // The realm chips sit at fixed screen spots mirroring the compass layout —
 // they never move, so the hand learns where they are. U+FE0E pins each
 // arrow to its text form; without it, phones render some of these as emoji.
-// Lifestyle's chip lives under the map.
+// Lifestyle's chip tucks under the minimap in the south-east corner.
 const T = '︎';
 const REALM_CHIPS = [
   { realm: 'universe', arrow: `↖${T}`, pre: true, style: { left: 10, top: 10 } },
@@ -67,8 +67,8 @@ const REALM_CHIPS = [
   { realm: 'society', arrow: `→${T}`, pre: false, style: { right: 10, top: '50%', transform: 'translateY(-50%)' } },
   { realm: 'history', arrow: `↙${T}`, pre: true, style: { left: 10, bottom: 10 } },
   { realm: 'arts', arrow: `↓${T}`, pre: false, style: { left: '50%', bottom: 10, transform: 'translateX(-50%)' } },
+  { realm: 'lifestyle', arrow: `↘${T}`, pre: false, style: { right: 10, bottom: 10 } },
 ];
-const LIFESTYLE_ARROW = `↘${T}`;
 
 // The first n cells of the balloon, nearest the centre first — the order the
 // island fills as its collection grows. Deterministic, so a stop keeps its
@@ -221,6 +221,7 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
   const viewportRef = useRef(null);
   const worldRef = useRef(null);
   const whereRef = useRef(null);
+  const miniRectRef = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
   const world = useMemo(() => buildWorld(atlas), [atlas]);
@@ -259,6 +260,10 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     const { cam, size: sz } = st.current;
     if (worldRef.current) {
       worldRef.current.style.transform = `translate3d(${-cam.x}px, ${-cam.y}px, 0)`;
+    }
+    if (miniRectRef.current) {
+      miniRectRef.current.setAttribute('x', cam.x);
+      miniRectRef.current.setAttribute('y', cam.y);
     }
     // The watermark: whichever realm owns the middle of the view right now.
     // Written straight to the DOM — it rides along with the pan itself.
@@ -440,7 +445,7 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     if (!el) return undefined;
     const measure = () => {
       const top = el.getBoundingClientRect().top;
-      const h = Math.max(340, window.innerHeight - Math.max(top, 0) - 58);
+      const h = Math.max(340, window.innerHeight - Math.max(top, 0) - 14);
       const w = el.clientWidth;
       st.current.size = { w, h };
       setSize({ w, h });
@@ -452,7 +457,7 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
     const root = el.closest('.curio-root');
     if (root) root.scrollTo(0, 0);
     const top = el.getBoundingClientRect().top;
-    const h0 = Math.max(340, window.innerHeight - Math.max(top, 0) - 58);
+    const h0 = Math.max(340, window.innerHeight - Math.max(top, 0) - 14);
     st.current.size = { w: el.clientWidth, h: h0 };
     st.current.cam = loadPan() || {
       x: world.start.x - el.clientWidth / 2,
@@ -472,6 +477,12 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
       cancelAnimationFrame(s.raf);
     };
   }, []);
+
+  // The minimap: the world in a palm-sized corner, islands as plain
+  // ellipses (no coastline detail at this size), sized to the world's
+  // aspect so taps map straight onto it.
+  const miniW = 92;
+  const miniH = Math.max(36, Math.min(140, Math.round((miniW * world.h) / world.w)));
 
   return (
     <>
@@ -563,17 +574,43 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
             </button>
           );
         })}
-      </div>
-      {/* The south-east chip lives under the map view. */}
-      <div className="roam-underrow">
-        {world.isleOf.lifestyle && (
-          <button
-            className="roam-hint under"
-            onClick={() => glideTo(world.isleOf.lifestyle.cx, world.isleOf.lifestyle.cy)}
-          >
-            {`${nameOf.lifestyle || 'lifestyle'} ${LIFESTYLE_ARROW}`}
-          </button>
-        )}
+
+        <svg
+          className="roam-minimap"
+          width={miniW}
+          height={miniH}
+          style={{ bottom: 10 + 26 + 8 }}
+          viewBox={`0 0 ${world.w} ${world.h}`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            glideTo(
+              ((e.clientX - r.left) / r.width) * world.w,
+              ((e.clientY - r.top) / r.height) * world.h
+            );
+          }}
+        >
+          {world.isles.map(({ entry, isle }) => (
+            <ellipse
+              key={entry.realm}
+              className={'roam-mini-isle' + (entry.count > 0 ? ' visited' : '')}
+              vectorEffect="non-scaling-stroke"
+              cx={isle.cx}
+              cy={isle.cy}
+              rx={isle.rx}
+              ry={isle.ry}
+            />
+          ))}
+          <rect
+            ref={miniRectRef}
+            className="roam-mini-view"
+            vectorEffect="non-scaling-stroke"
+            x="0"
+            y="0"
+            width={size.w || 1}
+            height={size.h || 1}
+          />
+        </svg>
       </div>
     </>
   );

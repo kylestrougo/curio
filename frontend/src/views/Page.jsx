@@ -45,15 +45,38 @@ function WikiCard({ wiki }) {
 
   // The row must stay on one line without truncation, whatever the title's
   // length: shrink the font until the text fits (CSS can't size to content).
+  // Re-measured when the web fonts finish loading (the swap changes the
+  // text's width — measuring only at mount is how titles got clipped) and
+  // whenever the row's width changes. If even 8px can't hold it, wrapping
+  // beats clipping.
   useLayoutEffect(() => {
     const el = lineRef.current;
-    if (!el) return;
-    el.style.fontSize = '';
-    let size = parseFloat(getComputedStyle(el).fontSize);
-    while (el.scrollWidth > el.clientWidth && size > 10) {
-      size -= 0.5;
-      el.style.fontSize = size + 'px';
+    if (!el) return undefined;
+    const fit = () => {
+      el.style.fontSize = '';
+      el.style.whiteSpace = '';
+      if (el.scrollWidth <= el.clientWidth) return;
+      const base = parseFloat(getComputedStyle(el).fontSize);
+      const size = (base * el.clientWidth) / el.scrollWidth - 0.3;
+      if (size >= 8) {
+        el.style.fontSize = size.toFixed(2) + 'px';
+      } else {
+        el.style.fontSize = '11px';
+        el.style.whiteSpace = 'normal';
+      }
+    };
+    fit();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(fit).catch(() => {});
     }
+    let ro;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(fit);
+      ro.observe(el.parentElement || el);
+    }
+    return () => {
+      if (ro) ro.disconnect();
+    };
   }, [wiki.title]);
 
   return (

@@ -419,3 +419,80 @@ class TestRealmsV2Migration:
                 one=True,
             )
         assert rows["n"] == 1
+
+class TestRealmPoolFallback:
+    """A dead model chain must not dead-end the territory deal: the curated
+    pool, narrowed to the realm, stands in — and the realm-less home call
+    keeps its 502, because that client has its own pool and retry cadence."""
+
+    def _pool_realms(self):
+        from curio import seedpool
+        from curio.realms import POOL_DOMAIN_REALM
+
+        return {s["label"]: POOL_DOMAIN_REALM.get(s.get("domain")) for s in seedpool.load_pool()}
+
+    def test_every_pool_domain_is_filed_into_a_real_realm(self):
+        from curio import seedpool
+        from curio.realms import POOL_DOMAIN_REALM
+
+        pool = seedpool.load_pool()
+        assert pool  # the shared pool file must be readable here
+        assert {s.get("domain") for s in pool} <= set(POOL_DOMAIN_REALM)
+        assert set(POOL_DOMAIN_REALM.values()) <= set(REALMS)
+
+    def test_every_realm_can_fill_a_hand_from_the_pool(self):
+        import random
+
+        from curio import seedpool
+
+        for realm in REALMS:
+            doors = seedpool.sample_doors(4, rng=random.Random(1), realm=realm)
+            assert len(doors) == 4, f"{realm} can't fill a hand of 4 from the pool"
+
+    def test_sample_doors_narrowed_to_a_realm_stays_in_it(self):
+        import random
+
+        from curio import seedpool
+
+        realm_of = self._pool_realms()
+        for door in seedpool.sample_doors(4, rng=random.Random(3), realm="nature"):
+            assert realm_of[door["label"]] == "nature"
+
+    def test_sample_doors_honours_exclude(self):
+        import random
+
+        from curio import seedpool
+
+        taken = [d["label"] for d in seedpool.sample_doors(4, rng=random.Random(1), realm="arts")]
+        again = seedpool.sample_doors(4, rng=random.Random(2), realm="arts", exclude=taken)
+        assert not set(taken) & {d["label"] for d in again}
+
+    def test_dead_chain_realm_deal_falls_back_to_the_pool(self, client, app, monkeypatch):
+        def dead(*a, **k):
+            raise llm.LLMError("dead")
+
+        monkeypatch.setattr(llm, "_post", dead)
+        r = client.post("/api/seeds", json={"count": 4, "realm": "history"})
+        assert r.status_code == 200
+        seeds = r.get_json()["seeds"]
+        assert len(seeds) == 4
+        realm_of = self._pool_realms()
+        for s in seeds:
+            assert realm_of[s["label"]] == "history"
+        # The failed generation was refunded — the fallback hand is free.
+        with app.app_context():
+            from curio.db import query
+
+            row = query(
+                "SELECT count FROM usage_counters WHERE subject LIKE 'ip:%'", (), one=True
+            )
+            assert row["count"] == 0
+
+    def test_dead_chain_without_a_realm_still_502s(self, client, monkeypatch):
+        def dead(*a, **k):
+            raise llm.LLMError("dead")
+
+        monkeypatch.setattr(llm, "_post", dead)
+        r = client.post("/api/seeds", json={"count": 4})
+        assert r.status_code == 502
+        assert r.get_json()["error"] == "generation_failed"

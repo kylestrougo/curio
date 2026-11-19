@@ -12,7 +12,7 @@ import re
 from flask import Blueprint, Response, jsonify, request, stream_with_context
 from flask_login import current_user, login_required
 
-from . import pagecache, prompts, wiki
+from . import pagecache, prompts, seedpool, wiki
 from .realms import REALMS, REALM_DOMAINS, REGION_REALM, valid_realm, valid_region
 from .db import execute, get_db, query
 from .llm import LLMError, generate, generate_stream, generate_stream_events
@@ -179,6 +179,15 @@ def seeds():
         system, user, "seeds", validate=lambda p: _normalise_seeds(p.get("seeds"))
     )
     if error:
+        # A territory deal is a user-visible tap with nothing behind it, so a
+        # dead model chain falls back to the curated pool, narrowed to the
+        # realm (the generation was already refunded inside _generate). The
+        # realm-less home call keeps the 502 — that client carries its own
+        # static pool and quietly retries.
+        if realm:
+            doors = seedpool.sample_doors(count, realm=realm, exclude=exclude)
+            if doors:
+                return jsonify({"seeds": doors})
         return error
 
     result = _normalise_seeds(parsed.get("seeds"))

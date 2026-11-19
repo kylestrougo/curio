@@ -230,16 +230,18 @@ export async function streamPage(body, onChunk, onStatus) {
 }
 
 // → { seeds: [{label, type}] }
-// Seeds load in the background and fail silently into the static pool, so a
-// single attempt: camping on retries would hammer the free tier with nothing
-// user-visible at stake.
-export function generateSeeds({ count = 4, exclude = [], realm = null, region = null } = {}) {
+// Home seeds load in the background and fail silently into the static pool,
+// so the default is a single attempt: camping on retries would hammer the
+// free tier with nothing user-visible at stake. The atlas territory deal is
+// the opposite — a user-initiated tap with an error message behind it — so
+// that caller passes `tries` to get the standard quiet re-asks.
+export function generateSeeds({ count = 4, exclude = [], realm = null, region = null, tries = 1 } = {}) {
   // `realm` narrows the deal to one atlas territory ("open doors here");
   // `region` narrows it further, to one region inside the territory.
   const body = { count, exclude };
   if (realm) body.realm = realm;
   if (region) body.region = region;
-  return generate('/api/seeds', body, 1);
+  return generate('/api/seeds', body, tries);
 }
 
 // → { seeds: [{label, type}] } — anchored to the signed-in user's saved

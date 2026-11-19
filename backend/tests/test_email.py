@@ -206,7 +206,13 @@ class TestSending:
         with app.app_context():
             user_id = query("SELECT id FROM users LIMIT 1", (), one=True)["id"]
             email_.send_due_emails(force_user_id=user_id)
-            token = query("SELECT token FROM door_tokens LIMIT 1", (), one=True)["token"]
+            # ORDER BY rowid: selecting only the indexed token column lets
+            # SQLite walk the primary-key index, which is ordered by the
+            # random token strings — "the first door of the email" needs
+            # insert order asked for explicitly.
+            token = query(
+                "SELECT token FROM door_tokens ORDER BY rowid LIMIT 1", (), one=True
+            )["token"]
 
         body = client.get(f"/api/door/{token}").get_json()
         assert body["label"].startswith("door")

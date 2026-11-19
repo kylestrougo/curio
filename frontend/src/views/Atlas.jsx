@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import * as api from '../api.js';
 import { loadAtlas, peekAtlas } from '../atlasCache.js';
 import Door from '../components/Door.jsx';
 import Loading from '../components/Loading.jsx';
@@ -127,6 +128,7 @@ function Territory({ entry, onBack, onOpenPage, onOpenDoor }) {
         exclude,
         realm: entry.realm,
         region: region && region !== UNFILED ? region : null,
+        tries: 3,
       });
       setDoors(r.seeds || []);
     } catch (e) {

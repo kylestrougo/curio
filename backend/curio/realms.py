@@ -121,6 +121,31 @@ REGION_REALM = {
     region: realm for realm, regions in REALM_DOMAINS.items() for region in regions
 }
 
+# The curated pool (shared/seed-pool.json) predates the realms and tags its
+# doors with its own 17 domains. This files each of those into a realm, so a
+# territory deal can fall back to the pool when every model in the chain is
+# down. A test pins it to the pool file exactly — a domain added there must
+# be filed here before the suite goes green.
+POOL_DOMAIN_REALM = {
+    "space": "universe",
+    "measurement": "universe",
+    "biology": "nature",
+    "geology": "nature",
+    "body": "nature",
+    "engineering": "technology",
+    "technology": "technology",
+    "language": "mind",
+    "mind": "mind",
+    "history": "history",
+    "navigation": "history",
+    "institutions": "society",
+    "cities": "society",
+    "ritual": "society",
+    "art": "arts",
+    "sound": "arts",
+    "food": "lifestyle",
+}
+
 
 def valid_realm(value) -> str | None:
     """The realm id if the model (or client) sent a real one, else None.

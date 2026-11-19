@@ -26,10 +26,25 @@ def load_pool() -> list[dict]:
     return [s for s in pool if isinstance(s, dict) and s.get("label")]
 
 
-def sample_doors(count: int = 4, rng=None) -> list[dict]:
-    """Random doors from the pool, preferring one per domain."""
+def sample_doors(count: int = 4, rng=None, realm: str | None = None, exclude=()) -> list[dict]:
+    """Random doors from the pool, preferring one per domain.
+
+    `realm` narrows the draw to pool entries filed into that atlas realm
+    (POOL_DOMAIN_REALM) — the fallback for a territory deal when the whole
+    model chain is down. `exclude` drops doors already on the caller's
+    screen, case-insensitively, unless that would empty the draw entirely.
+    """
+    from .realms import POOL_DOMAIN_REALM
+
     rng = rng or random
     pool = load_pool()
+    if realm:
+        pool = [s for s in pool if POOL_DOMAIN_REALM.get(s.get("domain")) == realm]
+    if exclude:
+        taken = {str(x).strip().lower() for x in exclude}
+        kept = [s for s in pool if s["label"].strip().lower() not in taken]
+        # A hand of familiar doors still beats an empty hand.
+        pool = kept or pool
     rng.shuffle(pool)
     picked, seen = [], set()
     for s in pool:  # first pass: spread across domains

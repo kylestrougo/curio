@@ -134,7 +134,10 @@ class TestSending:
             user_id = query("SELECT id FROM users LIMIT 1", (), one=True)["id"]
             assert email_.send_due_emails(force_user_id=user_id)["sent"] == 1
             labels = {t["label"] for t in query("SELECT label FROM door_tokens", ())}
-            assert labels == {"The telescope that was buried in ice", "A comet only photographed once"}
+            assert "astronomy" not in labels
+            # The two surviving interest doors lead; the pool fills to six.
+            assert {"The telescope that was buried in ice", "A comet only photographed once"} <= labels
+            assert len(labels) == 6
 
     def test_pool_sampling_prefers_distinct_domains(self):
         import random
@@ -166,7 +169,7 @@ class TestSending:
             result = email_.send_due_emails(force_user_id=user_id)
             assert result["sent"] == 1
             tokens = query("SELECT * FROM door_tokens", ())
-            assert len(tokens) == 4
+            assert len(tokens) == 6
             pool_labels = {s["label"] for s in seedpool.load_pool()}
             assert all(t["label"] in pool_labels for t in tokens)
 
@@ -177,6 +180,8 @@ class TestSending:
             without = email_._render("w@example.com", doors, "u")
         for body in with_note:
             assert "save what you're curious about in settings" in body
+            # The note walks the reader to the settings page itself.
+            assert "/?view=settings" in body
         for body in without:
             assert "save what you're curious about" not in body
         # The note keeps the anti-dark-pattern promises too.
@@ -191,8 +196,10 @@ class TestSending:
             result = email_.send_due_emails(force_user_id=user_id)
             assert result["sent"] == 1
             tokens = query("SELECT * FROM door_tokens", ())
-            assert len(tokens) == 3
+            # Six doors: the first two from interests, the rest from the pool.
+            assert len(tokens) == 6
             assert tokens[0]["label"].startswith("door")
+            assert sum(1 for t in tokens if t["label"].startswith("door")) == 2
 
     def test_deep_link_token_resolves_then_opens(self, client, app, stub_doors):
         self._enable(client)
@@ -261,9 +268,45 @@ class TestSending:
             # Still the same New York evening → nothing more goes out.
             assert email_.send_due_emails() == {"sent": 0, "skipped": 1, "failed": 0}
 
-    def test_generation_failure_counts_as_failed_not_sent(self, client, app, monkeypatch):
+    def test_generation_failure_falls_back_to_the_pool(self, client, app, monkeypatch):
+        """A quiet LLM must not silence the email: the pool fills all six."""
         self._enable(client)
         monkeypatch.setattr(llm, "_post", lambda *a, **k: "not json")
         with app.app_context():
             user_id = query("SELECT id FROM users LIMIT 1", (), one=True)["id"]
-            assert email_.send_due_emails(force_user_id=user_id)["failed"] == 1
+            assert email_.send_due_emails(force_user_id=user_id)["sent"] == 1
+            tokens = query("SELECT * FROM door_tokens", ())
+            assert len(tokens) == 6
+            pool_labels = {s["label"] for s in seedpool.load_pool()}
+            assert all(t["label"] in pool_labels for t in tokens)
+
+
+class TestTips:
+    def test_tips_are_wellformed_and_calm(self):
+        assert len(email_.TIPS) >= 6
+        for t in email_.TIPS:
+            assert t["view"] in {"home", "saved", "map", "atlas", "recap", "settings"}
+            assert t["tip"] and t["label"]
+            lowered = t["tip"].lower()
+            for banned in ("miss you", "streak", "don't miss", "last chance", "hurry", "expire"):
+                assert banned not in lowered
+
+    def test_tip_rotates_with_the_calendar(self):
+        a = email_._tip_of_the_day(datetime(2026, 7, 27))
+        b = email_._tip_of_the_day(datetime(2026, 7, 28))
+        assert a in email_.TIPS and b in email_.TIPS
+        assert a is not b
+        # Deterministic: the same date always picks the same tip.
+        assert email_._tip_of_the_day(datetime(2026, 7, 27)) is a
+
+    def test_tip_renders_in_both_bodies_with_a_view_link(self, app):
+        with app.app_context():
+            doors = [{"label": "A door", "kind": "topic", "token": "tok123"}]
+            tip = {"tip": "The Atlas draws a map.", "label": "Open your atlas", "view": "atlas"}
+            text, html_body = email_._render("w@example.com", doors, "u", tip=tip)
+        for body in (text, html_body):
+            assert "Tip of the day" in body
+            assert "The Atlas draws a map." in body
+            assert "/?view=atlas" in body
+        assert "Open your atlas" in html_body
+        assert "<img" not in html_body

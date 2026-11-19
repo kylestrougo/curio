@@ -36,6 +36,62 @@ bp = Blueprint("email", __name__)
 
 FREQUENCIES = {"daily", "weekdays", "weekly"}
 
+# Every email holds six doors. When the reader has saved interests, two of the
+# six are generated from them and the rest are curated wildcards; with no
+# interests (or a failed generation) the pool supplies all six.
+TOTAL_DOORS = 6
+INTEREST_DOORS = 2
+
+# One small pointer at a corner of the app, rotating with the calendar. Each
+# `view` must be a value the frontend's ?view= deep link accepts.
+TIPS = [
+    {
+        "tip": "The Atlas draws a map of every realm you've wandered — islands grow as you read.",
+        "label": "Open your atlas",
+        "view": "atlas",
+    },
+    {
+        "tip": "Inside the Atlas, the Explore toggle turns the map into one big world you can drag around.",
+        "label": "Go roaming",
+        "view": "atlas",
+    },
+    {
+        "tip": "The Trail keeps tonight's path — retrace any step without losing your place.",
+        "label": "See your trail",
+        "view": "map",
+    },
+    {
+        "tip": "Save a page and it keeps the exact text you read, ready to reopen any evening.",
+        "label": "Visit your shelf",
+        "view": "saved",
+    },
+    {
+        "tip": "End a wander with Save & close and Curio writes you a small recap of where you went.",
+        "label": "Read your recaps",
+        "view": "recap",
+    },
+    {
+        "tip": "Themes live in settings — Lamplight is made for reading after dark.",
+        "label": "Pick a theme",
+        "view": "settings",
+    },
+    {
+        "tip": "On any page, the lenses recast what you're reading — simpler, stranger, or from another angle.",
+        "label": "Open a door and try one",
+        "view": "home",
+    },
+    {
+        "tip": "Pages can read themselves aloud — look for the speaker button at the top of any page.",
+        "label": "Start a wander",
+        "view": "home",
+    },
+]
+
+
+def _tip_of_the_day(local_now: datetime) -> dict:
+    """The same tip for everyone on a given date, moving on with the calendar."""
+    return TIPS[local_now.timetuple().tm_yday % len(TIPS)]
+
 
 # ── time, on the user's clock ───────────────────────────────────────────
 #
@@ -200,20 +256,31 @@ def _make_door_token(user_id: int, label: str, kind: str) -> str:
 
 
 def _render(
-    email: str, doors: list[dict], unsub_token: str, settings_note: bool = False
+    email: str,
+    doors: list[dict],
+    unsub_token: str,
+    settings_note: bool = False,
+    tip: dict | None = None,
 ) -> tuple[str, str]:
     base = current_app.config["PUBLIC_URL"]
     unsub_url = f"{base}/unsub/{unsub_token}"
+    settings_url = f"{base}/?view=settings"
 
     lines = ["Doors for today", "", ]
     for d in doors:
         lines.append(f"  {d['label']}")
         lines.append(f"  {base}/d/{d['token']}")
         lines.append("")
+    if tip:
+        lines += [
+            f"Tip of the day: {tip['tip']}",
+            f"  {tip['label']}: {base}/?view={tip['view']}",
+            "",
+        ]
     if settings_note:
         lines += [
             "These are wildcards — save what you're curious about in settings "
-            f"to steer them: {base}/",
+            f"to steer them: {settings_url}",
             "",
         ]
     lines += ["—", "Turn these off any time: " + unsub_url]
@@ -237,7 +304,18 @@ def _render(
         "Follow one, or none. They'll keep just as well tomorrow.</p>"
         + (
             "<p style='font-size:14px;color:#4A5A68;line-height:1.6;margin:0 0 24px'>"
-            "These are wildcards — <a href='" + html.escape(base) + "/' "
+            "<span style='font-family:Helvetica,Arial,sans-serif;font-size:11px;"
+            "letter-spacing:2px;text-transform:uppercase;color:#A9781F;font-weight:600'>"
+            "Tip of the day</span><br>"
+            f"{html.escape(tip['tip'])} "
+            f"<a href='{html.escape(base)}/?view={html.escape(tip['view'])}' "
+            f"style='color:#A9781F'>{html.escape(tip['label'])}</a></p>"
+            if tip
+            else ""
+        )
+        + (
+            "<p style='font-size:14px;color:#4A5A68;line-height:1.6;margin:0 0 24px'>"
+            "These are wildcards — <a href='" + html.escape(settings_url) + "' "
             "style='color:#A9781F'>save what you're curious about in settings</a> "
             "to steer them.</p>"
             if settings_note
@@ -359,16 +437,22 @@ def send_due_emails(force_user_id: int | None = None) -> dict:
         except (ValueError, TypeError):
             topics = []
 
+        raw_seeds = []
         if topics:
+            # Two doors come from the reader's own interests — unless they
+            # turned wildcards off, in which case interests carry all six.
+            want = INTEREST_DOORS if prefs["wildcard"] else TOTAL_DOORS
             system, user = prompts.email_doors(
-                topics, bool(prefs["wildcard"]), _last_thread(prefs["user_id"])
+                topics, False, _last_thread(prefs["user_id"]), count=want
             )
             try:
                 parsed = generate(system, user, intent="email")
             except LLMError as exc:
-                log.error("door generation failed for user %s: %s", prefs["user_id"], exc)
-                failed += 1
-                continue
+                # The pool below still fills the email: a quiet LLM is no
+                # reason the evening's doors don't arrive.
+                log.error("door generation failed for user %s; using the pool: %s",
+                          prefs["user_id"], exc)
+                parsed = {}
             from .api import drop_restatements
 
             raw_seeds = [
@@ -376,13 +460,21 @@ def send_due_emails(force_user_id: int | None = None) -> dict:
                 for s in (parsed.get("seeds") or [])
                 if isinstance(s, dict) and isinstance(s.get("label"), str) and s["label"].strip()
             ]
-            raw_seeds = drop_restatements(raw_seeds, topics)
-        else:
-            # No saved interests: curated wildcards from the pool, no LLM call.
-            raw_seeds = seedpool.sample_doors(4)
+            raw_seeds = drop_restatements(raw_seeds, topics)[:want]
+
+        if len(raw_seeds) < TOTAL_DOORS:
+            # Top up with curated wildcards from the pool (the whole email,
+            # when there are no saved interests).
+            taken = {s["label"].strip().lower() for s in raw_seeds}
+            for s in seedpool.sample_doors(TOTAL_DOORS):
+                if len(raw_seeds) >= TOTAL_DOORS:
+                    break
+                if s["label"].strip().lower() in taken:
+                    continue
+                raw_seeds.append(s)
 
         doors = []
-        for seed in raw_seeds[:4]:
+        for seed in raw_seeds[:TOTAL_DOORS]:
             if not isinstance(seed, dict):
                 continue
             label = (seed.get("label") or "").strip()[:160]
@@ -398,7 +490,11 @@ def send_due_emails(force_user_id: int | None = None) -> dict:
             continue
 
         text, html_body = _render(
-            prefs["email"], doors, prefs["unsub_token"], settings_note=not topics
+            prefs["email"],
+            doors,
+            prefs["unsub_token"],
+            settings_note=not topics,
+            tip=_tip_of_the_day(local_now),
         )
         if _send(prefs["email"], "Doors for today", text, html_body):
             # The user's date, not UTC's — see the block comment up top.

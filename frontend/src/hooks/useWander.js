@@ -176,8 +176,15 @@ export function useWander(user) {
     const params = new URLSearchParams(window.location.search);
     const door = params.get('door');
     const share = params.get('share');
+    const deepView = params.get('view');
     if (door) openDoorToken(door);
     else if (share) openShareToken(share);
+    else if (['home', 'saved', 'map', 'atlas', 'recap', 'settings'].includes(deepView)) {
+      // The daily email's tip and settings links land here (?view=atlas).
+      // Clean the URL the same way door links do, then open that corner.
+      window.history.replaceState({}, '', window.location.pathname);
+      setView(deepView);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

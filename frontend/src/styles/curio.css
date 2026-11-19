@@ -237,9 +237,11 @@ body { margin: 0; background: #F4F2EB; }
 .foot{font-family:'Inter',sans-serif; font-size:11px; color:var(--ink-soft); opacity:.7;
   text-align:center; margin-top:40px; letter-spacing:.2px;}
 
-/* wildcard door — the way back out, so it faces the other way: text against
-   the right edge, arrow leading it left. */
-.door.wild{border-style:dashed; text-align:right;}
+/* wildcard door; on a page it's the way back out, so it faces the other
+   way — text against the right edge, arrow leading it left. The home
+   hand's "Surprise me" wildcard stays left-aligned with its row. */
+.door.wild{border-style:dashed;}
+.page .doors .door.wild{text-align:right;}
 .door.wild::before{background:linear-gradient(var(--brass), var(--green));}
 .door.wild .kind{color:var(--brass);}
 

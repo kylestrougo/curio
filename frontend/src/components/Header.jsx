@@ -13,6 +13,16 @@ function TrailIcon() {
   );
 }
 
+function DoorIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M6 21V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v16" />
+      <path d="M3.5 21h17" strokeLinecap="round" />
+      <circle cx="14.5" cy="13" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 function BookmarkIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
@@ -54,29 +64,31 @@ export default function Header({ w, user, onSignOut }) {
   return (
     <div className="top">
       <div className="brandrow">
-        <div
-          className="brand"
-          onClick={() => goToCrumb(-1)}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => e.key === 'Enter' && goToCrumb(-1)}
-        >
-          <span className="mark" />
+        {/* The wordmark is just a wordmark now — the Doors tile is the way
+            home, so Curio itself is plain type on the paper. */}
+        <div className="brand">
           <h1>Curio</h1>
         </div>
         <div className="brand-actions">
           {/* Each label is one span: the tile is a flex column, and a bare
               text node + <b> would stack as two rows instead of one word. */}
+          <button className="saved-btn" onClick={() => goToCrumb(-1)}>
+            <DoorIcon />
+            <span>Doors</span>
+          </button>
           <button className="saved-btn" onClick={() => setView('map')}>
             <TrailIcon />
             <span>
               Trail{visitedRef.current.length ? <> · <b>{visitedRef.current.length}</b></> : ''}
             </span>
           </button>
-          <button className="saved-btn" onClick={() => setView('saved')}>
-            <BookmarkIcon />
-            <span>Saved</span>
-          </button>
+          {/* Signed out there is no account menu, so Saved keeps its tile. */}
+          {!signedIn && (
+            <button className="saved-btn" onClick={() => setView('saved')}>
+              <BookmarkIcon />
+              <span>Saved</span>
+            </button>
+          )}
           {signedIn && (
             <button className="saved-btn" onClick={() => setView('atlas')}>
               <MapIcon />
@@ -95,6 +107,7 @@ export default function Header({ w, user, onSignOut }) {
                   label: 'Admin',
                   onClick: () => setView('admin'),
                 },
+                { key: 'saved', label: 'Saved', onClick: () => setView('saved') },
                 { key: 'settings', label: 'Settings', onClick: () => setView('settings') },
                 { key: 'sep', sep: true },
                 { key: 'signout', label: 'Sign out', onClick: onSignOut },

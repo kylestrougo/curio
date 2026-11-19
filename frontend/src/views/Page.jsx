@@ -284,14 +284,6 @@ export default function Page({ w }) {
         </div>
       ) : current ? (
         <>
-          {/* The quick way out: drop this thread entirely and go home to a
-              brand-new hand of doors. Unlike "Close the wander" below, no
-              recap — just a fresh start. */}
-          <div className="page-fresh">
-            <button className="linkbtn" onClick={startFresh}>
-              ← Start a fresh wander
-            </button>
-          </div>
           <div className="title-row">
             <h2>{current.title}</h2>
             <Kebab
@@ -409,6 +401,10 @@ export default function Page({ w }) {
             {(current.buttons || []).map((b, i) => (
               <Door key={i} label={b.label} type={b.type} onClick={() => openPage(b.label, b.type)} />
             ))}
+            {/* The quick way out, dealt as the hand's last card: drop this
+                thread entirely and go home to a brand-new set of doors.
+                Unlike "Close the wander" below, no recap — a fresh start. */}
+            <Door wild kindLabel="Fresh start" label="✦ Start a fresh wander" onClick={startFresh} />
           </div>
           <AskBox
             value={ask}

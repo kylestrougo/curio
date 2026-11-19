@@ -3,10 +3,12 @@ import * as api from '../api.js';
 import Loading from '../components/Loading.jsx';
 import { getThemeChoice, setThemeChoice } from '../theme.js';
 
+// The stored ids predate the plain names (dark is the old Lamplight), so
+// they stay as they are — a renamed id would forget every device's choice.
 const THEMES = [
+  ['light', 'Light'],
+  ['lamplight', 'Dark'],
   ['auto', 'Auto'],
-  ['light', 'Daylight'],
-  ['lamplight', 'Lamplight'],
 ];
 
 // Appearance is per-device (localStorage, applied instantly) — unlike the
@@ -37,7 +39,7 @@ function Appearance() {
         ))}
       </div>
       <p className="fhelp">
-        Lamplight is the room after dark. Auto follows your device. Remembered on this device.
+        Dark is the room after dark. Auto follows your device. Remembered on this device.
       </p>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { islePath, isleSeed, tierOf, nameLines, mulberry } from './atlasWorld.js';
+import { isleSeed, tierOf, nameLines, mulberry } from './atlasWorld.js';
 
 // Roam: the atlas at walking pace, panned by finger at a fixed zoom. Three
 // compass columns of islands — Universe/Technology/History in the west,
@@ -34,6 +34,20 @@ const COLUMNS = [
 const TAP_SLOP = 8; // px of movement that still counts as a tap
 const TAP_MS = 350;
 const PAN_KEY = 'curio-roam-pan';
+
+// Roam is outer space: each realm is a star cluster wrapped in its own tint
+// of gas fog. The tints stay faint — fog, not paint.
+const NEBULA = {
+  universe: '#7B8FE0',
+  nature: '#58A878',
+  technology: '#5FB3BE',
+  mind: '#A879E0',
+  history: '#C98F5A',
+  society: '#DE7E9A',
+  arts: '#E0B45E',
+  lifestyle: '#63BC95',
+};
+const NEBULA_FOG = '#8893AD'; // unvisited realms: neutral haze
 
 function loadPan() {
   try {
@@ -105,13 +119,15 @@ function buildWorld(atlas) {
       maxDx = Math.max(maxDx, Math.abs(c.dx));
       maxDy = Math.max(maxDy, Math.abs(c.dy));
     }
-    const ry = Math.max(MIN_RY, maxDy + (lines.length > 1 ? 128 : 100));
+    const ry = Math.max(MIN_RY, maxDy + (lines.length > 1 ? 138 : 110));
     // Wide enough that every label (≈190px outward from its dot) stays
-    // inside the ellipse, even where it narrows toward top and bottom.
+    // inside the cluster with room to spare, even where the ellipse narrows
+    // toward top and bottom. The 235 reserve (label + cushion) is what keeps
+    // titles from poking out of the realm's fog.
     let rx = MIN_RX;
     for (const c of cells) {
       const squeeze = Math.sqrt(1 - ((Math.abs(c.dy) + 26) / ry) ** 2) || 1;
-      rx = Math.max(rx, (Math.abs(c.dx) + 205) / squeeze);
+      rx = Math.max(rx, (Math.abs(c.dx) + 235) / squeeze);
     }
     sized[entry.realm] = { entry, lines, cells, rx, ry };
   }
@@ -164,6 +180,33 @@ function buildWorld(atlas) {
         return d;
       });
 
+      // The cluster's gas: a big soft puff on the heart and a few smaller
+      // ones drifting off it, plus a sprinkle of faint stars — all seeded,
+      // so the nebula holds its shape across visits.
+      const nrnd = mulberry(isleSeed(realm) * 31 + 7);
+      const puffs = [{ x: cx, y: cy, rx, ry }];
+      for (let i = 0; i < 3; i++) {
+        const a = nrnd() * Math.PI * 2;
+        puffs.push({
+          x: cx + Math.cos(a) * rx * (0.22 + nrnd() * 0.3),
+          y: cy + Math.sin(a) * ry * (0.22 + nrnd() * 0.3),
+          rx: rx * (0.4 + nrnd() * 0.3),
+          ry: ry * (0.4 + nrnd() * 0.3),
+        });
+      }
+      const sparks = [];
+      const nSparks = visited ? 26 : 12;
+      for (let i = 0; i < nSparks; i++) {
+        const a = nrnd() * Math.PI * 2;
+        const r = Math.sqrt(nrnd());
+        sparks.push({
+          x: cx + Math.cos(a) * rx * 0.92 * r,
+          y: cy + Math.sin(a) * ry * 0.92 * r,
+          r: 0.6 + nrnd() * 0.9,
+          o: 0.15 + nrnd() * 0.5,
+        });
+      }
+
       isles.push({
         entry,
         isle,
@@ -173,7 +216,8 @@ function buildWorld(atlas) {
         nameY: cy - (lines.length > 1 ? 30 : 14),
         countY: cy + ry - 30,
         dots,
-        path: islePath(cx, cy, rx, ry, isleSeed(realm)),
+        puffs,
+        sparks,
       });
 
       cursor += 2 * ry + COL_GAP;
@@ -206,10 +250,20 @@ function buildWorld(atlas) {
     });
   }
 
+  // The deep field: faint stars scattered over the whole of space, between
+  // and behind the clusters. Seeded once; density follows the world's area.
+  const srnd = mulberry(97531);
+  const stars = [];
+  const nStars = Math.min(420, Math.round((W * h) / 24000));
+  for (let i = 0; i < nStars; i++) {
+    stars.push({ x: srnd() * W, y: srnd() * h, r: 0.4 + srnd() * 0.9, o: 0.1 + srnd() * 0.38 });
+  }
+
   return {
     isles,
     dots: [...dotAt.values()],
     threads,
+    stars,
     w: W,
     h,
     start: { x: colX[1], y: crossY },
@@ -500,7 +554,7 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
           ref={worldRef}
           style={{ width: world.w, height: world.h }}
           role="img"
-          aria-label="A roaming map of eight territories of knowledge"
+          aria-label="A roaming map of eight star clusters of knowledge"
         >
           <svg
             className="roam-svg"
@@ -509,14 +563,50 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
             viewBox={`0 0 ${world.w} ${world.h}`}
             aria-hidden="true"
           >
-            {world.isles.map(({ entry, isle, lines, nameY, countY, path }) => {
+            <defs>
+              {world.isles.map(({ entry }) => {
+                const tint = NEBULA[entry.realm] || NEBULA_FOG;
+                const c = entry.count > 0 ? tint : NEBULA_FOG;
+                return (
+                  <radialGradient key={entry.realm} id={`neb-${entry.realm}`}>
+                    <stop offset="0%" stopColor={c} stopOpacity=".36" />
+                    <stop offset="55%" stopColor={c} stopOpacity=".15" />
+                    <stop offset="100%" stopColor={c} stopOpacity="0" />
+                  </radialGradient>
+                );
+              })}
+            </defs>
+            {/* the deep field: space itself, dusted with far-off stars */}
+            <g className="roam-stars">
+              {world.stars.map((s, i) => (
+                <circle key={i} cx={s.x} cy={s.y} r={s.r} opacity={s.o} />
+              ))}
+            </g>
+            {world.isles.map(({ entry, isle, lines, nameY, countY, puffs, sparks }) => {
               const visited = entry.count > 0;
               return (
                 <g
                   key={entry.realm}
+                  data-realm={entry.realm}
                   className={'isle' + (visited ? ' visited ' + tierOf(entry.count) : ' fog')}
                 >
-                  <path className="isle-land" d={path} />
+                  {/* the realm's gas fog, then its own denser star sprinkle */}
+                  {puffs.map((p, i) => (
+                    <ellipse
+                      key={i}
+                      className="neb"
+                      cx={p.x}
+                      cy={p.y}
+                      rx={p.rx}
+                      ry={p.ry}
+                      fill={`url(#neb-${entry.realm})`}
+                    />
+                  ))}
+                  <g className="isle-sparks">
+                    {sparks.map((s, i) => (
+                      <circle key={i} cx={s.x} cy={s.y} r={s.r} opacity={s.o} />
+                    ))}
+                  </g>
                   {!visited &&
                     lines.map((ln, i) => (
                       <text key={i} className="isle-name" x={isle.cx} y={nameY + i * 28}>
@@ -546,6 +636,7 @@ export default function Roam({ atlas, onOpenPage, onOpenTerritory }) {
             return (
               <div
                 key={d.page.id}
+                data-realm={d.realm}
                 className={'wnode roam-node' + (lft ? ' lft' : '')}
                 style={lft ? { right: world.w - d.x, top: d.y } : { left: d.x, top: d.y }}
               >

@@ -35,14 +35,9 @@ body { margin: 0; background: #F4F2EB; }
 .top{position:sticky; top:0; z-index:5; background:linear-gradient(var(--paper) 78%, rgba(var(--paper-rgb),0));
   padding:12px 0 8px; margin:0 -20px; padding-left:20px; padding-right:20px;}
 .brandrow{display:flex; align-items:center; justify-content:space-between; gap:9px;}
-/* Ringed so "Curio" reads as the button it is: card-backed like the tiles,
-   and stretched to their full height so the whole row sits flush. */
-.brand{display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none;
-  align-self:stretch; border:1px solid var(--brass); background:var(--card);
-  border-radius:999px; padding:4px 13px 4px 10px; transition:background .15s;}
-.brand:hover{background:rgba(var(--brass-rgb),.1);}
-.mark{width:16px; height:22px; border:1.5px solid var(--ink); border-radius:2px 8px 8px 2px; position:relative;}
-.mark::after{content:""; position:absolute; right:3px; top:9px; width:3px; height:3px; border-radius:50%; background:var(--brass);}
+/* The wordmark is not a button: plain type, transparent, nothing to tap —
+   the Doors tile beside it is the way home. */
+.brand{display:flex; align-items:center; user-select:none;}
 .brand h1{font-family:'Fraunces',serif; font-weight:600; font-size:20px; letter-spacing:.2px; margin:0;}
 /* Lens-chip tiles: brass icon stacked above a bold word on a small card —
    the same shape as the "Another angle" chips on the page view. They flex to
@@ -69,10 +64,10 @@ body { margin: 0; background: #F4F2EB; }
 /* home */
 .home{padding-top:34px; animation:fade .4s ease both;}
 .home .ey{font-family:'Inter',sans-serif; font-size:11.5px; letter-spacing:2px; text-transform:uppercase; color:var(--brass); font-weight:600;}
-/* Sized so the whole line fits every phone: 6vw rides the viewport down to
-   ~19px at 320 wide, and the cap keeps desktop at the old 33px. */
-.home h2{font-family:'Fraunces',serif; font-weight:400; font-size:clamp(19px, 6vw, 33px);
-  line-height:1.12; margin:12px 0 10px; white-space:nowrap;}
+/* Big enough to carry the page. On narrow phones the line is allowed to
+   wrap (balanced where the browser can) rather than shrink to fit. */
+.home h2{font-family:'Fraunces',serif; font-weight:400; font-size:clamp(23px, 7.6vw, 42px);
+  line-height:1.14; margin:12px 0 10px; text-wrap:balance;}
 .home h2 i{font-style:italic;}
 .doors-label{font-family:'Inter',sans-serif; font-size:11.5px; letter-spacing:1.5px; text-transform:uppercase; color:var(--ink-soft); margin:0 0 12px;}
 .doors-row{display:flex; align-items:center; justify-content:space-between; margin:0 0 12px;}
@@ -85,7 +80,6 @@ body { margin: 0; background: #F4F2EB; }
 
 /* page */
 .page{padding-top:26px; animation:fade .35s ease both;}
-.page-fresh{margin:-6px 0 14px;}
 .page h2{font-family:'Fraunces',serif; font-weight:600; font-size:30px; line-height:1.15; margin:0 0 14px; letter-spacing:.1px;}
 .blurb{font-size:18.5px; line-height:1.6; margin:0 0 22px;}
 .blurb.deeper{margin-top:-6px; animation:fade .35s ease both;}
@@ -344,10 +338,9 @@ body { margin: 0; background: #F4F2EB; }
 .menu-item:disabled{opacity:.45; cursor:default;}
 .menu-item svg{width:14px; height:14px; flex:none; color:var(--ink-soft);}
 
-/* phones: the whole row — brand, Trail, Saved, Atlas, circle — stays one line */
+/* phones: the whole row — brand, Doors, Trail, Atlas, circle — stays one line */
 @media (max-width:480px){
   .brandrow{gap:7px;}
-  .brand{padding:3px 10px 3px 8px;}
   .saved-btn{padding:7px 2px; font-size:11.5px; letter-spacing:.1px; gap:3px;}
   .saved-btn svg{width:14px; height:14px;}
   .avatar-btn{width:28px; height:28px; font-size:12px;}
@@ -355,7 +348,6 @@ body { margin: 0; background: #F4F2EB; }
 @media (max-width:360px){
   .brandrow{gap:6px;}
   .brand h1{font-size:18px;}
-  .brand{gap:6px; padding:3px 8px 3px 7px;}
   .saved-btn{padding:6px 2px; font-size:11px;}
   .saved-btn svg{width:13px; height:13px;}
 }
@@ -641,6 +633,35 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   font-family:'Newsreader',serif; font-style:italic; font-size:30px;
   color:var(--ink); opacity:.32; letter-spacing:.5px;
   text-shadow:0 0 6px var(--paper), 0 0 12px var(--paper);}
+
+/* ── roam, dressed as outer space: deep night in both themes, each realm a
+   star cluster wrapped in gas fog. Fixed colours on purpose — space does
+   not follow the paper. ─────────────────────────────────────────────── */
+.roam-viewport{background:radial-gradient(130% 90% at 30% 12%, #151D38 0%, #0C1126 55%, #070B1A 100%) #0C1126;
+  border-top-color:rgba(216,168,76,.35);}
+.roam-stars circle,.isle-sparks circle{fill:#E9EEFF; pointer-events:none;}
+.roam-world .neb{pointer-events:none;}
+/* the fog thickens as a realm is read: haze → settled cluster */
+.roam-world .isle.fog .neb{opacity:.5;}
+.roam-world .isle.tier1 .neb{opacity:.75;}
+.roam-world .isle.tier2 .neb{opacity:.88;}
+.roam-world .isle.tier3 .neb{opacity:1;}
+.roam-world .isle-name{fill:#D7DFF6; stroke:rgba(7,11,26,.85);}
+.roam-world .isle.fog .isle-name{fill:#9AA6C6;}
+.roam-world .isle-count{fill:#E0B45E; stroke:rgba(7,11,26,.8);}
+.roam-world .isle-count.unexplored{fill:#8E99B8;}
+.roam-node{color:#AEBBDA;}
+.roam-node .wlbl{text-shadow:0 0 5px rgba(7,11,26,.95), 0 0 9px rgba(7,11,26,.85);}
+/* every stop is a near star: its kind-colour dot under a soft glow */
+.roam-node .tdot{box-shadow:0 0 7px 1px rgba(233,238,255,.4);}
+.roam-thread{stroke:rgba(224,180,94,.42);}
+.roam-thread.cross{stroke:rgba(134,180,150,.6);}
+.roam-where{color:#E6ECFF; opacity:.26;
+  text-shadow:0 0 8px rgba(7,11,26,.9), 0 0 16px rgba(7,11,26,.8);}
+.roam-minimap{background:rgba(12,17,38,.92); border-color:rgba(216,168,76,.4);}
+.roam-mini-isle{fill:rgba(142,153,184,.16); stroke:rgba(142,153,184,.34);}
+.roam-mini-isle.visited{fill:rgba(216,168,76,.32); stroke:rgba(216,168,76,.6);}
+.roam-mini-view{fill:rgba(216,168,76,.12); stroke:#E0B45E;}
 
 /* one territory, entered */
 .territory{animation:fade .35s ease both; padding-top:4px;}

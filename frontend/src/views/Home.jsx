@@ -56,14 +56,14 @@ export default function Home({ w }) {
     dismissResume,
   } = w;
 
-  // The folded hand: 8 doors, 3 of them from the user's interests when any
-  // arrived, spliced in at spread-out slots. Without interests (signed out,
-  // none saved, or the call failed) the 8 general doors stand alone.
-  const topical = topicalSeeds.slice(0, 3);
+  // The folded hand: 6 doors, the surprise wildcard holding the last cell.
+  // When interests arrived, 2 of the other 5 are topical, spliced in at
+  // spread-out slots. Without interests (signed out, none saved, or the call
+  // failed) 5 general doors stand with the wildcard.
+  const topical = topicalSeeds.slice(0, 2);
   const hand = (() => {
-    if (!topical.length) return seeds;
-    const out = seeds.slice(0, 8 - topical.length);
-    const slots = [2, 5, 7];
+    const out = seeds.slice(0, 5 - topical.length);
+    const slots = [1, 3];
     topical.forEach((s, i) => out.splice(Math.min(slots[i], out.length), 0, s));
     return out;
   })();
@@ -94,23 +94,23 @@ export default function Home({ w }) {
           Shuffle
         </button>
       </div>
-      {/* One grid of 8. When interests exist, 3 of its doors come from them,
-          folded in at fixed slots (g g T g g T g T) rather than appended —
-          the hand reads as one deal, not two rows glued together. The general
-          hand is always dealt at 8, so the grid is full even while the
-          topical call (a generation) is still in flight. */}
+      {/* One grid of 6. When interests exist, 2 of its doors come from them,
+          folded in at fixed slots (g T g T g) rather than appended — the hand
+          reads as one deal, not two rows glued together. The general hand is
+          always dealt in full, so the grid never shrinks while the topical
+          call (a generation) is still in flight. The surprise wildcard is the
+          sixth door, closing the deal. */}
       <div className="doors" key={hand.map((s) => s.label).join('|')}>
         {hand.map((s) => (
           <Door key={s.label} label={s.label} type={s.type} onClick={() => openPage(s.label, s.type, true)} />
         ))}
+        <Door
+          wild
+          kindLabel="Wildcard"
+          label="✦ Surprise me — somewhere I haven't been"
+          onClick={() => openPage(null, 'topic', true, true)}
+        />
       </div>
-      <Door
-        wild
-        kindLabel="Wildcard"
-        label="✦ Surprise me — somewhere I haven't been"
-        style={{ marginTop: 10 }}
-        onClick={() => openPage(null, 'topic', true, true)}
-      />
 
       <AskBox
         value={ask}

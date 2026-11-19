@@ -19,11 +19,12 @@ import { SEED_POOL, pickSeeds } from '../seedPool.js';
 // rather than as waiting.
 const REFILL_BELOW = 24;
 
-// The home hand: 8 doors in one grid. When interests exist, 3 of the 8 are
-// topical and only the first 5 general doors show — the hand is dealt at 8
-// regardless so the grid never shrinks while the topical call is in flight.
-const HAND = 8;
-const TOPICAL_HAND = 3;
+// The home hand: 6 doors in one grid, the last of them the surprise
+// wildcard. When interests exist, 2 of the remaining 5 are topical — the
+// general hand is dealt at 6 regardless so the grid never shrinks while the
+// topical call is in flight.
+const HAND = 6;
+const TOPICAL_HAND = 2;
 
 // Also restock every N shuffles regardless of how much pool is left.
 //

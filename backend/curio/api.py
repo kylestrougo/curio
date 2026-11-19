@@ -71,7 +71,16 @@ def _normalise_buttons(raw, limit: int = 5) -> list[dict]:
         label = _clean_text(label, 160)
         if not label:
             continue
-        buttons.append({"label": label, "type": kind if kind in VALID_KINDS else "topic"})
+        kind = kind if kind in VALID_KINDS else "topic"
+        # The badge the user sees is this field verbatim, and the one shape
+        # rule a machine can hold the model to is the question mark: a label
+        # that asks is a question whatever the model typed it, and a
+        # "question" that doesn't ask is just a topic.
+        if label.endswith("?"):
+            kind = "question"
+        elif kind == "question":
+            kind = "topic"
+        buttons.append({"label": label, "type": kind})
     return buttons
 
 

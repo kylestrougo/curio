@@ -148,6 +148,27 @@ class TestTopicalSeeds:
         assert len(systems) > 1
 
 
+class TestKindContract:
+    """The Fact / Question / Path badge is the seed's type field verbatim.
+
+    Without a definition in the prompt, every label arrives as a noun-phrase
+    teaser and the types are dealt at random — four "facts" that state
+    nothing, a "question" that doesn't ask. Every door-producing prompt must
+    carry the same contract."""
+
+    def test_every_door_prompt_defines_the_types(self):
+        for system in (
+            prompts.seeds(4, [])[0],
+            prompts.topical_seeds(["old maps"], [])[0],
+            prompts.email_doors(["history"], False, None)[0],
+            prompts.page("label", "topic", [], False, [])[0],  # page buttons
+        ):
+            assert "Type each door honestly" in system
+            assert "Australia is wider than the Moon" in system
+            assert "Why are there no green mammals?" in system
+            assert "The woman who mapped the ocean floor" in system
+
+
 class TestAntiFabrication:
     """Every prompt inherits the no-invention clause; the risky ones add more.
 

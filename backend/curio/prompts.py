@@ -44,6 +44,18 @@ PERSONA = (
 # second pair of braces.
 _JSON_RULE = "Respond with ONLY JSON, no markdown, no preamble, no code fences. "
 
+# The type badge the user sees (Fact / Question / Path) is this field verbatim,
+# so the label's phrasing has to match it: without this rule the model writes
+# every label as a noun-phrase teaser and deals the types at random.
+_KIND_RULE = (
+    'Type each door honestly, by its phrasing: "fact" only when the label itself states a '
+    "complete, true, surprising fact ('Australia is wider than the Moon'); "
+    '"question" only when the label is phrased as a question ending in "?" '
+    "('Why are there no green mammals?'); otherwise \"topic\" — a subject named "
+    "as a noun phrase ('The woman who mapped the ocean floor'). "
+    "A good hand mixes all three shapes. "
+)
+
 _PAGE_SHAPE = (
     _JSON_RULE + "Shaped exactly: "
     '{"title": string, "blurb": 2 vivid accurate sentences totaling under 45 words, '
@@ -55,11 +67,11 @@ _PAGE_SHAPE = (
     f'"realm": {_REALM_CHOICES} — the realm of knowledge this page belongs to}}. '
     f"The realms are: {_REALM_MENU}. "
     "Return exactly 5 buttons that are a lively mix of surprising facts, provocative open questions, "
-    "and adjacent topics worth wandering into. "
+    "and adjacent topics worth wandering into. " + _KIND_RULE
     # Terms become tap-to-wander links inside the blurb. The server drops any
     # that don't appear verbatim, so "copied character-for-character" is load-
     # bearing: a paraphrased term is an invisible link.
-    "The terms are the 2-4 names, organizations, or technical terms in the blurb most worth "
+    + "The terms are the 2-4 names, organizations, or technical terms in the blurb most worth "
     "a page of their own, each copied character-for-character from the blurb."
 )
 
@@ -195,6 +207,7 @@ def seeds(count: int, exclude: list[str], rng=None, domains: list[str] | None = 
         "and nothing invented ever does. "
         f"Never use the overused stock trivia: {_OVERUSED}. "
         + ("Avoid anything close to the excluded list. " if exclude else "")
+        + _KIND_RULE
         + _JSON_RULE
         + '{"seeds":[{"label": short enticing text max 8 words, "type": "fact"|"question"|"topic"}]}'
     )
@@ -433,6 +446,7 @@ def topical_seeds(topics: list[str], exclude: list[str], count: int = 6, rng=Non
         "clocks' does not. "
         f"Never use the overused stock trivia: {_OVERUSED}. "
         + ("Avoid anything close to the excluded list. " if exclude else "")
+        + _KIND_RULE
         + _JSON_RULE
         + '{"seeds":[{"label": short enticing text max 8 words, "type": "fact"|"question"|"topic"}]}'
     )
@@ -463,6 +477,7 @@ def email_doors(topics: list[str], wildcard: bool, thread: str | None, count: in
         )
         + f"Never use the overused stock trivia: {_OVERUSED}. "
         + "Every door must name a real, verifiable subject. "
+        + _KIND_RULE
         + _JSON_RULE
         + '{"seeds":[{"label": short enticing text max 8 words, "type": "fact"|"question"|"topic"}]}'
     )

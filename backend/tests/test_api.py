@@ -479,12 +479,31 @@ class TestGeneration:
             llm,
             "_post",
             lambda *a, **k: '{"title":"t","blurb":"b","buttons":["a plain string",'
-            '{"text":"alt key","kind":"question"},{"label":"ok","type":"nonsense"}]}',
+            '{"text":"alt key","kind":"fact"},{"label":"ok","type":"nonsense"}]}',
         )
         buttons = client.post("/api/page", json={"label": "x", "kind": "fact"}).get_json()["buttons"]
         assert buttons[0] == {"label": "a plain string", "type": "topic"}
-        assert buttons[1] == {"label": "alt key", "type": "question"}
+        assert buttons[1] == {"label": "alt key", "type": "fact"}
         assert buttons[2]["type"] == "topic"  # unknown type falls back
+
+    def test_question_badge_follows_the_question_mark(self, client, monkeypatch):
+        """The kind badge is user-visible, and models deal types at random.
+
+        The one phrasing rule a machine can enforce is the question mark:
+        a label that asks is a question whatever the model typed it, and a
+        "question" that doesn't ask is demoted to a plain topic."""
+        monkeypatch.setattr(
+            llm,
+            "_post",
+            lambda *a, **k: '{"title":"t","blurb":"b","buttons":['
+            '{"label":"Why do rivers meander?","type":"fact"},'
+            '{"label":"The secret map that sold a nation","type":"question"},'
+            '{"label":"Australia is wider than the Moon","type":"fact"}]}',
+        )
+        buttons = client.post("/api/page", json={"label": "x", "kind": "fact"}).get_json()["buttons"]
+        assert buttons[0]["type"] == "question"  # asks → question, whatever was typed
+        assert buttons[1]["type"] == "topic"     # doesn't ask → not a question
+        assert buttons[2]["type"] == "fact"      # well-typed statements pass through
 
 
 class TestAdmin:

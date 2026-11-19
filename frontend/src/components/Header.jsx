@@ -64,9 +64,10 @@ export default function Header({ w, user, onSignOut }) {
   return (
     <div className="top">
       <div className="brandrow">
-        {/* The wordmark is just a wordmark now — the Doors tile is the way
-            home, so Curio itself is plain type on the paper. */}
+        {/* Inert nameplate — the Doors tile is the way home. The little
+            door glyph keeps the wordmark company. */}
         <div className="brand">
+          <span className="mark" />
           <h1>Curio</h1>
         </div>
         <div className="brand-actions">

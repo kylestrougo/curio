@@ -36,9 +36,12 @@ body { margin: 0; background: #F4F2EB; }
   padding:12px 0 8px; margin:0 -20px; padding-left:20px; padding-right:20px;}
 .brandrow{display:flex; align-items:center; justify-content:space-between; gap:9px;}
 /* The wordmark is not a button: plain type, transparent, nothing to tap —
-   the Doors tile beside it is the way home. */
-.brand{display:flex; align-items:center; user-select:none;}
+   the Doors tile beside it is the way home. The mark is the brand's little
+   door: a rounded slab with a brass peephole. */
+.brand{display:flex; align-items:center; gap:8px; user-select:none;}
 .brand h1{font-family:'Fraunces',serif; font-weight:600; font-size:20px; letter-spacing:.2px; margin:0;}
+.mark{width:16px; height:22px; border:1.5px solid var(--ink); border-radius:2px 8px 8px 2px; position:relative;}
+.mark::after{content:""; position:absolute; right:3px; top:9px; width:3px; height:3px; border-radius:50%; background:var(--brass);}
 /* Lens-chip tiles: brass icon stacked above a bold word on a small card —
    the same shape as the "Another angle" chips on the page view. They flex to
    equal widths, sharing whatever the row has (capped so desktop doesn't
@@ -234,8 +237,9 @@ body { margin: 0; background: #F4F2EB; }
 .foot{font-family:'Inter',sans-serif; font-size:11px; color:var(--ink-soft); opacity:.7;
   text-align:center; margin-top:40px; letter-spacing:.2px;}
 
-/* wildcard door */
-.door.wild{border-style:dashed;}
+/* wildcard door — the way back out, so it faces the other way: text against
+   the right edge, arrow leading it left. */
+.door.wild{border-style:dashed; text-align:right;}
 .door.wild::before{background:linear-gradient(var(--brass), var(--green));}
 .door.wild .kind{color:var(--brass);}
 
@@ -577,6 +581,17 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .atlas-toggle button.on{background:var(--card); color:var(--ink);
   border-color:rgba(var(--brass-rgb),.5); box-shadow:0 1px 4px rgba(0,0,0,.16);}
 .atlas-toggle button.on svg{color:var(--brass);}
+
+/* Roam mode: the map runs from right under the header's buttons to the
+   bottom of the screen, and the Panorama/Roam toggle floats on the sky.
+   The fade loses its 6px slide here: the viewport's height is measured in
+   JS from its own top edge, so a transform during mount mis-sizes it. */
+@keyframes fadeflat{from{opacity:0;} to{opacity:1;}}
+.atlas-roam{position:relative; animation:fadeflat .35s ease both;}
+.atlas-roam .roam-viewport{animation:fadeflat .35s ease both;}
+.roam-top{position:absolute; top:10px; right:0; z-index:6;}
+.atlas-roam .atlas-toggle{background:var(--card); box-shadow:0 2px 10px rgba(0,0,0,.25);}
+.atlas-roam .roam-viewport{margin-top:0;}
 
 /* Full-bleed: the map steps out of the centered wrap to the window's own
    edges and runs to the bottom — the whole pane, not a 600px porthole. The

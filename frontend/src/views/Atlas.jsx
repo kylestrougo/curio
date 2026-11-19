@@ -323,14 +323,12 @@ export default function Atlas({ w }) {
     </div>
   );
 
-  // Roam wants the room: a one-line heading, then the world edge to edge.
+  // Roam wants all the room: the world runs from right under the header's
+  // buttons to the bottom of the screen, and the view toggle floats on it.
   if (mode === 'roam') {
     return (
-      <div className="atlas">
-        <div className="atlas-head">
-          <div className="ey">Your atlas</div>
-          {toggle}
-        </div>
+      <div className="atlas atlas-roam">
+        <div className="roam-top">{toggle}</div>
         <Roam
           atlas={atlas}
           onOpenPage={(p) => openSaved(p)}

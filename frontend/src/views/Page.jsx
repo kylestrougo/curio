@@ -218,9 +218,6 @@ export default function Page({ w }) {
     followQ,
     setFollowQ,
     askFollowUp,
-    ask,
-    setAsk,
-    submitAsk,
     openPage,
     closeWander,
     visitedRef,
@@ -412,16 +409,11 @@ export default function Page({ w }) {
             ))}
             {/* The quick way out, dealt as the hand's last card: drop this
                 thread entirely and go home to a brand-new set of doors.
-                Unlike "Close the wander" below, no recap — a fresh start. */}
-            <Door wild kindLabel="Fresh start" label="✦ Start a fresh wander" onClick={startFresh} />
+                Unlike "Close the wander" below, no recap — a fresh start.
+                Set apart from the doors above it: a back-out, right-aligned
+                with its arrow pointing the way. */}
+            <Door wild kindLabel="Fresh start" label="← Start a fresh wander" onClick={startFresh} />
           </div>
-          <AskBox
-            value={ask}
-            onChange={setAsk}
-            onSubmit={submitAsk}
-            placeholder="…or steer it yourself"
-            action="Go"
-          />
           {visitedRef.current.length >= 3 ? (
             <div className="close-row">
               <button className="close-wander" onClick={closeWander}>

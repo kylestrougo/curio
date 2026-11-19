@@ -72,11 +72,13 @@ function savePan(cam) {
 // they never move, so the hand learns where they are. U+FE0E pins each
 // arrow to its text form; without it, phones render some of these as emoji.
 // Lifestyle's chip tucks under the minimap in the south-east corner.
+// The north row hangs at 60, not 10: the Panorama/Roam toggle floats on
+// the map's top edge now, and the chips duck under its band.
 const T = '︎';
 const REALM_CHIPS = [
-  { realm: 'universe', arrow: `↖${T}`, pre: true, style: { left: 10, top: 10 } },
-  { realm: 'nature', arrow: `↑${T}`, pre: true, style: { left: '50%', top: 10, transform: 'translateX(-50%)' } },
-  { realm: 'mind', arrow: `↗${T}`, pre: false, style: { right: 10, top: 10 } },
+  { realm: 'universe', arrow: `↖${T}`, pre: true, style: { left: 10, top: 60 } },
+  { realm: 'nature', arrow: `↑${T}`, pre: true, style: { left: '50%', top: 60, transform: 'translateX(-50%)' } },
+  { realm: 'mind', arrow: `↗${T}`, pre: false, style: { right: 10, top: 60 } },
   { realm: 'technology', arrow: `←${T}`, pre: true, style: { left: 10, top: '50%', transform: 'translateY(-50%)' } },
   { realm: 'society', arrow: `→${T}`, pre: false, style: { right: 10, top: '50%', transform: 'translateY(-50%)' } },
   { realm: 'history', arrow: `↙${T}`, pre: true, style: { left: 10, bottom: 10 } },

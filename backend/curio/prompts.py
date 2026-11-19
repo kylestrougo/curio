@@ -321,12 +321,24 @@ LENSES = {
 }
 
 
+# Lens answers run short on purpose — a lens is a sharp aside, not another
+# essay. The word cap is explicit because the lens instructions themselves
+# invite sprawl ("name who disagrees", "what else belongs"), and free models
+# follow a number better than an adjective. _MARK_TERMS is restated close to
+# the length rule for the same reason: buried at the end of a long lens
+# instruction it was the clause models dropped first.
+_LENS_LENGTH = (
+    " Answer in 2-3 tight accurate sentences — 70 words at the very most. "
+    "Do not repeat anything already said. " + _MARK_TERMS
+)
+
+
 def lens(title: str, said: str, lens_id: str) -> tuple[str, str]:
     system = (
         PERSONA + " " + _JSON_RULE
-        + '{"more": "3-4 vivid accurate sentences"}. '
+        + '{"more": "2-3 tight accurate sentences with [[marked]] terms"}. '
         + LENSES[lens_id]
-        + " Do not repeat anything already said. " + _MARK_TERMS
+        + _LENS_LENGTH
     )
     return system, f'Page: "{title}".\nAlready said: {said}'
 
@@ -335,9 +347,8 @@ def lens_prose(title: str, said: str, lens_id: str) -> tuple[str, str]:
     system = (
         PERSONA
         + " Respond with ONLY the prose of your answer — no JSON, no markdown, no preamble. "
-        "Write 3-4 vivid accurate sentences. "
         + LENSES[lens_id]
-        + " Do not repeat anything already said. " + _MARK_TERMS
+        + _LENS_LENGTH
     )
     return system, f'Page: "{title}".\nAlready said: {said}'
 

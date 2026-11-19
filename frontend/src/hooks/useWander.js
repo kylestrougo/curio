@@ -39,6 +39,16 @@ const REFILL_EVERY = 5;
 // sending the whole session would just be trimmed server-side.
 const RECENT_EXCLUDE = 30;
 
+// What a lens paragraph calls itself, stored as its first line ("The
+// person:\n…"). Exported so the page can show the same label over the
+// paragraph while it is still streaming in. The zoom lens is labelled by
+// what it delivers, not by the button that asked for it.
+export const LENS_LABELS = {
+  argument: 'The argument',
+  person: 'The person',
+  zoom: 'The bigger picture',
+};
+
 // Persistence never breaks the wander. It only ever leaves a note.
 function shrug(what, e) {
   console.warn(`[curio] ${what} didn't persist:`, e && e.message ? e.message : e);
@@ -760,6 +770,10 @@ export function useWander(user) {
   // | 'zoom'): the same page turned a different way. Either way the result
   // is one more deeper-paragraph — same streaming, same persistence, same
   // place in a share.
+  //
+  // A lens paragraph opens with its angle's name ("The person:") on a line
+  // of its own, stored as plain text in front of the prose — so saves,
+  // shares and read-aloud all keep the label without any schema change.
   async function tellMore(lens = null) {
     if (!current || moreLoading) return;
     const idx = trail.length - 1;
@@ -778,8 +792,10 @@ export function useWander(user) {
         ? await api.streamLens({ title, said, lens }, onChunk)
         : await api.streamMore({ title, said }, onChunk);
       if (text) {
-        patchPage(idx, title, (p) => ({ more: [...(p.more || []), text] }));
-        persistPatch(nodeId, { more: [...more, text], qa });
+        const labelled =
+          lens && LENS_LABELS[lens] ? `${LENS_LABELS[lens]}:\n${text}` : text;
+        patchPage(idx, title, (p) => ({ more: [...(p.more || []), labelled] }));
+        persistPatch(nodeId, { more: [...more, labelled], qa });
       }
     } catch {
       /* leave page as-is; button simply stops loading */

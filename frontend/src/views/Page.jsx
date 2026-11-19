@@ -7,6 +7,7 @@ import StagedLoading from '../components/StagedLoading.jsx';
 import { useReadAloud, SpeakerIcon } from '../components/ReadAloud.jsx';
 import Kebab from '../components/Kebab.jsx';
 import { getWiki } from '../api.js';
+import { LENS_LABELS } from '../hooks/useWander.js';
 
 // The Wikipedia footnote: fetched after the page lands, shown only when an
 // article genuinely matches. Silence is the failure mode — no card, no error.
@@ -319,18 +320,26 @@ export default function Page({ w }) {
             onOpen={(t) => openPage(t, 'topic')}
             tail={more.length === 0 ? moreTail : null}
           />
-          {more.map((m, i) => (
-            <MarkedProse
-              className="blurb deeper"
-              key={i}
-              text={m}
-              onOpen={(t) => openPage(t, 'topic')}
-              tail={i === more.length - 1 ? moreTail : null}
-            />
-          ))}
+          {more.map((m, i) => {
+            // A lens paragraph is stored with its angle's name as a first
+            // line ("The person:\n…"); drawn here as a small label over the
+            // prose rather than as part of it.
+            const led = /^([^\n[\]]{2,40}):\n/.exec(m);
+            return (
+              <MarkedProse
+                className="blurb deeper"
+                key={i}
+                lead={led ? led[1] : null}
+                text={led ? m.slice(led[0].length) : m}
+                onOpen={(t) => openPage(t, 'topic')}
+                tail={i === more.length - 1 ? moreTail : null}
+              />
+            );
+          })}
           {streamingMore !== null && (
             <MarkedProse
               className="blurb deeper streaming"
+              lead={LENS_LABELS[activeLens] || null}
               text={streamingMore || '…'}
               onOpen={(t) => openPage(t, 'topic')}
             />

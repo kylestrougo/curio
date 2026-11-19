@@ -51,10 +51,14 @@ function findSpans(text, terms) {
 // `tail` (both renderers): an optional inline node appended INSIDE the
 // paragraph, after the words — so a quiet link can end the prose mid-line
 // instead of claiming a row of its own.
-export function MarkedProse({ text, onOpen, className, tail = null }) {
+// `lead`: an optional label ("The person") drawn on its own line above the
+// prose, inside the same paragraph so it saves, wraps and reads as one unit.
+export function MarkedProse({ text, onOpen, className, tail = null, lead = null }) {
+  const label = lead ? <span className="angle-label">{lead}</span> : null;
   if (!text || !text.includes('[['))
     return (
       <p className={className}>
+        {label}
         {text}
         {tail}
       </p>
@@ -89,6 +93,7 @@ export function MarkedProse({ text, onOpen, className, tail = null }) {
   }
   return (
     <p className={className}>
+      {label}
       {parts}
       {tail}
     </p>

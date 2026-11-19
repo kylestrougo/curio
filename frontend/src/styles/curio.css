@@ -84,6 +84,11 @@ body { margin: 0; background: #F4F2EB; }
 .blurb{font-size:18.5px; line-height:1.6; margin:0 0 22px;}
 .blurb.deeper{margin-top:-6px; animation:fade .35s ease both;}
 
+/* the lens paragraph's nameplate ("THE PERSON") — set like the doors' kind
+   labels: a whisper over the prose, on its own line, never part of it. */
+.angle-label{display:block; font-family:'Inter',sans-serif; font-size:10.5px; font-weight:600;
+  letter-spacing:1.4px; text-transform:uppercase; color:var(--brass); margin-bottom:4px;}
+
 /* key terms inside the blurb: doors disguised as words. Inherit everything
    from the prose so only the brass underline gives them away. */
 .termlink{display:inline; font:inherit; color:inherit; background:none; border:none; padding:0;

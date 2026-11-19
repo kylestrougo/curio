@@ -649,8 +649,9 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   stroke-width:1.4;}
 
 /* always-on bearings: the realm under the middle of the view, as a
-   watermark that never blocks a tap */
-.roam-where{position:absolute; left:50%; top:44px; transform:translateX(-50%);
+   watermark that never blocks a tap. It hangs below the floating toggle
+   (top band) and the north compass chips (at 60), clear of both. */
+.roam-where{position:absolute; left:50%; top:96px; transform:translateX(-50%);
   pointer-events:none; z-index:1; white-space:nowrap;
   font-family:'Newsreader',serif; font-style:italic; font-size:30px;
   color:var(--ink); opacity:.32; letter-spacing:.5px;

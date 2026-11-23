@@ -94,6 +94,13 @@ const DEALT_REMEMBERED = 60;
 // whenever the tab was opened".
 const HAND_STALE_MS = 10 * 60 * 1000;
 
+// Each door also has a lifespan of its own: shown this long without being
+// opened, it retires and a fresh pool door takes its slot. Swaps are local —
+// no network, no quota — so ignoring a door is never what spends anything.
+const DOOR_TTL_MS = 5 * 60 * 1000;
+// How often the home screen checks for doors past their lifespan.
+const DOOR_SWEEP_MS = 60 * 1000;
+
 function readDealtCache() {
   try {
     const list = JSON.parse(localStorage.getItem(DEALT_CACHE_KEY));
@@ -143,6 +150,7 @@ export function useWander(user) {
   const refillingRef = useRef(false); // one restock call at a time
   const seedsLoadingRef = useRef(false); // one hand refresh at a time
   const handFreshAtRef = useRef(Date.now()); // when the main hand was last dealt
+  const doorAgesRef = useRef(new Map()); // label → when it reached the screen
   const shufflesRef = useRef(0); // drives the periodic restock
   // The topical row keeps its own pool, same machinery as the main one.
   const topicalPoolRef = useRef([]);
@@ -330,6 +338,36 @@ export function useWander(user) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
+  // Each door's clock starts when it reaches the screen. Labels that leave
+  // the hand take their stamps with them, so a door dealt again later starts
+  // a fresh life.
+  useEffect(() => {
+    const onScreen = new Set([...seeds, ...topicalSeeds].map((s) => s.label));
+    const ages = doorAgesRef.current;
+    const now = Date.now();
+    for (const l of onScreen) if (!ages.has(l)) ages.set(l, now);
+    for (const l of [...ages.keys()]) if (!onScreen.has(l)) ages.delete(l);
+  }, [seeds, topicalSeeds]);
+
+  // The per-door lifespan: while home is in view, doors that have sat
+  // unclicked past DOOR_TTL_MS retire one by one — each swap keeps its slot,
+  // so the hand never jumps, just quietly turns over.
+  useEffect(() => {
+    if (view !== 'home') return;
+    const sweep = () => {
+      if (document.visibilityState === 'hidden') return;
+      retireStaleDoors();
+    };
+    sweep();
+    const iv = setInterval(sweep, DOOR_SWEEP_MS);
+    document.addEventListener('visibilitychange', sweep);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener('visibilitychange', sweep);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
   // ── server mirror helpers ──────────────────────────────────
 
   function ensureWander() {
@@ -506,6 +544,71 @@ export function useWander(user) {
     handFreshAtRef.current = Date.now(); // a shuffled hand is a fresh hand
     shufflesRef.current += 1;
     maybeRefillPool(shufflesRef.current % REFILL_EVERY === 0);
+  }
+
+  // A door that has been shown DOOR_TTL_MS without being opened retires: it
+  // joins the dealt memory (so it won't be re-dealt soon) and a fresh pool
+  // door takes its exact slot. Purely local — the pool restock afterwards
+  // goes through the same throttled background call every shuffle uses. A
+  // door with no fresh replacement available stays: a familiar door beats an
+  // empty slot, and the next sweep tries again.
+  function retireStaleDoors() {
+    const now = Date.now();
+    const ages = doorAgesRef.current;
+    const expiredOf = (hand) =>
+      new Set(hand.filter((s) => now - (ages.get(s.label) ?? now) > DOOR_TTL_MS).map((s) => s.label));
+
+    let swapped = false;
+    const onScreen = () => [
+      ...seedsRef.current.map((s) => s.label),
+      ...topicalSeedsRef.current.map((s) => s.label),
+    ];
+
+    const expired = expiredOf(seedsRef.current);
+    if (expired.size) {
+      for (const l of expired) seenRef.current.add(l);
+      markDealt([...expired]);
+      const fresh = pickSeeds(
+        expired.size,
+        onScreen(),
+        poolRef.current.filter((s) => !seenRef.current.has(s.label))
+      );
+      if (fresh.length) {
+        markDealt(fresh.map((s) => s.label));
+        let i = 0;
+        setSeeds(seedsRef.current.map((s) => (expired.has(s.label) && i < fresh.length ? fresh[i++] : s)));
+        swapped = true;
+      }
+    }
+
+    const topicalExpired = expiredOf(topicalSeedsRef.current);
+    if (topicalExpired.size) {
+      for (const l of topicalExpired) topicalSeenRef.current.add(l);
+      markDealt([...topicalExpired]);
+      const fresh = pickSeeds(
+        topicalExpired.size,
+        onScreen(),
+        topicalPoolRef.current.filter((s) => !topicalSeenRef.current.has(s.label))
+      );
+      if (fresh.length) {
+        markDealt(fresh.map((s) => s.label));
+        let i = 0;
+        setTopicalSeeds(
+          topicalSeedsRef.current.map((s) =>
+            topicalExpired.has(s.label) && i < fresh.length ? fresh[i++] : s
+          )
+        );
+        swapped = true;
+      }
+      maybeRefillTopicalPool();
+    }
+
+    if (swapped) {
+      // A hand that just turned over is fresh content — don't let the 10-min
+      // whole-hand refresh immediately churn it again.
+      handFreshAtRef.current = now;
+      maybeRefillPool();
+    }
   }
 
   // ── topical seeds ("things you're curious about") ──────────

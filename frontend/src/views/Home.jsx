@@ -99,8 +99,11 @@ export default function Home({ w }) {
           reads as one deal, not two rows glued together. The general hand is
           always dealt in full, so the grid never shrinks while the topical
           call (a generation) is still in flight. The surprise wildcard is the
-          sixth door, closing the deal. */}
-      <div className="doors" key={hand.map((s) => s.label).join('|')}>
+          sixth door, closing the deal.
+          Keyed per door, not per hand: when a single door hits its lifespan
+          and rotates out, only its replacement fades in — the rest hold
+          still. A shuffle changes every label, so it still fades the lot. */}
+      <div className="doors">
         {hand.map((s) => (
           <Door key={s.label} label={s.label} type={s.type} onClick={() => openPage(s.label, s.type, true)} />
         ))}

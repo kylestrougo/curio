@@ -146,6 +146,9 @@ body { margin: 0; background: #F4F2EB; }
 
 /* buttons */
 .doors{display:flex; flex-direction:column; gap:10px; animation:fade .4s ease both;}
+/* Doors are keyed by label: a retired door's replacement remounts alone and
+   fades in by itself, while the rest of the hand holds still. */
+.doors .door{animation:fade .35s ease both;}
 .door{position:relative; text-align:left; width:100%; cursor:pointer;
   background:var(--card); border:1px solid var(--line); border-radius:12px;
   padding:15px 16px 15px 18px; transition:transform .14s ease, border-color .16s, box-shadow .16s;
@@ -476,7 +479,7 @@ table.stats td.wrap{white-space:normal; color:var(--ink-soft); min-width:180px;}
   margin:0 0 12px;}
 
 @media (prefers-reduced-motion:reduce){
-  .panel,.resume,.map-view,.recap,.qa,.blurb.deeper,.doors{animation:none;}
+  .panel,.resume,.map-view,.recap,.qa,.blurb.deeper,.doors,.doors .door{animation:none;}
 }
 
 /* wait filler — a small card below the skeleton while a slow door opens:
@@ -566,6 +569,27 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   line-height:1.25; overflow-wrap:anywhere;}
 .astat-l{display:block; font-family:'Inter',sans-serif; font-size:10.5px;
   letter-spacing:.5px; text-transform:uppercase; color:var(--ink-soft); margin-top:3px;}
+
+/* panorama search — a filter over the doors already on the map */
+.atlas-search{display:flex; gap:8px; align-items:center; margin:14px 0 4px;
+  border:1px dashed var(--line); border-radius:12px; padding:8px 8px 8px 15px; transition:border-color .16s;}
+.atlas-search:focus-within{border-color:var(--ink);}
+.atlas-search input{flex:1; border:none; background:none; font-family:'Newsreader',serif;
+  font-size:16px; color:var(--ink); outline:none; min-width:0;}
+.atlas-search input::placeholder{color:var(--ink-soft); opacity:.75;}
+.atlas-search input::-webkit-search-cancel-button{display:none;}
+.srch-clear{border:none; background:none; cursor:pointer; color:var(--ink-soft);
+  font-size:14px; padding:4px 8px; line-height:1;}
+.srch-results{display:flex; flex-direction:column; gap:8px; margin-top:12px; animation:fade .25s ease both;}
+.srch-hit{display:flex; align-items:baseline; gap:10px; text-align:left; cursor:pointer;
+  background:var(--card); border:1px solid var(--line); border-radius:10px; padding:11px 13px;
+  transition:border-color .16s;}
+.srch-hit:hover{border-color:var(--ink);}
+.srch-hit .kind{font-family:'Inter',sans-serif; font-size:10px; letter-spacing:1.2px;
+  text-transform:uppercase; font-weight:600; color:var(--brass); flex:none;}
+.srch-title{font-size:16px; line-height:1.35; color:var(--ink); flex:1; min-width:0;}
+.srch-realm{font-family:'Inter',sans-serif; font-size:10.5px; color:var(--ink-soft);
+  flex:none; white-space:nowrap;}
 
 /* ── roam: the same world at walking pace, panned by finger ───────────── */
 /* Pinned under the sticky header (same offset and paper fade as .terr-back)

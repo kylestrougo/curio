@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as api from '../api.js';
 import { loadAtlas, peekAtlas } from '../atlasCache.js';
-import Door from '../components/Door.jsx';
+import Door, { KIND_WORD } from '../components/Door.jsx';
 import Loading from '../components/Loading.jsx';
 import WindingTrail from '../components/WindingTrail.jsx';
 import Roam from './Roam.jsx';
@@ -262,6 +262,7 @@ export default function Atlas({ w }) {
   // Panorama is the default, every visit. Roam is a per-visit choice —
   // deliberately not remembered, so the atlas always opens on the overview.
   const [mode, setMode] = useState('panorama'); // 'panorama' | 'roam'
+  const [q, setQ] = useState(''); // panorama keyword search over stored doors
 
   useEffect(() => {
     let live = true;
@@ -357,6 +358,22 @@ export default function Atlas({ w }) {
     : null;
   const bridges = atlas.bridges || [];
 
+  // Keyword search over every stored door on the map — a pure filter on the
+  // payload already in hand, no network. Title matches outrank blurb-only
+  // matches; ties go to the most-walked page.
+  const query = q.trim().toLowerCase();
+  const searching = query.length >= 2;
+  let hits = [];
+  if (searching) {
+    const terms = query.split(/\s+/);
+    const all = atlas.realms.flatMap((r) => r.pages.map((p) => ({ ...p, realmName: r.name })));
+    const inTitle = (p) => terms.every((t) => p.title.toLowerCase().includes(t));
+    hits = all
+      .filter((p) => terms.every((t) => (p.title + ' ' + (p.blurb || '')).toLowerCase().includes(t)))
+      .sort((a, b) => inTitle(b) - inTitle(a) || b.visits - a.visits || (a.createdAt < b.createdAt ? 1 : -1))
+      .slice(0, 30);
+  }
+
   return (
     <div className="atlas">
       <div className="atlas-head">
@@ -372,6 +389,38 @@ export default function Atlas({ w }) {
           ? `You’ve set foot in ${visited} of ${atlas.realms.length} — the fog is an invitation.`
           : 'It’s all fog for now — open a few doors and watch the land appear.'}
       </p>
+      {totalDoors > 0 && (
+        <div className="atlas-search">
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search your doors…"
+            aria-label="Search your opened doors"
+          />
+          {q && (
+            <button className="srch-clear" onClick={() => setQ('')} aria-label="Clear search">
+              ✕
+            </button>
+          )}
+        </div>
+      )}
+      {searching && (
+        <div className="srch-results">
+          {hits.length === 0 && (
+            <p className="sub">No doors match — try another word.</p>
+          )}
+          {hits.map((p) => (
+            <button key={p.id} className="srch-hit" onClick={() => openSaved(p)}>
+              <span className="kind">{KIND_WORD[p.kind] || 'Path'}</span>
+              <span className="srch-title">{p.title}</span>
+              <span className="srch-realm">{p.realmName}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!searching && (
+      <>
       <svg
         className="atlas-map"
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
@@ -431,6 +480,8 @@ export default function Atlas({ w }) {
           {atlas.untagged === 1 ? ' is' : ' are'} still finding
           {atlas.untagged === 1 ? ' its' : ' their'} place — they settle in overnight.
         </p>
+      )}
+      </>
       )}
     </div>
   );

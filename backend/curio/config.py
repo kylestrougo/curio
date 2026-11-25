@@ -106,9 +106,11 @@ class Config:
     # Dry-run prints the email to the log instead of sending. Handy on first deploy.
     MAIL_DRY_RUN = _bool("CURIO_MAIL_DRY_RUN", False)
     # Fallback timezone for "send around": rows saved before timezones existed
-    # (and browsers that won't say) carry '' and get this instead. Set it to
-    # where your users actually are — America/New_York on the original Pi.
-    DEFAULT_TZ = os.environ.get("CURIO_DEFAULT_TZ", "UTC")
+    # (and browsers that won't say) carry '' and get this instead. Eastern by
+    # default — the promise is "8pm EST unless changed", and a UTC fallback
+    # would quietly deliver that 8pm in the afternoon. Override with
+    # CURIO_DEFAULT_TZ where your users actually are.
+    DEFAULT_TZ = os.environ.get("CURIO_DEFAULT_TZ", "America/New_York")
 
     # The single admin. First account created with this email is promoted.
     ADMIN_EMAIL = os.environ.get("CURIO_ADMIN_EMAIL", "")

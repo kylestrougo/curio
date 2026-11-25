@@ -134,16 +134,42 @@ def _local_now(prefs, now: datetime) -> datetime:
 # ── preferences ─────────────────────────────────────────────────────────
 
 
+def ensure_prefs_row(user_id: int) -> None:
+    """Seed the default prefs row — on, 8pm, Eastern — if the user has none.
+
+    The single definition of the default. Signup calls it, the settings
+    endpoints call it, and the cron calls it for every user it finds without
+    a row — so "emails are on by default" holds for every account however it
+    came to exist, while OR IGNORE means a user who unsubscribed (their row
+    stays, enabled = 0) is never resurrected.
+    """
+    execute(
+        "INSERT OR IGNORE INTO email_prefs (user_id, enabled, send_hour, timezone, unsub_token) "
+        "VALUES (?, 1, 20, 'America/New_York', ?)",
+        (user_id, secrets.token_urlsafe(24)),
+    )
+
+
+def _ensure_prefs_for_all_users() -> None:
+    """Give every row-less user the default prefs before the due-check runs.
+
+    Accounts from before signup seeded prefs — whose owners never opened
+    settings — had no row at all, and a cron that only reads email_prefs
+    mailed them nothing, forever. Healing here (hourly, normally a no-op)
+    rather than in a one-time migration means any future way of creating a
+    user is covered the same evening, not at the next deploy.
+    """
+    missing = query(
+        "SELECT u.id FROM users u LEFT JOIN email_prefs p ON p.user_id = u.id "
+        "WHERE p.user_id IS NULL"
+    )
+    for row in missing:
+        ensure_prefs_row(row["id"])
+
+
 def _prefs_row(user_id: int):
-    row = query("SELECT * FROM email_prefs WHERE user_id = ?", (user_id,), one=True)
-    if not row:
-        execute(
-            "INSERT INTO email_prefs (user_id, enabled, send_hour, timezone, unsub_token) "
-            "VALUES (?, 1, 20, 'America/New_York', ?)",
-            (user_id, secrets.token_urlsafe(24)),
-        )
-        row = query("SELECT * FROM email_prefs WHERE user_id = ?", (user_id,), one=True)
-    return row
+    ensure_prefs_row(user_id)
+    return query("SELECT * FROM email_prefs WHERE user_id = ?", (user_id,), one=True)
 
 
 def _prefs_json(row) -> dict:
@@ -419,6 +445,7 @@ def _last_thread(user_id: int) -> str | None:
 def send_due_emails(force_user_id: int | None = None) -> dict:
     """Called by cron via `flask send-due-emails`. One generation call per user."""
     now = datetime.now(timezone.utc)
+    _ensure_prefs_for_all_users()
     rows = query(
         "SELECT p.*, u.email FROM email_prefs p JOIN users u ON u.id = p.user_id "
         "WHERE p.enabled = 1" + (" AND p.user_id = ?" if force_user_id else ""),

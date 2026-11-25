@@ -5,10 +5,13 @@ from datetime import datetime, timezone
 import pytest
 
 from curio import email_, llm, seedpool
-from curio.db import query
+from curio.db import execute, query
 
 
-def _prefs(frequency="daily", send_hour=8, last_sent_on=None, tz=""):
+def _prefs(frequency="daily", send_hour=8, last_sent_on=None, tz="UTC"):
+    # tz defaults to UTC explicitly: these fixtures exercise the hour and
+    # frequency gates, where the instants below must read as written. '' would
+    # pull in DEFAULT_TZ (Eastern), which has its own tests.
     return {
         "frequency": frequency,
         "send_hour": send_hour,
@@ -156,6 +159,44 @@ class TestSending:
         assert prefs["sendHour"] == 20
         assert prefs["timezone"] == "America/New_York"
 
+    def test_rowless_user_is_healed_and_mailed_by_the_cron(self, app):
+        """A user with no prefs row at all — an account from before signup
+        seeded one — gets the default row and that evening's email, instead
+        of being invisible to the cron forever."""
+        with app.app_context():
+            user_id = execute(
+                "INSERT INTO users (email, password_hash, role) VALUES (?, ?, 'user')",
+                ("old-timer@example.com", "x"),
+            )
+            assert query("SELECT * FROM email_prefs WHERE user_id = ?", (user_id,), one=True) is None
+            result = email_.send_due_emails(force_user_id=user_id)
+            assert result["sent"] == 1
+            row = query("SELECT * FROM email_prefs WHERE user_id = ?", (user_id,), one=True)
+            assert row["enabled"] == 1
+            assert row["send_hour"] == 20
+            assert row["timezone"] == "America/New_York"
+
+    def test_unsubscribed_user_is_not_resurrected_by_the_heal(self, client, app):
+        """The heal only fills missing rows: an explicit unsubscribe (the row
+        stays, enabled = 0) is final until the user flips it back."""
+        client.post("/api/auth/signup", json={"email": "w@example.com", "password": "longenoughpw"})
+        with app.app_context():
+            row = query("SELECT user_id, unsub_token FROM email_prefs", (), one=True)
+        client.get(f"/unsub/{row['unsub_token']}")
+        with app.app_context():
+            result = email_.send_due_emails(force_user_id=row["user_id"])
+            assert result["sent"] == 0
+            after = query("SELECT enabled FROM email_prefs WHERE user_id = ?", (row["user_id"],), one=True)
+            assert after["enabled"] == 0
+
+    def test_default_tz_fallback_is_eastern(self, app):
+        """'8pm EST unless changed' — a row whose browser never reported a
+        zone must schedule on the Eastern clock, not UTC's."""
+        assert app.config["DEFAULT_TZ"] == "America/New_York"
+        with app.app_context():
+            tz = email_._user_tz({"timezone": ""})
+        assert str(tz) == "America/New_York"
+
     def test_unconfigured_user_gets_curated_doors(self, client, app, monkeypatch):
         """No saved topics → doors come from the pool, and no LLM is called."""
 
@@ -242,7 +283,11 @@ class TestSending:
         with app.app_context():
             user_id = query("SELECT id FROM users LIMIT 1", (), one=True)["id"]
             email_.send_due_emails(force_user_id=user_id)
-            today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            # The guard date is the user's own: this row has no browser zone,
+            # so it resolves to the Eastern default, not UTC.
+            from zoneinfo import ZoneInfo
+
+            today = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
             row = query("SELECT last_sent_on FROM email_prefs WHERE user_id = ?", (user_id,), one=True)
             assert row["last_sent_on"] == today
             # A normal (non-forced) run now skips them.

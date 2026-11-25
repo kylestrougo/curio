@@ -6,7 +6,6 @@ Flask-Login session cookies, with per-IP rate limiting on signup.
 from __future__ import annotations
 
 import re
-import secrets
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, VerificationError, InvalidHashError
@@ -59,12 +58,14 @@ def init_app(app) -> None:
 
 
 def _ensure_email_prefs(user_id: int) -> None:
-    """Every user gets a prefs row, on by default — 8pm Eastern until they say otherwise."""
-    execute(
-        "INSERT OR IGNORE INTO email_prefs (user_id, enabled, send_hour, timezone, unsub_token) "
-        "VALUES (?, 1, 20, 'America/New_York', ?)",
-        (user_id, secrets.token_urlsafe(24)),
-    )
+    """Every user gets a prefs row, on by default — 8pm Eastern until they say otherwise.
+
+    Imported here rather than at module top: email_ pulls in the whole
+    sending stack, which auth otherwise doesn't need at import time.
+    """
+    from .email_ import ensure_prefs_row
+
+    ensure_prefs_row(user_id)
 
 
 @bp.post("/signup")

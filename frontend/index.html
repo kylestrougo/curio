@@ -14,6 +14,10 @@
             t = matchMedia('(prefers-color-scheme: dark)').matches ? 'lamplight' : 'light';
           }
           document.documentElement.dataset.theme = t;
+          // Same pre-paint courtesy for the text-size choice: the reader who
+          // asked for larger type shouldn't watch it arrive small first.
+          var fs = { large: '1.15', largest: '1.3' }[localStorage.getItem('curio-fontsize')];
+          if (fs) document.documentElement.style.setProperty('--fs', fs);
           if (t === 'lamplight') {
             var m = document.querySelector('meta[name="theme-color"]');
             if (m) m.setAttribute('content', '#201B12');

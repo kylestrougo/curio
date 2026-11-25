@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import * as api from '../api.js';
 import Loading from '../components/Loading.jsx';
-import { getThemeChoice, setThemeChoice } from '../theme.js';
+import {
+  getThemeChoice,
+  setThemeChoice,
+  FONT_SIZES,
+  getFontSizeChoice,
+  setFontSizeChoice,
+} from '../theme.js';
 
 // The stored ids predate the plain names (dark is the old Lamplight), so
 // they stay as they are — a renamed id would forget every device's choice.
@@ -41,6 +47,38 @@ function Appearance() {
       <p className="fhelp">
         Dark is the room after dark. Auto follows your device. Remembered on this device.
       </p>
+    </div>
+  );
+}
+
+// Same per-device rail as the theme: the chips change the type instantly, so
+// the setting is its own preview — the words grow as you tap.
+function TextSize() {
+  const [size, setSize] = useState(getFontSizeChoice());
+  function choose(s) {
+    setSize(s);
+    setFontSizeChoice(s);
+  }
+  return (
+    <div className="field">
+      <span className="flabel" id="curio-fontsize-label">
+        Text size
+      </span>
+      <div className="theme-row" role="radiogroup" aria-labelledby="curio-fontsize-label">
+        {FONT_SIZES.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={'rchip' + (size === id ? ' on' : '')}
+            role="radio"
+            aria-checked={size === id}
+            onClick={() => choose(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="fhelp">Everything you read grows with it. Remembered on this device.</p>
     </div>
   );
 }
@@ -223,6 +261,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
       <div className="panel">
         <h2>Settings</h2>
         <Appearance />
+        <TextSize />
         <h3>Doors in your inbox</h3>
         <Loading>Fetching your preferences…</Loading>
       </div>
@@ -233,6 +272,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
     <div className="panel">
       <h2>Settings</h2>
       <Appearance />
+      <TextSize />
       <h3>Doors in your inbox</h3>
       <p className="sub">
         Curio sends you a few doors to walk through each evening — the same kind you'd find on

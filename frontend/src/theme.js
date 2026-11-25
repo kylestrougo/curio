@@ -43,6 +43,45 @@ export function setThemeChoice(choice) {
   applyTheme(choice);
 }
 
+// Text size rides the same per-device rail as the theme. The choice names a
+// scale factor that every font-size in curio.css multiplies by (they're all
+// written calc(<px> * var(--fs, 1))) — type grows, layout holds still.
+// index.html applies the stored choice inline before first paint.
+const SIZE_KEY = 'curio-fontsize';
+
+export const FONT_SIZES = [
+  ['regular', 'Regular', 1],
+  ['large', 'Large', 1.15],
+  ['largest', 'Largest', 1.3],
+];
+
+export function getFontSizeChoice() {
+  try {
+    const s = localStorage.getItem(SIZE_KEY);
+    return FONT_SIZES.some(([id]) => id === s) ? s : 'regular';
+  } catch {
+    return 'regular';
+  }
+}
+
+export function applyFontSize(choice = getFontSizeChoice()) {
+  const row = FONT_SIZES.find(([id]) => id === choice);
+  const scale = row ? row[2] : 1;
+  // At 1 the property comes off entirely, so the stylesheet's own fallback
+  // rules — nothing lingers in an inline style to fight future CSS.
+  if (scale === 1) document.documentElement.style.removeProperty('--fs');
+  else document.documentElement.style.setProperty('--fs', String(scale));
+}
+
+export function setFontSizeChoice(choice) {
+  try {
+    localStorage.setItem(SIZE_KEY, choice);
+  } catch {
+    /* private windows: the size still applies, it just won't be remembered */
+  }
+  applyFontSize(choice);
+}
+
 // While on 'auto', dusk on the device is dusk in Curio. Returns an unsubscribe.
 export function watchSystemTheme() {
   let mq;

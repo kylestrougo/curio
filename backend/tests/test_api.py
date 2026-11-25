@@ -558,9 +558,15 @@ class TestAdmin:
         client.post("/api/auth/signup", json={"email": "admin@example.com", "password": "longenoughpw"})
 
         body = client.get("/api/admin/usage").get_json()
-        assert [u["email"] for u in body["users"]] == ["one@b.com"]  # admin's 0 rows absent
+        # Every account is listed — the quiet admin shows zeros, not a missing
+        # row (a vanished name once read as two deleted users).
+        assert [u["email"] for u in body["users"]] == ["one@b.com", "admin@example.com"]
         u = body["users"][0]
         assert (u["today"], u["week"], u["month"]) == (3, 3, 3)
+        assert u["lastDoor"] is not None
+        quiet = body["users"][1]
+        assert (quiet["today"], quiet["week"], quiet["month"]) == (0, 0, 0)
+        assert quiet["lastDoor"] is None
 
     def test_usage_windows_split_by_age(self, client, app):
         client.post("/api/auth/signup", json={"email": "one@b.com", "password": "longenoughpw"})
@@ -581,6 +587,30 @@ class TestAdmin:
 
         u = client.get("/api/admin/usage").get_json()["users"][0]
         assert (u["today"], u["week"], u["month"]) == (1, 1, 2)
+
+    def test_usage_keeps_users_whose_doors_aged_out(self, client, app):
+        """A wanderer quiet for over 30 days stays on the board with zeros.
+
+        This was a real incident: two accounts whose last doors crossed the
+        30-day edge vanished from the admin table and read as deleted users.
+        """
+        client.post("/api/auth/signup", json={"email": "quiet@b.com", "password": "longenoughpw"})
+        wander = client.post("/api/wanders").get_json()["id"]
+        with app.app_context():
+            from curio.db import execute
+
+            execute(
+                "INSERT INTO pages (wander_id, kind, title, blurb, created_at) "
+                "VALUES (?, 'topic', 'Long ago', 'b', datetime('now', '-45 days'))",
+                (wander,),
+            )
+        client.post("/api/auth/logout")
+        client.post("/api/auth/signup", json={"email": "admin@example.com", "password": "longenoughpw"})
+
+        users = client.get("/api/admin/usage").get_json()["users"]
+        quiet = next(u for u in users if u["email"] == "quiet@b.com")
+        assert (quiet["today"], quiet["week"], quiet["month"]) == (0, 0, 0)
+        assert quiet["lastDoor"] is not None  # the old door still dates the row
 
 
 class TestEmailPrefs:

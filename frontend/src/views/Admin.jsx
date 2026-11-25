@@ -355,7 +355,7 @@ export default function Admin({ onDone }) {
       {usage === null ? (
         <Loading>Counting doors…</Loading>
       ) : usage.length === 0 ? (
-        <p className="empty">No doors opened yet.</p>
+        <p className="empty">No wanderers yet.</p>
       ) : (
         <div className="tablewrap">
           <table className="stats">
@@ -365,6 +365,7 @@ export default function Admin({ onDone }) {
                 <th>Today</th>
                 <th>7 days</th>
                 <th>30 days</th>
+                <th>Last door</th>
               </tr>
             </thead>
             <tbody>
@@ -374,6 +375,7 @@ export default function Admin({ onDone }) {
                   <td>{u.today ?? '—'}</td>
                   <td>{u.week ?? '—'}</td>
                   <td>{u.month ?? '—'}</td>
+                  <td>{u.lastDoor || 'never'}</td>
                 </tr>
               ))}
             </tbody>

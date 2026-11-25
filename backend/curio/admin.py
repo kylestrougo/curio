@@ -158,37 +158,60 @@ def _server_tz() -> ZoneInfo:
 def usage():
     """Doors opened per signed-in user: today / last 7 days / last 30 days.
 
-    One pages row is one door opened (the upsert never bumps created_at).
-    Day boundaries are the server's DEFAULT_TZ, so an 11pm door doesn't
-    count as tomorrow. Anonymous opens are never persisted, so they can't
-    appear here.
+    Every registered account is listed — a quiet month shows as zeros with a
+    lastDoor date, never as a missing row (a vanished name reads as a deleted
+    user, which once caused a real scare). One pages row is one door opened
+    (the upsert never bumps created_at). Day boundaries are the server's
+    DEFAULT_TZ, so an 11pm door doesn't count as tomorrow. Anonymous opens
+    are never persisted, so they can't appear here.
     """
-    rows = query(
+    tz = _server_tz()
+
+    def local_dt(stamp):
+        try:  # created_at is SQLite's UTC 'YYYY-MM-DD HH:MM:SS'
+            return (
+                datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S")
+                .replace(tzinfo=timezone.utc)
+                .astimezone(tz)
+            )
+        except (ValueError, TypeError):
+            return None
+
+    per: dict[str, dict] = {
+        r["email"]: {"email": r["email"], "today": 0, "week": 0, "month": 0, "lastDoor": None}
+        for r in query("SELECT email FROM users")
+    }
+
+    for r in query(
+        "SELECT u.email, MAX(p.created_at) AS last FROM users u "
+        "JOIN wanders w ON w.user_id = u.id "
+        "JOIN pages p ON p.wander_id = w.id GROUP BY u.id"
+    ):
+        last = local_dt(r["last"])
+        if last and r["email"] in per:
+            per[r["email"]]["lastDoor"] = last.date().isoformat()
+
+    today = datetime.now(timezone.utc).astimezone(tz).date()
+    for r in query(
         "SELECT u.email, p.created_at FROM pages p "
         "JOIN wanders w ON w.id = p.wander_id "
         "JOIN users u ON u.id = w.user_id "
         "WHERE p.created_at >= datetime('now', '-31 days')"
-    )
-    tz = _server_tz()
-    today = datetime.now(timezone.utc).astimezone(tz).date()
-    per: dict[str, dict] = {}
-    for r in rows:
-        try:  # created_at is SQLite's UTC 'YYYY-MM-DD HH:MM:SS'
-            opened = datetime.strptime(r["created_at"], "%Y-%m-%d %H:%M:%S").replace(
-                tzinfo=timezone.utc
-            )
-        except (ValueError, TypeError):
+    ):
+        opened = local_dt(r["created_at"])
+        s = per.get(r["email"])
+        if opened is None or s is None:
             continue
         # 31 days of rows, then the exact 30-local-day cut here, so a UTC
         # timestamp that localizes backwards across midnight still counts.
-        age = (today - opened.astimezone(tz).date()).days
+        age = (today - opened.date()).days
         if age < 0 or age > 29:
             continue
-        s = per.setdefault(r["email"], {"email": r["email"], "today": 0, "week": 0, "month": 0})
         s["month"] += 1
         if age < 7:
             s["week"] += 1
         if age == 0:
             s["today"] += 1
+
     users = sorted(per.values(), key=lambda s: (-s["week"], -s["month"], s["email"]))
     return jsonify({"users": users, "timezone": str(tz)})

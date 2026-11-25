@@ -44,9 +44,7 @@ function Appearance() {
           </button>
         ))}
       </div>
-      <p className="fhelp">
-        Dark is the room after dark. Auto follows your device. Remembered on this device.
-      </p>
+      <p className="fhelp">Auto follows your device.</p>
     </div>
   );
 }
@@ -78,7 +76,6 @@ function TextSize() {
           </button>
         ))}
       </div>
-      <p className="fhelp">Everything you read grows with it. Remembered on this device.</p>
     </div>
   );
 }
@@ -275,9 +272,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
       <TextSize />
       <h3>Doors in your inbox</h3>
       <p className="sub">
-        Curio sends you a few doors to walk through each evening — the same kind you'd find on
-        the home page. Save what you're curious about below to steer them; leave it empty and
-        they're wildcards.
+        A few doors in your inbox each evening. Save interests below to steer them.
       </p>
 
       {status && <p className={'formnote ' + (status.kind === 'good' ? 'good' : 'bad')}>{status.text}</p>}
@@ -288,12 +283,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
           checked={!!prefs.enabled}
           onChange={(e) => set('enabled', e.target.checked)}
         />
-        <span className="ctext">
-          Send me doors
-          <span className="fhelp" style={{ display: 'block' }}>
-            Turn this off whenever you like. It takes effect immediately.
-          </span>
-        </span>
+        <span className="ctext">Send me doors</span>
       </label>
 
       <div className="field">
@@ -349,9 +339,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
             Add
           </button>
         </div>
-        <p className="fhelp">
-          Press Enter or Add after each one. Leave it empty and Curio will range widely on its own.
-        </p>
+        <p className="fhelp">Leave it empty and Curio ranges widely on its own.</p>
       </div>
 
       <label className="check">
@@ -360,12 +348,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
           checked={!!prefs.wildcard}
           onChange={(e) => set('wildcard', e.target.checked)}
         />
-        <span className="ctext">
-          Include one wildcard door
-          <span className="fhelp" style={{ display: 'block' }}>
-            Something from a corner you'd never think to ask about.
-          </span>
-        </span>
+        <span className="ctext">Include one wildcard door</span>
       </label>
 
       <div className="frow">
@@ -411,10 +394,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
       </div>
       <p className="fhelp">Changes save themselves — there's nothing to submit.</p>
 
-      <p className="note">
-        Every email carries a one-click unsubscribe, honoured the moment you tap it. No open
-        tracking, no reminders, no change in how often we write.
-      </p>
+      <p className="note">One-click unsubscribe in every email. No tracking of any kind.</p>
     </div>
   );
 }

@@ -339,8 +339,6 @@ export default function Atlas({ w }) {
     );
   }
 
-  const visited = atlas.realms.filter((r) => r.count > 0).length;
-
   // The stats strip and the bridges are both pure arithmetic on the one
   // response — nothing extra is fetched for them.
   const isleOf = Object.fromEntries(atlas.realms.map((r) => [r.realm, ISLES[r.realm]]));
@@ -383,12 +381,7 @@ export default function Atlas({ w }) {
       <h2>
         The shape of your <i>curiosity</i>.
       </h2>
-      <p className="lede">
-        Every door you’ve opened, settled into its territory.{' '}
-        {visited > 0
-          ? `You’ve set foot in ${visited} of ${atlas.realms.length} — the fog is an invitation.`
-          : 'It’s all fog for now — open a few doors and watch the land appear.'}
-      </p>
+      <p className="lede">Every door you’ve opened, settled into its territory.</p>
       {totalDoors > 0 && (
         <div className="atlas-search">
           <input

@@ -64,12 +64,13 @@ export default function Header({ w, user, onSignOut }) {
   return (
     <div className="top">
       <div className="brandrow">
-        {/* Inert nameplate — the Doors tile is the way home. The little
-            door glyph keeps the wordmark company. */}
-        <div className="brand">
+        {/* The nameplate is a second way home — same move as the Doors tile,
+            just without the card dress. A span, not an h1: headings can't
+            live inside a button. */}
+        <button className="brand" onClick={() => goToCrumb(-1)} aria-label="Home" title="Back to the doors">
           <span className="mark" />
-          <h1>Curio</h1>
-        </div>
+          <span className="brand-name">Curio</span>
+        </button>
         <div className="brand-actions">
           {/* Each label is one span: the tile is a flex column, and a bare
               text node + <b> would stack as two rows instead of one word. */}

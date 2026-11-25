@@ -43,8 +43,9 @@ body { margin: 0; background: #F4F2EB; }
 /* The wordmark is not a button: plain type, transparent, nothing to tap —
    the Doors tile beside it is the way home. The mark is the brand's little
    door: a rounded slab with a brass peephole. */
-.brand{display:flex; align-items:center; gap:8px; user-select:none;}
-.brand h1{font-family:'Fraunces',serif; font-weight:600; font-size:calc(20px * var(--fs, 1)); letter-spacing:.2px; margin:0;}
+.brand{display:flex; align-items:center; gap:8px; user-select:none;
+  background:none; border:none; padding:0; cursor:pointer; color:inherit; font:inherit; text-align:left;}
+.brand .brand-name{font-family:'Fraunces',serif; font-weight:600; font-size:calc(20px * var(--fs, 1)); letter-spacing:.2px; margin:0;}
 .mark{width:16px; height:22px; border:1.5px solid var(--ink); border-radius:2px 8px 8px 2px; position:relative;}
 .mark::after{content:""; position:absolute; right:3px; top:9px; width:3px; height:3px; border-radius:50%; background:var(--brass);}
 /* Lens-chip tiles: brass icon stacked above a bold word on a small card —
@@ -366,7 +367,7 @@ body { margin: 0; background: #F4F2EB; }
 }
 @media (max-width:360px){
   .brandrow{gap:6px;}
-  .brand h1{font-size:calc(18px * var(--fs, 1));}
+  .brand .brand-name{font-size:calc(18px * var(--fs, 1));}
   .saved-btn{padding:6px 2px; font-size:calc(11px * var(--fs, 1));}
   .saved-btn svg{width:13px; height:13px;}
 }

@@ -334,6 +334,41 @@ def page():
     return jsonify({"title": title, "blurb": blurb, "buttons": buttons, "terms": terms, "realm": realm})
 
 
+@bp.post("/page/doors")
+def page_doors():
+    """A fresh hand of onward doors for a page already on screen — the page
+    view's shuffle button. Pure generation, no cache: the whole point is
+    doors the page didn't come with."""
+    data = _body()
+    title = _clean_text(data.get("title"), 300)
+    said = _clean_text(data.get("said"), MAX_SAID_CHARS)
+    # Validation before the gate: _gate() charges a quota unit, and a bad
+    # request must not spend one.
+    if not title:
+        return _err("bad_request", "Which page?", 400)
+    if (blocked := _gate()):
+        return blocked
+    exclude = _clean_list(data.get("exclude"), limit=80, item_limit=160)
+
+    system, user = prompts.page_doors(title, said, exclude)
+
+    # A hand that repeats the exclude list — or restates the page itself —
+    # is as useless as no hand; let the chain try the next model rather than
+    # 502 on the first one's say.
+    def _usable(p):
+        return drop_excluded(
+            drop_restatements(_normalise_seeds(p.get("seeds")), [title]), exclude
+        )
+
+    parsed, error = _generate(system, user, "seeds", validate=_usable)
+    if error:
+        return error
+    result = _usable(parsed)
+    if not result:
+        return _err("generation_failed", "No doors came back. Try again.", 502)
+    return jsonify({"seeds": result[:5]})
+
+
 @bp.post("/more")
 def more():
     if (blocked := _gate()):

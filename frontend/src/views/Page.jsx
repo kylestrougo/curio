@@ -29,6 +29,25 @@ function useWikiFootnote(title) {
   return wiki;
 }
 
+function ShuffleIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M16 3h5v5" />
+      <path d="M4 20 21 3" />
+      <path d="M21 16v5h-5" />
+      <path d="m15 15 6 6" />
+      <path d="M4 4l5 5" />
+    </svg>
+  );
+}
+
 function ChevronIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -230,6 +249,9 @@ export default function Page({ w }) {
     shareState,
     signedIn,
     startFresh,
+    doorsLoading,
+    doorsError,
+    shufflePageDoors,
   } = w;
 
   const wiki = useWikiFootnote(current && !loading ? current.title : '');
@@ -402,10 +424,33 @@ export default function Page({ w }) {
             </div>
           )}
           {wiki && <WikiCard key={wiki.title} wiki={wiki} />}
-          <div className="next-label">Where to next?</div>
+          {/* The same shuffle the home hand has, scoped to this page: one
+              generation swaps these doors for fresh ones grown from the same
+              subject. The wildcard "fresh start" door below never shuffles. */}
+          <div className="doors-row">
+            <div className="next-label" style={{ margin: 0 }}>
+              Where to next?
+            </div>
+            <button
+              className="shuffle"
+              disabled={doorsLoading}
+              onClick={shufflePageDoors}
+              title="Deal different doors for this page"
+            >
+              <ShuffleIcon />
+              {doorsLoading ? 'Dealing…' : 'Shuffle'}
+            </button>
+          </div>
+          {doorsError && (
+            <div className="foot" style={{ textAlign: 'left', margin: '0 0 10px' }}>
+              {doorsError}
+            </div>
+          )}
           <div className="doors">
-            {(current.buttons || []).map((b, i) => (
-              <Door key={i} label={b.label} type={b.type} onClick={() => openPage(b.label, b.type)} />
+            {/* Keyed by label so a shuffled-in hand fades in door by door
+                while the fresh-start card below holds still. */}
+            {(current.buttons || []).map((b) => (
+              <Door key={b.label} label={b.label} type={b.type} onClick={() => openPage(b.label, b.type)} />
             ))}
             {/* The quick way out, dealt as the hand's last card: drop this
                 thread entirely and go home to a brand-new set of doors.

@@ -348,6 +348,50 @@ class TestGeneration:
         seeds = client.post("/api/seeds", json={"count": 3}).get_json()["seeds"]
         assert [s["label"] for s in seeds] == ["The hum heard only in Taos"]
 
+    def test_page_doors_deal_a_fresh_hand(self, client, stub_llm):
+        """The page view's shuffle: a new hand of onward doors for a page
+        already on screen, in the seeds wire shape."""
+        r = client.post(
+            "/api/page/doors",
+            json={"title": "The Maillard Reaction", "said": "Browning is chemistry."},
+        )
+        assert r.status_code == 200
+        assert len(r.get_json()["seeds"]) == 4
+
+    def test_page_doors_need_a_title(self, client, stub_llm, app):
+        r = client.post("/api/page/doors", json={"said": "words"})
+        assert r.status_code == 400
+        # The refusal happened before the gate, so no quota unit was spent.
+        with app.app_context():
+            from curio.db import query
+            n = query(
+                "SELECT COUNT(*) AS n FROM usage_counters WHERE subject LIKE 'ip:%'",
+                (), one=True,
+            )["n"]
+        assert n == 0
+
+    def test_page_doors_enforce_exclude_and_never_restate_the_page(self, client, monkeypatch):
+        import json as _json
+
+        seeds = [
+            {"label": "The Maillard reaction", "type": "topic"},  # the page itself
+            {"label": "Seared scallops", "type": "topic"},  # already on screen
+            {"label": "Why does bread crust smell nutty?", "type": "question"},
+        ]
+        monkeypatch.setattr(llm, "_post", lambda *a, **k: _json.dumps({"seeds": seeds}))
+        r = client.post(
+            "/api/page/doors",
+            json={
+                "title": "The Maillard Reaction",
+                "said": "Browning is chemistry.",
+                "exclude": ["seared scallops"],
+            },
+        )
+        assert r.status_code == 200
+        assert [s["label"] for s in r.get_json()["seeds"]] == [
+            "Why does bread crust smell nutty?"
+        ]
+
     def test_topical_seeds_require_login(self, client, stub_llm):
         assert client.post("/api/seeds/topical", json={}).status_code == 401
 

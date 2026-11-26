@@ -139,6 +139,8 @@ export function useWander(user) {
   const [ask, setAsk] = useState('');
   const [followQ, setFollowQ] = useState('');
   const [moreLoading, setMoreLoading] = useState(false);
+  const [doorsLoading, setDoorsLoading] = useState(false); // the page's door shuffle
+  const [doorsError, setDoorsError] = useState(null); // quiet note under the page's doors
   const [activeLens, setActiveLens] = useState(null); // 'more' | lens id while one loads
   const [qaLoading, setQaLoading] = useState(false);
   const [recap, setRecap] = useState(null); // {path, synthesis, thread} | "loading" | {failed:msg}
@@ -835,6 +837,44 @@ export function useWander(user) {
     setMoreLoading(false);
     setQaLoading(false);
     setShareState('idle');
+    setDoorsError(null); // the note belonged to the page it appeared on
+  }
+
+  // ── the page's own shuffle ("Where to next?") ──────────────
+  // Unlike the home shuffle there is no pool to deal from — a page's hand is
+  // whatever its generation produced — so a shuffle here is one generation:
+  // fresh doors grown from this page's own subject. The passed-over labels
+  // join the dealt memory so no row deals them back, and the swap is
+  // view-only: the stored wander keeps the page's original doors.
+  async function shufflePageDoors() {
+    if (!current || doorsLoading) return;
+    const idx = trail.length - 1;
+    const { title, blurb, buttons = [] } = current;
+    setDoorsLoading(true);
+    setDoorsError(null);
+    try {
+      const exclude = [
+        ...new Set([
+          ...[...dealtRef.current].slice(-RECENT_EXCLUDE),
+          ...visitedRef.current.slice(-8).map((n) => n.title),
+          ...buttons.map((b) => b.label),
+        ]),
+      ];
+      const j = await api.generatePageDoors({ title, said: blurb, exclude });
+      const fresh = (j.seeds || []).slice(0, 5);
+      if (fresh.length) {
+        markDealt(buttons.map((b) => b.label)); // shown, and passed over
+        // Guarded by title: a result landing after the user walked on
+        // patches nothing.
+        patchPage(idx, title, () => ({ buttons: fresh }));
+      } else {
+        setDoorsError("New doors didn't come — try again.");
+      }
+    } catch (e) {
+      setDoorsError(e.quota ? e.message : "New doors didn't come — try again.");
+    } finally {
+      setDoorsLoading(false);
+    }
   }
 
   function goToCrumb(i) {
@@ -1270,6 +1310,8 @@ export function useWander(user) {
     moreLoading,
     activeLens,
     qaLoading,
+    doorsLoading,
+    doorsError,
     recap,
     resumeHint,
     pendingDoor,
@@ -1285,6 +1327,7 @@ export function useWander(user) {
     // actions
     shuffleDoors,
     shuffleTopicalDoors,
+    shufflePageDoors,
     refreshTopicalSeeds,
     openPage,
     goToCrumb,

@@ -276,6 +276,33 @@ def page(label, kind, path: list[str], surprise: bool, exclude: list[str]) -> tu
     return system, user
 
 
+def page_doors(title: str, said: str, exclude: list[str], count: int = 5) -> tuple[str, str]:
+    """A fresh hand of onward doors for a page already on screen — the page
+    view's shuffle. Same brief as the page's own buttons (grow out of this
+    page's subject, never an unrelated topic), but delivered in the seeds wire
+    shape so the endpoint can reuse all the seed plumbing."""
+    system = (
+        PERSONA
+        + f" The user is reading a page and asked for {count} different onward doors. "
+        "Produce a lively mix of surprising facts, provocative open questions, and adjacent "
+        "topics worth wandering into — every one of them growing out of this page's own "
+        "subject, never an unrelated topic, and none merely restating what the page "
+        "already says. "
+        "Each door must name a real, verifiable subject, specific enough not to be a "
+        "category, and nothing invented ever is. "
+        f"Never use the overused stock trivia: {_OVERUSED}. "
+        + ("The page's current doors are in the excluded list — avoid anything close to it. " if exclude else "")
+        + _KIND_RULE
+        + _JSON_RULE
+        + '{"seeds":[{"label": short enticing text max 8 words, "type": "fact"|"question"|"topic"}]}'
+    )
+    user = f'Page: "{title}".\nThe page says: {said}'
+    if exclude:
+        user += f"\nExcluded (already shown): {' | '.join(exclude)}."
+    user += f"\nGive me {count} new doors for this page."
+    return system, user
+
+
 # Deeper prose carries its term links inline: the model brackets terms as it
 # writes, and the client turns complete pairs into tap-to-wander links (the
 # page blurb can't use this — it predates streaming as a JSON field and gets

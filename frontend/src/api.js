@@ -251,6 +251,13 @@ export function generateTopicalSeeds({ count = 6, exclude = [] } = {}) {
   return generate('/api/seeds/topical', { count, exclude }, 1);
 }
 
+// → { seeds: [{label, type}] } — a fresh hand of onward doors for the page
+// on screen (the page view's shuffle). A user-initiated tap with a visible
+// button behind it, so it gets the standard quiet re-asks.
+export function generatePageDoors({ title, said = '', exclude = [] } = {}) {
+  return generate('/api/page/doors', { title, said, exclude });
+}
+
 // → { title, blurb, buttons: [{label, type}] }  (exactly 5 buttons)
 export function generatePage({ label = null, kind = 'topic', path = [], surprise = false, exclude = [] } = {}) {
   return generate('/api/page', { label, kind, path, surprise, exclude });

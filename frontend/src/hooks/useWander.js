@@ -35,9 +35,11 @@ const TOPICAL_HAND = 2;
 // while staying far inside the daily generation cap.
 const REFILL_EVERY = 5;
 
-// How much history to send as the exclude list. The backend caps this anyway;
-// sending the whole session would just be trimmed server-side.
-const RECENT_EXCLUDE = 30;
+// How much history to send as the exclude list. The backend caps at 80;
+// anything bigger would just be trimmed server-side. Short lists taught the
+// server to re-deal last week's doors — whatever falls off this list is
+// fair game for the model to repeat.
+const RECENT_EXCLUDE = 60;
 
 // What a lens paragraph calls itself, stored as its first line ("The
 // person:\n…"). Exported so the page can show the same label over the
@@ -85,9 +87,11 @@ function clearTopicalCache() {
 // across sessions. Advisory only: every access is guarded, and losing the
 // memory just means the odd familiar door.
 const DEALT_CACHE_KEY = 'curio:dealt:v1';
-// The shipped pool holds 92 doors; remembering most-but-never-all of them
-// keeps first paint fresh without ever leaving pickSeeds an empty pool.
-const DEALT_REMEMBERED = 60;
+// Bigger than the shipped pool (92 doors) on purpose: at 60 a regular reader
+// cycled back to doors from a few days ago and the app read as repetitive.
+// The memory may well cover the whole static pool — every deal falls back to
+// the least-recently-dealt doors rather than ever going blank.
+const DEALT_REMEMBERED = 200;
 
 // How long a hand may sit before coming back to home (or back to this tab)
 // quietly deals a fresh one. "Today's doors" shouldn't mean "the doors from
@@ -97,7 +101,8 @@ const HAND_STALE_MS = 10 * 60 * 1000;
 // Each door also has a lifespan of its own: shown this long without being
 // opened, it retires and a fresh pool door takes its slot. Swaps are local —
 // no network, no quota — so ignoring a door is never what spends anything.
-const DOOR_TTL_MS = 5 * 60 * 1000;
+// (Three minutes, down from five — an ignored door is a door not working.)
+const DOOR_TTL_MS = 3 * 60 * 1000;
 // How often the home screen checks for doors past their lifespan.
 const DOOR_SWEEP_MS = 60 * 1000;
 
@@ -116,9 +121,16 @@ export function useWander(user) {
   const [view, setView] = useState('home'); // home | page | saved | map | atlas | recap | auth | settings | admin
   const [trail, setTrail] = useState([]); // current linear path (page objects)
   const [seeds, setSeeds] = useState(() => {
-    // Instant first paint, avoiding doors remembered from past visits. If the
-    // memory ever outgrows the pool, a repeat beats a blank home.
-    const hand = pickSeeds(HAND, readDealtCache());
+    // Instant first paint, avoiding doors remembered from past visits. The
+    // memory now outgrows the shipped pool, so when nothing truly new is
+    // left, top up avoiding only the recent tail — the doors that come back
+    // are the ones dealt longest ago, not last night's.
+    const dealt = readDealtCache();
+    const hand = pickSeeds(HAND, dealt);
+    if (hand.length < HAND) {
+      const avoid = [...dealt.slice(-RECENT_EXCLUDE), ...hand.map((s) => s.label)];
+      hand.push(...pickSeeds(HAND - hand.length, avoid));
+    }
     return hand.length ? hand : pickSeeds(HAND);
   });
   const [saved, setSaved] = useState([]);
@@ -480,9 +492,15 @@ export function useWander(user) {
       // on screen and making the app look like it never generates anything.
       if (j.seeds && j.seeds.length) {
         addToPool(j.seeds);
-        const hand = j.seeds.slice(0, HAND);
+        // The dealt memory is longer than the exclude list the server saw,
+        // so a "fresh" hand can still carry a door from further back. Deal
+        // the genuinely new ones first; repeats only fill what's left.
+        const novel = j.seeds.filter((s) => !dealtRef.current.has(s.label));
+        const hand = (novel.length ? novel : j.seeds).slice(0, HAND);
         if (hand.length < HAND) {
-          hand.push(...pickSeeds(HAND - hand.length, hand.map((s) => s.label), poolRef.current));
+          hand.push(
+            ...dealNovel(poolRef.current, HAND - hand.length, hand.map((s) => s.label), seenRef.current)
+          );
         }
         markDealt(hand.map((s) => s.label));
         handFreshAtRef.current = Date.now();
@@ -519,25 +537,37 @@ export function useWander(user) {
     }
   }
 
+  // Deal n doors with a strict preference order: doors never dealt in any
+  // session beat doors merely unseen in this one, which beat doors not on
+  // screen right now. Recurrence only happens when the pool truly holds
+  // nothing newer — which is exactly when the background restock kicks in.
+  function dealNovel(pool, n, avoid, seen) {
+    const taken = [...avoid];
+    const hand = pickSeeds(n, taken, pool.filter((s) => !dealtRef.current.has(s.label)));
+    if (hand.length < n) {
+      hand.push(
+        ...pickSeeds(
+          n - hand.length,
+          [...taken, ...hand.map((s) => s.label)],
+          pool.filter((s) => !seen.has(s.label))
+        )
+      );
+    }
+    if (hand.length < n) {
+      hand.push(...pickSeeds(n - hand.length, [...taken, ...hand.map((s) => s.label)], pool));
+    }
+    return hand;
+  }
+
   function shuffleDoors() {
-    // Instant: deal a hand of unseen doors. If the session has exhausted the
-    // pool, recycle the oldest rather than ever making the user wait.
+    // Instant: deal the most novel hand the pool can give. If the session
+    // has exhausted it, recycle the oldest rather than ever making the user
+    // wait.
     setSeeds((currentSeeds) => {
       for (const s of currentSeeds) seenRef.current.add(s.label);
       const onScreen = currentSeeds.map((s) => s.label);
       markDealt(onScreen);
-      let fresh = pickSeeds(
-        HAND,
-        onScreen,
-        poolRef.current.filter((s) => !seenRef.current.has(s.label))
-      );
-      if (fresh.length < HAND) {
-        seenRef.current = new Set(onScreen); // recycle: only avoid what's on screen
-        fresh = [
-          ...fresh,
-          ...pickSeeds(HAND - fresh.length, [...onScreen, ...fresh.map((s) => s.label)], poolRef.current),
-        ];
-      }
+      const fresh = dealNovel(poolRef.current, HAND, onScreen, seenRef.current);
       markDealt(fresh.map((s) => s.label));
       return fresh;
     });
@@ -547,11 +577,12 @@ export function useWander(user) {
   }
 
   // A door that has been shown DOOR_TTL_MS without being opened retires: it
-  // joins the dealt memory (so it won't be re-dealt soon) and a fresh pool
-  // door takes its exact slot. Purely local — the pool restock afterwards
-  // goes through the same throttled background call every shuffle uses. A
-  // door with no fresh replacement available stays: a familiar door beats an
-  // empty slot, and the next sweep tries again.
+  // joins the dealt memory (so it won't be re-dealt soon) and the most novel
+  // pool door available takes its exact slot — recycling the least-recent
+  // only when nothing newer exists, because even a familiar door beats one
+  // the reader has already ignored for three minutes. Purely local — the
+  // pool restock afterwards goes through the same throttled background call
+  // every shuffle uses.
   function retireStaleDoors() {
     const now = Date.now();
     const ages = doorAgesRef.current;
@@ -568,10 +599,11 @@ export function useWander(user) {
     if (expired.size) {
       for (const l of expired) seenRef.current.add(l);
       markDealt([...expired]);
-      const fresh = pickSeeds(
+      const fresh = dealNovel(
+        poolRef.current.filter((s) => !expired.has(s.label)),
         expired.size,
         onScreen(),
-        poolRef.current.filter((s) => !seenRef.current.has(s.label))
+        seenRef.current
       );
       if (fresh.length) {
         markDealt(fresh.map((s) => s.label));
@@ -585,10 +617,11 @@ export function useWander(user) {
     if (topicalExpired.size) {
       for (const l of topicalExpired) topicalSeenRef.current.add(l);
       markDealt([...topicalExpired]);
-      const fresh = pickSeeds(
+      const fresh = dealNovel(
+        topicalPoolRef.current,
         topicalExpired.size,
         onScreen(),
-        topicalPoolRef.current.filter((s) => !topicalSeenRef.current.has(s.label))
+        topicalSeenRef.current
       );
       if (fresh.length) {
         markDealt(fresh.map((s) => s.label));
@@ -651,7 +684,10 @@ export function useWander(user) {
       if (!stillLive()) return;
       if (j.seeds && j.seeds.length) {
         addToTopicalPool(j.seeds);
-        const hand = j.seeds.slice(0, TOPICAL_HAND);
+        // Same novelty-first deal as the main row: repeats from beyond the
+        // server's exclude window go to the back of the hand, not the screen.
+        const novel = j.seeds.filter((s) => !dealtRef.current.has(s.label));
+        const hand = (novel.length ? novel : j.seeds).slice(0, TOPICAL_HAND);
         for (const s of hand) topicalSeenRef.current.add(s.label);
         markDealt(hand.map((s) => s.label));
         setTopicalSeeds(hand);
@@ -714,18 +750,7 @@ export function useWander(user) {
       for (const s of current) topicalSeenRef.current.add(s.label);
       const onScreen = current.map((s) => s.label);
       markDealt(onScreen);
-      let fresh = pickSeeds(
-        TOPICAL_HAND,
-        onScreen,
-        topicalPoolRef.current.filter((s) => !topicalSeenRef.current.has(s.label))
-      );
-      if (fresh.length < TOPICAL_HAND) {
-        topicalSeenRef.current = new Set(onScreen); // recycle, avoid what's showing
-        fresh = [
-          ...fresh,
-          ...pickSeeds(TOPICAL_HAND - fresh.length, [...onScreen, ...fresh.map((s) => s.label)], topicalPoolRef.current),
-        ];
-      }
+      const fresh = dealNovel(topicalPoolRef.current, TOPICAL_HAND, onScreen, topicalSeenRef.current);
       markDealt(fresh.map((s) => s.label));
       return fresh;
     });

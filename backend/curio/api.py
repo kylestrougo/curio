@@ -71,6 +71,11 @@ def _normalise_buttons(raw, limit: int = 5) -> list[dict]:
         label = _clean_text(label, 160)
         if not label:
             continue
+        # A model sometimes copies a worked example straight out of its own
+        # instructions ("The woman who mapped the ocean floor" as a path on a
+        # cooking page). Those labels can never be legitimate output.
+        if prompts.label_key(label) in prompts.EXAMPLE_LABELS:
+            continue
         kind = kind if kind in VALID_KINDS else "topic"
         # The badge the user sees is this field verbatim, and the one shape
         # rule a machine can hold the model to is the question mark: a label
@@ -113,6 +118,17 @@ def _normalise_seeds(raw) -> list[dict]:
     # Seeds allow up to 8 per request; the page-button cap of 5 was silently
     # trimming any bigger hand (a count=6 call really did return 5).
     return _normalise_buttons(raw, limit=8) if isinstance(raw, list) else []
+
+
+def drop_excluded(seeds: list[dict], exclude: list[str]) -> list[dict]:
+    """Enforce the exclude list the prompt only politely requests.
+
+    Models ignore "Excluded (already shown)" often enough that repeats were
+    sailing straight back to the home screen — the client sends the list, the
+    prompt carries it, and nothing checked the answer against it until here.
+    """
+    taken = {prompts.label_key(x) for x in exclude}
+    return [s for s in seeds if prompts.label_key(s["label"]) not in taken]
 
 
 def drop_restatements(seeds: list[dict], topics: list[str]) -> list[dict]:
@@ -170,8 +186,9 @@ def seeds():
     # Deliberately roomier than the other endpoints' exclude lists. This one is
     # the only thing stopping a long session being served the same doors twice,
     # and 20 labels stopped covering that once the client started remembering
-    # everything it had dealt.
-    exclude = _clean_list(data.get("exclude"), limit=40, item_limit=160)
+    # everything it had dealt. (Raised again to 80 when the client's dealt
+    # memory grew — a trimmed list is an invitation to repeat the trimmed part.)
+    exclude = _clean_list(data.get("exclude"), limit=80, item_limit=160)
     # The atlas's "open doors in this territory": same dealing, narrower map.
     # A region narrows further still — one domain, cycled to fill the hand.
     realm = valid_realm(data.get("realm"))
@@ -184,8 +201,11 @@ def seeds():
         domains = None
 
     system, user = prompts.seeds(count, exclude, domains=domains)
+    # Inside validate so a hand that is nothing but repeats makes the chain
+    # try the next model instead of 502ing on the first one's say.
     parsed, error = _generate(
-        system, user, "seeds", validate=lambda p: _normalise_seeds(p.get("seeds"))
+        system, user, "seeds",
+        validate=lambda p: drop_excluded(_normalise_seeds(p.get("seeds")), exclude),
     )
     if error:
         # A territory deal is a user-visible tap with nothing behind it, so a
@@ -199,7 +219,7 @@ def seeds():
                 return jsonify({"seeds": doors})
         return error
 
-    result = _normalise_seeds(parsed.get("seeds"))
+    result = drop_excluded(_normalise_seeds(parsed.get("seeds")), exclude)
     if not result:
         return _err("generation_failed", "No doors came back. Try again.", 502)
     return jsonify({"seeds": result})
@@ -233,19 +253,22 @@ def topical_seeds():
     data = _body()
     count = data.get("count", 6)
     count = count if isinstance(count, int) and 1 <= count <= 8 else 6
-    exclude = _clean_list(data.get("exclude"), limit=40, item_limit=160)
+    exclude = _clean_list(data.get("exclude"), limit=80, item_limit=160)
 
     system, user = prompts.topical_seeds(topics, exclude, count)
-    # A hand that is nothing but restatements is as useless as no hand at
-    # all — let the chain try again rather than 502 on the first model's say.
-    parsed, error = _generate(
-        system, user, "topical_seeds",
-        validate=lambda p: drop_restatements(_normalise_seeds(p.get("seeds")), topics),
-    )
+    # A hand that is nothing but restatements — or nothing but repeats of the
+    # exclude list — is as useless as no hand at all; let the chain try again
+    # rather than 502 on the first model's say.
+    def _usable(p):
+        return drop_excluded(
+            drop_restatements(_normalise_seeds(p.get("seeds")), topics), exclude
+        )
+
+    parsed, error = _generate(system, user, "topical_seeds", validate=_usable)
     if error:
         return error
 
-    result = drop_restatements(_normalise_seeds(parsed.get("seeds")), topics)
+    result = _usable(parsed)
     if not result:
         return _err("generation_failed", "No doors came back. Try again.", 502)
     return jsonify({"seeds": result})

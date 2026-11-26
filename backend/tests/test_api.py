@@ -292,6 +292,62 @@ class TestGeneration:
         assert r.status_code == 200
         assert len(r.get_json()["seeds"]) == 4
 
+    def test_seeds_enforce_the_exclude_list(self, client, stub_llm):
+        """The prompt asks the model to avoid excluded doors; the server now
+        checks the answer — case, spacing and trailing punctuation included.
+        Models ignoring the polite request was the engine of 'the home doors
+        keep recurring'."""
+        r = client.post(
+            "/api/seeds", json={"count": 4, "exclude": ["SEED 1", "seed 3?"]}
+        )
+        assert r.status_code == 200
+        labels = [s["label"] for s in r.get_json()["seeds"]]
+        assert labels == ["seed 0", "seed 2"]
+
+    def test_all_excluded_hand_walks_the_chain(self, client, app, monkeypatch):
+        import json as _json
+
+        replies = [
+            _json.dumps({"seeds": [{"label": "Old door", "type": "topic"}]}),  # a, try 1
+            _json.dumps({"seeds": [{"label": "old door!", "type": "topic"}]}),  # a, try 2
+            _json.dumps({"seeds": [{"label": "A brand new door", "type": "topic"}]}),  # b
+        ]
+        monkeypatch.setattr(llm, "_post", lambda *a, **k: replies.pop(0))
+        with app.app_context():
+            llm.set_config_json(llm.CONFIG_KEY_CHAIN, ["a", "b"])
+        r = client.post("/api/seeds", json={"count": 4, "exclude": ["Old door"]})
+        assert r.status_code == 200
+        assert [s["label"] for s in r.get_json()["seeds"]] == ["A brand new door"]
+
+    def test_prompt_examples_never_reach_the_screen(self, client, monkeypatch):
+        """A model sometimes copies a worked example out of its own prompt —
+        'The woman who mapped the ocean floor' really did turn up as a path
+        on a Maillard-reaction page. Those labels are dropped from seeds and
+        page buttons alike."""
+        import json as _json
+
+        payload = {
+            "title": "The Maillard Reaction",
+            "blurb": "Browning is chemistry.",
+            "buttons": [
+                {"label": "The woman who mapped the ocean floor", "type": "topic"},
+                {"label": "Why are there no green mammals?", "type": "question"},
+                {"label": "Umami and the science of savory", "type": "topic"},
+            ],
+            "seeds": [
+                {"label": "Australia is wider than the Moon", "type": "fact"},
+                {"label": "The clock that runs on melting ice", "type": "topic"},
+                {"label": "The hum heard only in Taos", "type": "topic"},
+            ],
+        }
+        monkeypatch.setattr(llm, "_post", lambda *a, **k: _json.dumps(payload))
+
+        page = client.post("/api/page", json={"label": "The Maillard Reaction"}).get_json()
+        assert [b["label"] for b in page["buttons"]] == ["Umami and the science of savory"]
+
+        seeds = client.post("/api/seeds", json={"count": 3}).get_json()["seeds"]
+        assert [s["label"] for s in seeds] == ["The hum heard only in Taos"]
+
     def test_topical_seeds_require_login(self, client, stub_llm):
         assert client.post("/api/seeds/topical", json={}).status_code == 401
 
@@ -341,7 +397,7 @@ class TestGeneration:
         signed_in.put("/api/email-prefs", json={"topics": ["astronomy"]})
         seeds = [
             {"label": "Astronomy", "type": "topic"},
-            {"label": "The star that vanished without a supernova", "type": "fact"},
+            {"label": "The telescope buried under a Chilean mountain", "type": "topic"},
             {"label": "The Astronomy.", "type": "topic"},
             {"label": "astronomy!", "type": "topic"},
         ]
@@ -349,7 +405,7 @@ class TestGeneration:
         r = signed_in.post("/api/seeds/topical", json={})
         assert r.status_code == 200
         labels = [s["label"] for s in r.get_json()["seeds"]]
-        assert labels == ["The star that vanished without a supernova"]
+        assert labels == ["The telescope buried under a Chilean mountain"]
 
     def test_topical_seeds_count_against_quota(self, signed_in, stub_llm, app):
         signed_in.put("/api/email-prefs", json={"topics": ["astronomy"]})
@@ -389,7 +445,7 @@ class TestGeneration:
             _json.dumps({"seeds": [{"label": "Astronomy", "type": "topic"}]}),
             _json.dumps({"seeds": [{"label": "astronomy!", "type": "topic"}]}),
             _json.dumps(
-                {"seeds": [{"label": "The star that vanished without a supernova", "type": "fact"}]}
+                {"seeds": [{"label": "The telescope buried under a Chilean mountain", "type": "topic"}]}
             ),
         ]
         monkeypatch.setattr(llm, "_post", lambda *a, **k: replies.pop(0))
@@ -399,7 +455,7 @@ class TestGeneration:
         r = signed_in.post("/api/seeds/topical", json={})
         assert r.status_code == 200
         labels = [s["label"] for s in r.get_json()["seeds"]]
-        assert labels == ["The star that vanished without a supernova"]
+        assert labels == ["The telescope buried under a Chilean mountain"]
 
     def test_more_and_ask_and_recap(self, client, stub_llm):
         assert client.post("/api/more", json={"title": "t", "said": "s"}).get_json()["more"]
@@ -498,7 +554,7 @@ class TestGeneration:
             lambda *a, **k: '{"title":"t","blurb":"b","buttons":['
             '{"label":"Why do rivers meander?","type":"fact"},'
             '{"label":"The secret map that sold a nation","type":"question"},'
-            '{"label":"Australia is wider than the Moon","type":"fact"}]}',
+            '{"label":"Wombats produce cube-shaped droppings","type":"fact"}]}',
         )
         buttons = client.post("/api/page", json={"label": "x", "kind": "fact"}).get_json()["buttons"]
         assert buttons[0]["type"] == "question"  # asks → question, whatever was typed

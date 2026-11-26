@@ -54,6 +54,32 @@ _KIND_RULE = (
     "('Why are there no green mammals?'); otherwise \"topic\" — a subject named "
     "as a noun phrase ('The woman who mapped the ocean floor'). "
     "A good hand mixes all three shapes. "
+    "The quoted examples illustrate phrasing only — never produce any of them as a door. "
+)
+
+
+def label_key(label: str) -> str:
+    """One spelling for comparing door labels: case, spacing and terminal
+    punctuation never make two labels different."""
+    return " ".join(str(label).replace("’", "'").lower().split()).rstrip("?.! ")
+
+
+# Every label quoted as an example anywhere in these prompts. Models copy
+# examples verbatim into output often enough that one turned up as a path on
+# a Maillard-reaction page, so the API drops these exact labels from every
+# generated hand. Quote a new example in a prompt → add it here.
+EXAMPLE_LABELS = frozenset(
+    label_key(l)
+    for l in [
+        "Australia is wider than the Moon",
+        "Why are there no green mammals?",
+        "The woman who mapped the ocean floor",
+        "The clock that runs on melting ice",
+        "Interesting facts about clocks",
+        "The star that vanished without a supernova",
+        "Astronomy basics",
+        "The astronomy of cooking",
+    ]
 )
 
 _PAGE_SHAPE = (
@@ -67,7 +93,8 @@ _PAGE_SHAPE = (
     f'"realm": {_REALM_CHOICES} — the realm of knowledge this page belongs to}}. '
     f"The realms are: {_REALM_MENU}. "
     "Return exactly 5 buttons that are a lively mix of surprising facts, provocative open questions, "
-    "and adjacent topics worth wandering into. " + _KIND_RULE
+    "and adjacent topics worth wandering into — every one of them growing out of this page's own "
+    "subject, never an unrelated topic. " + _KIND_RULE
     # Terms become tap-to-wander links inside the blurb. The server drops any
     # that don't appear verbatim, so "copied character-for-character" is load-
     # bearing: a paraphrased term is an invisible link.

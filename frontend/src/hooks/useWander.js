@@ -115,20 +115,63 @@ function readDealtCache() {
   }
 }
 
+// Pages actually walked through, remembered per browser — a different memory
+// from the dealt one. Dealt knows which doors reached the screen; this knows
+// which doors were opened and which page titles they landed on, however the
+// reader got there: a home door, a page's own doors, a blurb link, the ask
+// box, a saved or shared page. Without it, doors to already-visited pages
+// kept coming back — cached pages serve the hand they were born with, and
+// the server's exclude lists only ever saw the dealt labels.
+const WALKED_CACHE_KEY = 'curio:walked:v1';
+// Longer than the dealt memory: walking through a door is a stronger signal
+// than merely being shown one.
+const WALKED_REMEMBERED = 300;
+// How much of the walked tail rides along in server exclude lists. The hard
+// guarantee is the client-side filter; the list just steers generation.
+const WALKED_EXCLUDE = 20;
+
+// One spelling for comparing door labels with page titles — the mirror of
+// label_key in backend/curio/prompts.py, so both sides agree on what counts
+// as the same door.
+function labelKey(label) {
+  return String(label)
+    .replace(/’/g, "'")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(' ')
+    .replace(/[?.! ]+$/, '');
+}
+
+function readWalkedCache() {
+  try {
+    const list = JSON.parse(localStorage.getItem(WALKED_CACHE_KEY));
+    return Array.isArray(list) ? list.filter((l) => typeof l === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export function useWander(user) {
   const signedIn = !!(user && user.id != null);
 
   const [view, setView] = useState('home'); // home | page | saved | map | atlas | recap | auth | settings | admin
   const [trail, setTrail] = useState([]); // current linear path (page objects)
   const [seeds, setSeeds] = useState(() => {
-    // Instant first paint, avoiding doors remembered from past visits. The
-    // memory now outgrows the shipped pool, so when nothing truly new is
-    // left, top up avoiding only the recent tail — the doors that come back
-    // are the ones dealt longest ago, not last night's.
+    // Instant first paint, avoiding doors remembered from past visits —
+    // dealt and walked both. The memory now outgrows the shipped pool, so
+    // when nothing truly new is left, top up avoiding only the recent tail —
+    // the doors that come back are the ones from longest ago, not last
+    // night's.
     const dealt = readDealtCache();
-    const hand = pickSeeds(HAND, dealt);
+    const walked = readWalkedCache();
+    const hand = pickSeeds(HAND, [...dealt, ...walked]);
     if (hand.length < HAND) {
-      const avoid = [...dealt.slice(-RECENT_EXCLUDE), ...hand.map((s) => s.label)];
+      const avoid = [
+        ...dealt.slice(-RECENT_EXCLUDE),
+        ...walked.slice(-RECENT_EXCLUDE),
+        ...hand.map((s) => s.label),
+      ];
       hand.push(...pickSeeds(HAND - hand.length, avoid));
     }
     return hand.length ? hand : pickSeeds(HAND);
@@ -161,6 +204,11 @@ export function useWander(user) {
   const seenRef = useRef(new Set()); // doors dealt in the current pass through the pool
   const dealtRef = useRef(null); // every door dealt — this session plus what past visits remember
   if (dealtRef.current === null) dealtRef.current = new Set(readDealtCache());
+  const walkedRef = useRef(null); // walked labels/titles in order, for exclude lists
+  if (walkedRef.current === null) walkedRef.current = readWalkedCache();
+  const walkedKeysRef = useRef(null); // the same, normalised, for fast filtering
+  if (walkedKeysRef.current === null)
+    walkedKeysRef.current = new Set(walkedRef.current.map(labelKey));
   const refillingRef = useRef(false); // one restock call at a time
   const seedsLoadingRef = useRef(false); // one hand refresh at a time
   const handFreshAtRef = useRef(Date.now()); // when the main hand was last dealt
@@ -475,6 +523,40 @@ export function useWander(user) {
     }
   }
 
+  // Walking through a door — or landing on a page by any other road — goes in
+  // the walked memory: original spelling in the list (for exclude lists the
+  // server reads), normalised key in the set (for filtering). Falsy entries
+  // are skipped so a surprise door's null label can be passed without
+  // ceremony.
+  function markWalked(labels) {
+    let grew = false;
+    for (const l of labels) {
+      if (!l) continue;
+      const key = labelKey(l);
+      if (walkedKeysRef.current.has(key)) continue;
+      walkedKeysRef.current.add(key);
+      walkedRef.current.push(l);
+      grew = true;
+    }
+    if (!grew) return;
+    if (walkedRef.current.length > WALKED_REMEMBERED) {
+      walkedRef.current = walkedRef.current.slice(-WALKED_REMEMBERED);
+      walkedKeysRef.current = new Set(walkedRef.current.map(labelKey));
+    }
+    try {
+      localStorage.setItem(WALKED_CACHE_KEY, JSON.stringify(walkedRef.current));
+    } catch {
+      /* storage blocked — the memory just lives for this session */
+    }
+  }
+
+  // The filter every hand goes through: a door whose label matches a walked
+  // page (by the shared key, so "Why cats purr?" and "Why Cats Purr" agree)
+  // never reaches the screen while anything fresh is available.
+  function notWalked(s) {
+    return !walkedKeysRef.current.has(labelKey(s.label));
+  }
+
   async function loadSeeds() {
     // Background refresh: home is already showing pool seeds; fresh doors
     // swap in with a fade. The exclude list is the remembered past, not just
@@ -484,8 +566,15 @@ export function useWander(user) {
     seedsLoadingRef.current = true;
     try {
       const onScreen = seedsRef.current.map((s) => s.label);
+      // Most-important-first: the server keeps only the first 80 entries, so
+      // the on-screen hand and the walked tail must never be what trimming
+      // throws away.
       const exclude = [
-        ...new Set([...[...dealtRef.current].slice(-RECENT_EXCLUDE), ...onScreen]),
+        ...new Set([
+          ...onScreen,
+          ...walkedRef.current.slice(-WALKED_EXCLUDE),
+          ...[...dealtRef.current].slice(-RECENT_EXCLUDE),
+        ]),
       ];
       const j = await api.generateSeeds({ count: HAND, exclude });
       // Take whatever came back rather than insisting on a full hand. Free
@@ -497,8 +586,9 @@ export function useWander(user) {
         // The dealt memory is longer than the exclude list the server saw,
         // so a "fresh" hand can still carry a door from further back. Deal
         // the genuinely new ones first; repeats only fill what's left.
-        const novel = j.seeds.filter((s) => !dealtRef.current.has(s.label));
-        const hand = (novel.length ? novel : j.seeds).slice(0, HAND);
+        const novel = j.seeds.filter((s) => !dealtRef.current.has(s.label) && notWalked(s));
+        const unwalked = novel.length ? novel : j.seeds.filter(notWalked);
+        const hand = (unwalked.length ? unwalked : j.seeds).slice(0, HAND);
         if (hand.length < HAND) {
           hand.push(
             ...dealNovel(poolRef.current, HAND - hand.length, hand.map((s) => s.label), seenRef.current)
@@ -525,10 +615,15 @@ export function useWander(user) {
   // static list on a loop. That is the bug behind "it feels hard coded".
   async function maybeRefillPool(force = false) {
     if (refillingRef.current) return;
-    const novel = poolRef.current.filter((s) => !dealtRef.current.has(s.label));
+    const novel = poolRef.current.filter((s) => !dealtRef.current.has(s.label) && notWalked(s));
     if (!force && novel.length >= REFILL_BELOW) return;
     refillingRef.current = true;
-    const recent = [...dealtRef.current].slice(-RECENT_EXCLUDE);
+    const recent = [
+      ...new Set([
+        ...walkedRef.current.slice(-WALKED_EXCLUDE),
+        ...[...dealtRef.current].slice(-RECENT_EXCLUDE),
+      ]),
+    ];
     try {
       const j = await api.generateSeeds({ count: 6, exclude: recent });
       if (j.seeds && j.seeds.length) addToPool(j.seeds);
@@ -545,15 +640,23 @@ export function useWander(user) {
   // nothing newer — which is exactly when the background restock kicks in.
   function dealNovel(pool, n, avoid, seen) {
     const taken = [...avoid];
-    const hand = pickSeeds(n, taken, pool.filter((s) => !dealtRef.current.has(s.label)));
+    // A door that leads somewhere already walked is dead weight however
+    // novel the dealt memory thinks it is — every tier skips those, and only
+    // the last resort reaches back into the full pool, because the one thing
+    // worse than a familiar door is an empty slot.
+    const unwalked = pool.filter(notWalked);
+    const hand = pickSeeds(n, taken, unwalked.filter((s) => !dealtRef.current.has(s.label)));
     if (hand.length < n) {
       hand.push(
         ...pickSeeds(
           n - hand.length,
           [...taken, ...hand.map((s) => s.label)],
-          pool.filter((s) => !seen.has(s.label))
+          unwalked.filter((s) => !seen.has(s.label))
         )
       );
+    }
+    if (hand.length < n) {
+      hand.push(...pickSeeds(n - hand.length, [...taken, ...hand.map((s) => s.label)], unwalked));
     }
     if (hand.length < n) {
       hand.push(...pickSeeds(n - hand.length, [...taken, ...hand.map((s) => s.label)], pool));
@@ -681,15 +784,21 @@ export function useWander(user) {
     try {
       // 8 (the API cap) rather than 6: dealing 4 out of 6 left the pool two
       // doors deep, which put a fresh generation behind nearly every shuffle.
-      const exclude = [...dealtRef.current].slice(-RECENT_EXCLUDE);
+      const exclude = [
+        ...new Set([
+          ...walkedRef.current.slice(-WALKED_EXCLUDE),
+          ...[...dealtRef.current].slice(-RECENT_EXCLUDE),
+        ]),
+      ];
       const j = await api.generateTopicalSeeds({ count: 8, exclude });
       if (!stillLive()) return;
       if (j.seeds && j.seeds.length) {
         addToTopicalPool(j.seeds);
         // Same novelty-first deal as the main row: repeats from beyond the
         // server's exclude window go to the back of the hand, not the screen.
-        const novel = j.seeds.filter((s) => !dealtRef.current.has(s.label));
-        const hand = (novel.length ? novel : j.seeds).slice(0, TOPICAL_HAND);
+        const novel = j.seeds.filter((s) => !dealtRef.current.has(s.label) && notWalked(s));
+        const unwalked = novel.length ? novel : j.seeds.filter(notWalked);
+        const hand = (unwalked.length ? unwalked : j.seeds).slice(0, TOPICAL_HAND);
         for (const s of hand) topicalSeenRef.current.add(s.label);
         markDealt(hand.map((s) => s.label));
         setTopicalSeeds(hand);
@@ -730,11 +839,18 @@ export function useWander(user) {
 
   async function maybeRefillTopicalPool(force = false) {
     if (topicalRefillingRef.current) return;
-    const novel = topicalPoolRef.current.filter((s) => !dealtRef.current.has(s.label));
+    const novel = topicalPoolRef.current.filter(
+      (s) => !dealtRef.current.has(s.label) && notWalked(s)
+    );
     if (!force && novel.length >= 8) return;
     topicalRefillingRef.current = true;
     try {
-      const exclude = [...dealtRef.current].slice(-RECENT_EXCLUDE);
+      const exclude = [
+        ...new Set([
+          ...walkedRef.current.slice(-WALKED_EXCLUDE),
+          ...[...dealtRef.current].slice(-RECENT_EXCLUDE),
+        ]),
+      ];
       const j = await api.generateTopicalSeeds({ count: 8, exclude });
       if (j.seeds && j.seeds.length) {
         addToTopicalPool(j.seeds);
@@ -780,8 +896,12 @@ export function useWander(user) {
     const priorTitles = (resetTo !== null ? [] : trail).map((p) => p.title).slice(-4);
     // Tree bookkeeping: capture the parent before the await.
     const parentId = resetTo !== null ? null : current ? current.nodeId : null;
+    // The surprise promise is "somewhere I haven't been" — the walked memory
+    // is the honest record of that, across sessions, not just this wander's
+    // tree. The server keeps the first 20 entries: 14 walked + the 6 on
+    // screen fit exactly.
     const exclude = surprise
-      ? [...visitedRef.current.slice(-12).map((n) => n.title), ...seedsRef.current.map((s) => s.label)]
+      ? [...walkedRef.current.slice(-14), ...seedsRef.current.map((s) => s.label)]
       : [];
     try {
       const j = await api.streamPage(
@@ -806,13 +926,19 @@ export function useWander(user) {
         }
       );
       if (myReq !== reqId.current) return; // user navigated away — drop stale result
+      const title = j.title || label || 'Somewhere unexpected';
+      // The walked memory records both the label tapped and the title it
+      // landed on (they often differ) — marked before the buttons filter so
+      // a cached page pointing back where the reader has been, or at itself,
+      // sheds those doors on arrival.
+      markWalked([label, title]);
       const page = {
         nodeId: ++idRef.current,
         parentId,
         kind: type,
-        title: j.title || label || 'Somewhere unexpected',
+        title,
         blurb: j.blurb || '',
-        buttons: (j.buttons || []).slice(0, 5),
+        buttons: (j.buttons || []).filter((b) => b && b.label && notWalked(b)).slice(0, 5),
         terms: (j.terms || []).slice(0, 4),
         realm: j.realm || null, // atlas territory, tagged at generation
       };
@@ -853,15 +979,18 @@ export function useWander(user) {
     setDoorsLoading(true);
     setDoorsError(null);
     try {
+      // Most-important-first — the server keeps only the first 80 entries:
+      // the hand being replaced, then the walked tail (which covers the
+      // trail's titles too), then the dealt tail.
       const exclude = [
         ...new Set([
-          ...[...dealtRef.current].slice(-RECENT_EXCLUDE),
-          ...visitedRef.current.slice(-8).map((n) => n.title),
           ...buttons.map((b) => b.label),
+          ...walkedRef.current.slice(-WALKED_EXCLUDE),
+          ...[...dealtRef.current].slice(-RECENT_EXCLUDE),
         ]),
       ];
       const j = await api.generatePageDoors({ title, said: blurb, exclude });
-      const fresh = (j.seeds || []).slice(0, 5);
+      const fresh = (j.seeds || []).filter(notWalked).slice(0, 5);
       if (fresh.length) {
         markDealt(buttons.map((b) => b.label)); // shown, and passed over
         // Guarded by title: a result landing after the user walked on
@@ -898,7 +1027,13 @@ export function useWander(user) {
     setLoading(false);
     setError(null);
     clearPageExtras();
-    const page = { ...p, nodeId: ++idRef.current, parentId: null };
+    markWalked([p.title]); // reopening a stored page counts as walking it
+    const page = {
+      ...p,
+      nodeId: ++idRef.current,
+      parentId: null,
+      buttons: (p.buttons || []).filter((b) => b && b.label && notWalked(b)),
+    };
     visitedRef.current.push(page);
     setTrail([page]);
     setView('page');
@@ -1123,6 +1258,10 @@ export function useWander(user) {
         buttons: p.buttons || [],
       }));
       idRef.current = nodes.reduce((m, n) => Math.max(m, n.nodeId || 0), idRef.current);
+      // Every page of the reopened wander was walked — remember them, then
+      // let each page shed its doors to places the reader has since been.
+      markWalked(nodes.map((n) => n.title));
+      for (const n of nodes) n.buttons = n.buttons.filter((b) => b && b.label && notWalked(b));
       visitedRef.current = nodes;
       wanderIdRef.current = r.id != null ? r.id : id;
       wanderPromiseRef.current = null;
@@ -1197,6 +1336,7 @@ export function useWander(user) {
         setView('home');
         return;
       }
+      markWalked([p.title]); // a shared page read is a page walked
       const page = {
         nodeId: ++idRef.current,
         parentId: null,
@@ -1205,7 +1345,7 @@ export function useWander(user) {
         blurb: p.blurb || '',
         more: p.more || [],
         qa: p.qa || [],
-        buttons: (p.buttons || []).slice(0, 5),
+        buttons: (p.buttons || []).filter((b) => b && b.label && notWalked(b)).slice(0, 5),
         terms: (p.terms || []).slice(0, 4),
       };
       visitedRef.current.push(page);

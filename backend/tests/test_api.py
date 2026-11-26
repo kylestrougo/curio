@@ -561,6 +561,35 @@ class TestGeneration:
         assert buttons[1]["type"] == "topic"     # doesn't ask → not a question
         assert buttons[2]["type"] == "fact"      # well-typed statements pass through
 
+    def test_type_prefixes_are_stripped_from_labels(self, client, monkeypatch):
+        """A model that writes 'Fact: …' into the label doubles the badge the
+        user already sees (a real hand read Fact: / Question: / Topic: five
+        times over). The prefix comes off and stands as the type hint it was,
+        with the question-mark rule still ruling last."""
+        import json as _json
+
+        payload = {
+            "title": "t",
+            "blurb": "b",
+            "buttons": [
+                {"label": "Fact: The first named hurricane was actually a man", "type": "topic"},
+                {"label": "Question: Why do we stop naming storms after real people?", "type": "topic"},
+                {"label": "Topic: The woman who named the first storm", "type": "fact"},
+                {"label": "Path — tracking a storm by its name", "type": "fact"},
+                {"label": "Question: Names retire after deadly storms", "type": "question"},
+            ],
+        }
+        monkeypatch.setattr(llm, "_post", lambda *a, **k: _json.dumps(payload))
+        buttons = client.post("/api/page", json={"label": "x", "kind": "fact"}).get_json()["buttons"]
+        assert buttons == [
+            {"label": "The first named hurricane was actually a man", "type": "fact"},
+            {"label": "Why do we stop naming storms after real people?", "type": "question"},
+            {"label": "The woman who named the first storm", "type": "topic"},
+            {"label": "tracking a storm by its name", "type": "topic"},
+            # the prefix claimed question, but the label doesn't ask
+            {"label": "Names retire after deadly storms", "type": "topic"},
+        ]
+
 
 class TestAdmin:
     def test_admin_endpoints_require_admin(self, client):

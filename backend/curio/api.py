@@ -55,6 +55,11 @@ def _clean_list(value, limit: int = 20, item_limit: int = MAX_TEXT_IN) -> list[s
     return out
 
 
+# A label that opens by naming its own kind: "Fact: …", "Question — …",
+# "Topic:…", "Path: …". The dash variants show up too.
+_TYPE_PREFIX = re.compile(r"^(fact|question|topic|path)\s*[:\-–—]\s*", re.IGNORECASE)
+
+
 def _normalise_buttons(raw, limit: int = 5) -> list[dict]:
     """Free models are loose about the button shape. Coerce it into ours."""
     buttons = []
@@ -69,6 +74,15 @@ def _normalise_buttons(raw, limit: int = 5) -> list[dict]:
         else:
             continue
         label = _clean_text(label, 160)
+        # Some models write the type into the label on top of the type field
+        # ("Fact: Names retire after deadly storms"), doubling the badge the
+        # user already sees. Strip the prefix and let it stand as the type
+        # hint it was — the phrasing rules below still have the final say.
+        m = _TYPE_PREFIX.match(label)
+        while m:
+            label = label[m.end():]
+            kind = {"path": "topic"}.get(m.group(1).lower(), m.group(1).lower())
+            m = _TYPE_PREFIX.match(label)
         if not label:
             continue
         # A model sometimes copies a worked example straight out of its own

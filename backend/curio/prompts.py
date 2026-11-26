@@ -54,6 +54,8 @@ _KIND_RULE = (
     "('Why are there no green mammals?'); otherwise \"topic\" — a subject named "
     "as a noun phrase ('The woman who mapped the ocean floor'). "
     "A good hand mixes all three shapes. "
+    'A label never begins by naming its own type — no "Fact:", "Question:" or "Topic:" '
+    "prefix; the type field alone carries that. "
     "The quoted examples illustrate phrasing only — never produce any of them as a door. "
 )
 

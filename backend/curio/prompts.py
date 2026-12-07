@@ -91,17 +91,23 @@ EXAMPLE_LABELS = frozenset(
 # while the blurbs gained an actual mechanism or story.
 _BLURB_SPEC = "3 vivid accurate sentences totaling under 60 words"
 
-# The rest of the lab's winning arm. The judge found depth rose with no new
+# The generic half of the lab's winning arm, shared by every prompt that
+# writes facts the reader will take as true: the page blurb, "tell me more",
+# the ask box, and all three lenses. The judge found depth rose with no new
 # false-flagged claims. The traps taught the limit of this sentence, though:
 # no prompt wording stopped any model from writing a confident page about a
 # subject that does not exist — that defense has to be structural (verify
 # subjects against something real), not textual.
+_CITEABLE = (
+    " Every proper noun, number, and date you write must be one you could "
+    "cite a mainstream source for. When unsure of a specific, state the "
+    "general truth without it. Never invent names, studies, or statistics."
+)
+
+# The page-specific half: what the blurb leads with.
 _GROUNDING = (
     " Lead the blurb with the mechanism or story behind the subject, not a "
-    "headline restating it. Every proper noun, number, and date in the blurb "
-    "must be one you could cite a mainstream source for. When unsure of a "
-    "specific, state the general truth without it. Never invent names, "
-    "studies, or statistics."
+    "headline restating it." + _CITEABLE
 )
 
 
@@ -351,7 +357,8 @@ def more(title: str, said: str) -> tuple[str, str]:
         PERSONA + " " + _JSON_RULE
         + '{"more": "3-4 vivid accurate sentences"}. '
         "Go one level deeper on the page — new detail, mechanism, or story. "
-        "Do not repeat anything already said. " + _MARK_TERMS
+        "Do not repeat anything already said."
+        + _CITEABLE + " " + _MARK_TERMS
     )
     return system, f'Page: "{title}".\nAlready said: {said}\nTell me more.'
 
@@ -361,7 +368,8 @@ def ask(title: str, said: str, question: str) -> tuple[str, str]:
         PERSONA + " " + _JSON_RULE
         + '{"answer": "2-4 clear accurate sentences"}. '
         "Answer the user's follow-up question in the context of the page. "
-        "If you do not know, say so plainly instead of guessing. " + _MARK_TERMS
+        "If you do not know, say so plainly instead of guessing."
+        + _CITEABLE + " " + _MARK_TERMS
     )
     return system, f'Page: "{title}".\nPage says: {said}\nFollow-up question: {question}'
 
@@ -379,7 +387,8 @@ def more_prose(title: str, said: str) -> tuple[str, str]:
         + " Respond with ONLY the prose of your answer — no JSON, no markdown, no preamble. "
         "Write 3-4 vivid accurate sentences. "
         "Go one level deeper on the page — new detail, mechanism, or story. "
-        "Do not repeat anything already said. " + _MARK_TERMS
+        "Do not repeat anything already said."
+        + _CITEABLE + " " + _MARK_TERMS
     )
     return system, f'Page: "{title}".\nAlready said: {said}\nTell me more.'
 
@@ -390,7 +399,8 @@ def ask_prose(title: str, said: str, question: str) -> tuple[str, str]:
         + " Respond with ONLY the prose of your answer — no JSON, no markdown, no preamble. "
         "Write 2-4 clear accurate sentences. "
         "Answer the user's follow-up question in the context of the page. "
-        "If you do not know, say so plainly instead of guessing. " + _MARK_TERMS
+        "If you do not know, say so plainly instead of guessing."
+        + _CITEABLE + " " + _MARK_TERMS
     )
     return system, f'Page: "{title}".\nPage says: {said}\nFollow-up question: {question}'
 
@@ -411,7 +421,9 @@ LENSES = {
         "Tell me about one person behind this — a discoverer, maker, rival, "
         "or someone whose life it changed. Be concrete about who they were "
         "and what they actually did; prefer the less-told figure over the "
-        "famous one when both fit."
+        "famous one when both fit, but the person must be real and documented "
+        "— someone the reader could look up afterward, never a composite or "
+        "invented figure."
     ),
     "zoom": (
         "Zoom out: tell me what larger pattern, system, or story this page "
@@ -429,7 +441,8 @@ LENSES = {
 # instruction it was the clause models dropped first.
 _LENS_LENGTH = (
     " Answer in 2-3 tight accurate sentences — 70 words at the very most. "
-    "Do not repeat anything already said. " + _MARK_TERMS
+    "Do not repeat anything already said."
+    + _CITEABLE + " " + _MARK_TERMS
 )
 
 

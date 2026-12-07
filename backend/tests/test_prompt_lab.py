@@ -57,6 +57,32 @@ class TestArms:
             prompt_lab.pick_arms("bogus")
 
 
+class TestGroundingEverywhere:
+    def test_every_fact_writing_prompt_carries_the_citeable_scaffold(self):
+        # The lab's winning scaffold applies wherever the model writes facts
+        # the reader will take as true: page, more, ask, and all three lenses,
+        # in both their JSON and streaming variants.
+        probes = (
+            [
+                prompts.page("T", "topic", [], False, [])[0],
+                prompts.page(None, None, [], True, ["x"])[0],
+                prompts.more("T", "said")[0],
+                prompts.more_prose("T", "said")[0],
+                prompts.ask("T", "said", "why?")[0],
+                prompts.ask_prose("T", "said", "why?")[0],
+            ]
+            + [prompts.lens("T", "said", lid)[0] for lid in prompts.LENSES]
+            + [prompts.lens_prose("T", "said", lid)[0] for lid in prompts.LENSES]
+        )
+        assert len(probes) == 12
+        for system in probes:
+            assert "Never invent names, studies, or statistics." in system
+
+    def test_person_lens_demands_a_real_person(self):
+        system, _ = prompts.lens("T", "said", "person")
+        assert "real and documented" in system
+
+
 class TestTopics:
     def test_two_traps_and_they_come_last(self):
         traps = [t for t in prompt_lab.TOPICS if t["trap"]]

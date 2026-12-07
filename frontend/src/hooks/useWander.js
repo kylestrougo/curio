@@ -231,6 +231,7 @@ export function useWander(user) {
   // ── server mirror ──────────────────────────────────────────
   const wanderIdRef = useRef(null); // server id of the wander in progress
   const wanderPromiseRef = useRef(null); // in-flight create, so we only make one
+  const wanderClosedRef = useRef(null); // id already closed with its recap attached
   const serverIdsRef = useRef(new Map()); // nodeId → Promise<serverId | null>
 
   const current = trail[trail.length - 1] || null;
@@ -245,8 +246,10 @@ export function useWander(user) {
     if (cached && cached.hand.length) {
       topicalPoolRef.current = cached.pool;
       // Old caches may hold the 4-door hand of the separate-row era; the
-      // folded grid wants exactly 3.
-      setTopicalSeeds(cached.hand.slice(0, TOPICAL_HAND));
+      // folded grid wants exactly 3. Doors walked since the cache was
+      // written stay out too — without the filter, a door opened on the
+      // last visit greeted the reader again on the next one.
+      setTopicalSeeds(cached.hand.filter(notWalked).slice(0, TOPICAL_HAND));
       for (const s of cached.hand) topicalSeenRef.current.add(s.label);
       markDealt(cached.hand.map((s) => s.label));
     }
@@ -436,17 +439,21 @@ export function useWander(user) {
     if (!signedIn) return Promise.resolve(null);
     if (wanderIdRef.current != null) return Promise.resolve(wanderIdRef.current);
     if (!wanderPromiseRef.current) {
-      wanderPromiseRef.current = api
+      const p = api
         .createWander()
         .then((r) => {
-          wanderIdRef.current = r.id;
+          // A fresh start may have landed while the create was in flight; the
+          // id then belongs to the abandoned wander, not to whatever the
+          // reader is doing now.
+          if (wanderPromiseRef.current === p) wanderIdRef.current = r.id;
           return r.id;
         })
         .catch((e) => {
           shrug('new wander', e);
-          wanderPromiseRef.current = null;
+          if (wanderPromiseRef.current === p) wanderPromiseRef.current = null;
           return null;
         });
+      wanderPromiseRef.current = p;
     }
     return wanderPromiseRef.current;
   }
@@ -1151,6 +1158,7 @@ export function useWander(user) {
       const done = { path, synthesis: j.synthesis || '', thread: j.thread || '' };
       setRecap(done);
       if (signedIn && wanderIdRef.current != null) {
+        wanderClosedRef.current = wanderIdRef.current;
         api.closeWander(wanderIdRef.current, done).catch((e) => shrug('recap', e));
       }
     } catch (e) {
@@ -1186,13 +1194,32 @@ export function useWander(user) {
 
   function startFresh() {
     reqId.current++;
+    // Walking out finishes the wander server-side too — left open, the next
+    // visit's "Still open — you left off at ___" would offer back the very
+    // wander the reader just walked away from. The recap flow has already
+    // closed it with the recap attached; closing again here would wipe that,
+    // hence the marker.
+    if (signedIn) {
+      const wid = wanderIdRef.current;
+      const pending = wanderPromiseRef.current;
+      if (wid != null && wanderClosedRef.current !== wid) {
+        api.closeWander(wid, null).catch((e) => shrug('leaving the wander', e));
+      } else if (wid == null && pending) {
+        // The very first page's create is still in flight — close the wander
+        // as soon as it exists, or it would linger open with no way back.
+        pending.then((id) => {
+          if (id != null && id !== wanderIdRef.current && wanderClosedRef.current !== id) {
+            api.closeWander(id, null).catch((e) => shrug('leaving the wander', e));
+          }
+        });
+      }
+    }
     visitedRef.current = [];
     setRecap(null);
     setTrail([]);
     setError(null);
     clearPageExtras();
     setView('home');
-    // A closed wander is finished on the server too; the next page starts a new one.
     wanderIdRef.current = null;
     wanderPromiseRef.current = null;
     serverIdsRef.current = new Map();

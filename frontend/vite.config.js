@@ -15,10 +15,13 @@ export default defineConfig({
     // imports from outside the frontend root. Build output is unaffected.
     fs: { allow: ['..'] },
     proxy: {
+      // The one-letter prefixes are anchored as ^/d/ etc. — a bare '/s'
+      // string-matches every path that merely starts with it, and dev served
+      // nothing because '/src/main.jsx' was proxied to Flask.
       '/api': { target: backend, changeOrigin: false },
-      '/d': { target: backend, changeOrigin: false },
-      '/s': { target: backend, changeOrigin: false },
-      '/unsub': { target: backend, changeOrigin: false },
+      '^/d/': { target: backend, changeOrigin: false },
+      '^/s/': { target: backend, changeOrigin: false },
+      '^/unsub/': { target: backend, changeOrigin: false },
     },
   },
   build: {

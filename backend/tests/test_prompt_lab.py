@@ -51,8 +51,8 @@ class TestArms:
 
     def test_pick_arms(self):
         assert prompt_lab.pick_arms(None) == prompt_lab.ARMS
-        picked = prompt_lab.pick_arms("grounded,baseline")
-        assert [a["key"] for a in picked] == ["grounded", "baseline"]
+        picked = prompt_lab.pick_arms("classic,baseline")
+        assert [a["key"] for a in picked] == ["classic", "baseline"]
         with pytest.raises(ValueError, match="unknown arm"):
             prompt_lab.pick_arms("bogus")
 
@@ -142,29 +142,29 @@ def _row(arm, ok=True, trap=False, depth=2, verdicts=(), lat=1000, model="m:free
 SCENARIO = [
     _row("baseline", depth=1),
     _row("baseline", trap=True, ok=False),  # refused the trap: good
-    _row("deep-60", depth=3),
-    _row("deep-60", trap=True, ok=False),
-    _row("deep-90", depth=3, verdicts=("false",), lat=400),  # fast but fabricates
-    _row("deep-90", trap=True, ok=True),  # confident page about fiction
+    _row("deep-90", depth=3),
+    _row("deep-90", trap=True, ok=False),
+    _row("classic", depth=3, verdicts=("false",), lat=400),  # fast but fabricates
+    _row("classic", trap=True, ok=True),  # confident page about fiction
 ]
 
 
 class TestScoring:
     def test_summarize_counts_the_right_things(self):
         s = prompt_lab.summarize(SCENARIO)
-        g90 = s[("deep-90", "m:free")]
-        assert g90["false_n"] == 1
-        assert (g90["confab"], g90["traps"]) == (1, 1)
-        g60 = s[("deep-60", "m:free")]
-        assert g60["false_n"] == 0 and g60["confab"] == 0
-        assert g60["depth"] == [3]
+        bad = s[("classic", "m:free")]
+        assert bad["false_n"] == 1
+        assert (bad["confab"], bad["traps"]) == (1, 1)
+        clean = s[("deep-90", "m:free")]
+        assert clean["false_n"] == 0 and clean["confab"] == 0
+        assert clean["depth"] == [3]
 
     def test_fabricating_arm_cannot_win(self):
         lines = "\n".join(prompt_lab.verdict_lines(prompt_lab.summarize(SCENARIO)))
-        # deep-90 is deepest AND fastest — and still loses to the clean arm.
-        assert "deep-60 leads" in lines
+        # classic is as deep as deep-90 AND faster — and still loses to the clean arm.
+        assert "deep-90 leads" in lines
         assert "baseline for comparison" in lines
-        assert "do not exist: deep-90" in lines
+        assert "do not exist: classic" in lines
 
     def test_judge_wipeout_judges_nothing(self):
         rows = [_row("baseline")]
@@ -205,8 +205,8 @@ class TestPipeline:
         runs = glob.glob(os.path.join(str(tmp_path), "prompt-lab", "run-*.jsonl"))
         assert len(runs) == 1
         rows = prompt_lab.load_run(runs[0])
-        # 5 arms × 1 model × (2 real + 2 trap) topics.
-        assert len(rows) == 20
+        # 3 arms × 1 model × (2 real + 2 trap) topics.
+        assert len(rows) == 12
         assert all(r["ok"] for r in rows)
 
         # No --run: the newest run file is found on its own.
@@ -220,13 +220,13 @@ class TestPipeline:
         judged = prompt_lab.load_run(stem + "-judged.jsonl")
         # The blind judge scores every ok row, traps included; summarize then
         # ignores trap judgements in favour of the auto-rule.
-        assert sum(1 for r in judged if r.get("judge")) == 20
+        assert sum(1 for r in judged if r.get("judge")) == 12
         assert all(g["judged"] == 2 for g in prompt_lab.summarize(judged).values())
         with open(stem + "-report.md", encoding="utf-8") as fh:
             report = fh.read()
         assert "# Prompt lab report" in report
         # The always-confident fake walked into both traps, in every arm.
-        assert "do not exist: baseline, deep-60, deep-90, dense, grounded" in report
+        assert "do not exist: baseline, classic, deep-90" in report
 
         # Experiments must not pollute the admin stats.
         with app.app_context():

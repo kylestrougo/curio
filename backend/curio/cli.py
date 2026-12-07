@@ -102,8 +102,8 @@ def _check_page_contract(parsed) -> str | None:
         if b.get("type") not in ("fact", "question", "topic"):
             return f"bad button type: {b.get('type')!r}"
     words = len(parsed["blurb"].split())
-    if words > 60:
-        return f"blurb {words} words, want under ~45"
+    if words > 80:
+        return f"blurb {words} words, want under ~60"
     return None
 
 

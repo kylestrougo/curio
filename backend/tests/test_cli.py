@@ -28,9 +28,9 @@ class TestAccepts:
         assert _check_page_contract(page()) is None
 
     def test_a_long_but_tolerable_blurb(self):
-        # The prompt asks for under 45 words; the gate only rejects well past
+        # The prompt asks for under 60 words; the gate only rejects well past
         # that, so ordinary overshoot doesn't disqualify an otherwise fine model.
-        assert _check_page_contract(page(blurb=" ".join(["word"] * 50))) is None
+        assert _check_page_contract(page(blurb=" ".join(["word"] * 70))) is None
 
 
 class TestRejects:
@@ -65,5 +65,5 @@ class TestRejects:
         assert _check_page_contract(page(buttons=bad)) == "button without a label"
 
     def test_runaway_blurb(self):
-        reason = _check_page_contract(page(blurb=" ".join(["word"] * 80)))
-        assert "80 words" in reason
+        reason = _check_page_contract(page(blurb=" ".join(["word"] * 95)))
+        assert "95 words" in reason

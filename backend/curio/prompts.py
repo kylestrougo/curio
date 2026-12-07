@@ -85,8 +85,24 @@ EXAMPLE_LABELS = frozenset(
 )
 
 # The blurb budget production asks for. prompt_lab's benchmark arms swap in
-# longer ones through page_shape(); production always takes the default.
-_BLURB_SPEC = "2 vivid accurate sentences totaling under 45 words"
+# other ones through page_shape(); production always takes the default.
+# Raised from 2 sentences / 45 words on the prompt lab's 2026-12-07 run:
+# the 60-word grounded arm matched baseline's latency and accuracy flags
+# while the blurbs gained an actual mechanism or story.
+_BLURB_SPEC = "3 vivid accurate sentences totaling under 60 words"
+
+# The rest of the lab's winning arm. The judge found depth rose with no new
+# false-flagged claims. The traps taught the limit of this sentence, though:
+# no prompt wording stopped any model from writing a confident page about a
+# subject that does not exist — that defense has to be structural (verify
+# subjects against something real), not textual.
+_GROUNDING = (
+    " Lead the blurb with the mechanism or story behind the subject, not a "
+    "headline restating it. Every proper noun, number, and date in the blurb "
+    "must be one you could cite a mainstream source for. When unsure of a "
+    "specific, state the general truth without it. Never invent names, "
+    "studies, or statistics."
+)
 
 
 def page_shape(blurb_spec: str = _BLURB_SPEC) -> str:
@@ -268,7 +284,7 @@ def seeds(count: int, exclude: list[str], rng=None, domains: list[str] | None = 
 def page(label, kind, path: list[str], surprise: bool, exclude: list[str]) -> tuple[str, str]:
     if surprise:
         system = (
-            PERSONA + _PAGE_SHAPE
+            PERSONA + _GROUNDING + _PAGE_SHAPE
             + " Choose ONE genuinely delightful topic from a domain entirely absent from the "
             "excluded list — something the user would never think to search for, but will be "
             "glad they found."
@@ -280,7 +296,7 @@ def page(label, kind, path: list[str], surprise: bool, exclude: list[str]) -> tu
         return system, user
 
     system = (
-        PERSONA + " For the item the user just tapped," + _PAGE_SHAPE
+        PERSONA + _GROUNDING + " For the item the user just tapped," + _PAGE_SHAPE
         + " Do not repeat recent steps in the path."
     )
     user = (

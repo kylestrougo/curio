@@ -44,57 +44,34 @@ def _system(shape: str, extra: str = "") -> str:
     )
 
 
-_DENSE_EXTRA = (
-    " Spend the blurb's whole word budget on substance: name the mechanism, "
-    "person, or number that makes this surprising — but only details you are "
-    "sure of, and prefer omitting a number to inventing one."
-)
-_DEEP_EXTRA = (
-    " Lead the blurb with the mechanism or story behind the subject, "
-    "not a headline restating it."
-)
-_GROUNDED_EXTRA = (
-    _DEEP_EXTRA
-    + " Every proper noun, number, and date in the blurb must be one you could "
-    "cite a mainstream source for. When unsure of a specific, state the general "
-    "truth without it. Never invent names, studies, or statistics."
-)
-
-_BLURB_60 = "3 vivid accurate sentences totaling under 60 words"
+_BLURB_45 = "2 vivid accurate sentences totaling under 45 words"
 _BLURB_90 = "4 vivid accurate sentences totaling under 90 words"
 
 # `cap` is the hard word count the contract check enforces — the asked-for
-# budget plus the same ~33% slack production tolerates (45 asked, 60 allowed).
+# budget plus the same ~33% slack production tolerates (60 asked, 80 allowed).
+#
+# The 2026-12-07 run (5 arms × 3 models × 8 topics, judged by nemotron-3-ultra)
+# crowned its "grounded" arm, which is now production — so baseline here IS
+# that winner, "classic" keeps the pre-lab prompt around for back-comparison,
+# and deep-90 stays as the open question for a future run.
 ARMS = [
     {
         "key": "baseline",
-        "why": "production prompt today (2 sentences, 45 words)",
-        "cap": 60,
-        "system": _system(prompts.page_shape()),
-    },
-    {
-        "key": "dense",
-        "why": "same 45-word budget, demand the mechanism/person/number",
-        "cap": 60,
-        "system": _system(prompts.page_shape(), _DENSE_EXTRA),
-    },
-    {
-        "key": "deep-60",
-        "why": "3 sentences, 60-word budget, mechanism-first",
+        "why": "production prompt today (3 grounded sentences, 60 words)",
         "cap": 80,
-        "system": _system(prompts.page_shape(_BLURB_60), _DEEP_EXTRA),
+        "system": _system(prompts.page_shape(), prompts._GROUNDING),
+    },
+    {
+        "key": "classic",
+        "why": "the pre-lab prompt (2 sentences, 45 words, no grounding)",
+        "cap": 60,
+        "system": _system(prompts.page_shape(_BLURB_45)),
     },
     {
         "key": "deep-90",
-        "why": "4 sentences, 90-word budget — what longer actually costs",
+        "why": "grounded at 4 sentences / 90 words — what longer actually costs",
         "cap": 120,
-        "system": _system(prompts.page_shape(_BLURB_90), _DEEP_EXTRA),
-    },
-    {
-        "key": "grounded",
-        "why": "60-word depth plus an explicit no-invented-specifics scaffold",
-        "cap": 80,
-        "system": _system(prompts.page_shape(_BLURB_60), _GROUNDED_EXTRA),
+        "system": _system(prompts.page_shape(_BLURB_90), prompts._GROUNDING),
     },
 ]
 

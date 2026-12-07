@@ -209,11 +209,12 @@ class TestPipeline:
         assert len(rows) == 20
         assert all(r["ok"] for r in rows)
 
+        # No --run: the newest run file is found on its own.
         res = runner.invoke(
-            cli_mod.judge_prompts_command,
-            ["--run", runs[0], "--judge", "judge:free", "--yes"],
+            cli_mod.judge_prompts_command, ["--judge", "judge:free", "--yes"]
         )
         assert res.exit_code == 0, res.output
+        assert runs[0] in res.output
         stem = os.path.splitext(runs[0])[0]
         judged = prompt_lab.load_run(stem + "-judged.jsonl")
         # The blind judge scores every ok row, traps included; summarize then
@@ -229,6 +230,31 @@ class TestPipeline:
         # Experiments must not pollute the admin stats.
         with app.app_context():
             assert query("SELECT COUNT(*) AS n FROM model_stats", (), one=True)["n"] == 0
+
+    def test_self_judging_is_called_out(self, app, tmp_path, monkeypatch):
+        app.instance_path = str(tmp_path)
+        lab = tmp_path / "prompt-lab"
+        lab.mkdir()
+        (lab / "run-1.jsonl").write_text(
+            json.dumps(_row("baseline")) + "\n", encoding="utf-8"
+        )
+
+        def fake_post(model, system, user, max_tokens, json_mode=None, temperature=None):
+            return json.dumps({"depth": 1, "claims": [],
+                               "confident_about_fiction": False, "notes": ""})
+
+        monkeypatch.setattr(llm, "_post", fake_post)
+        res = app.test_cli_runner().invoke(
+            cli_mod.judge_prompts_command, ["--judge", "m:free", "--yes"]
+        )
+        assert res.exit_code == 0, res.output
+        assert "grading its" in res.output
+
+    def test_no_runs_is_a_clean_error(self, app, tmp_path):
+        app.instance_path = str(tmp_path)
+        res = app.test_cli_runner().invoke(cli_mod.judge_prompts_command, ["--yes"])
+        assert res.exit_code != 0
+        assert "no runs found" in res.output
 
     def test_unknown_arm_is_a_clean_error(self, app):
         res = app.test_cli_runner().invoke(

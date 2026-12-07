@@ -1000,8 +1000,8 @@ def bench_prompts_command(models, arm_keys, topic_count, repeat, no_traps, yes):
 
 
 @click.command("judge-prompts")
-@click.option("--run", "run_path", required=True,
-              help="A run-*.jsonl written by bench-prompts.")
+@click.option("--run", "run_path", default=None,
+              help="A run-*.jsonl written by bench-prompts (default: the newest one).")
 @click.option("--judge", "judge_model", default=None,
               help="Judge model id (default: a page-chain model not among the generators).")
 @click.option("--yes", is_flag=True, help="Skip the quota confirmation.")
@@ -1014,11 +1014,22 @@ def judge_prompts_command(run_path, judge_model, yes):
     is a human's. Trap subjects are auto-scored besides: a confident page about
     a thing that does not exist is confabulation whatever the judge thinks.
     """
+    import glob as _glob
     import json as _json
     import os
 
     from . import prompt_lab
     from .llm import LLMError, _post, chain_for, parse_json_loose
+
+    if not run_path:
+        candidates = sorted(
+            p for p in _glob.glob(os.path.join(_prompt_lab_dir(), "run-*.jsonl"))
+            if not p.endswith("-judged.jsonl")
+        )
+        if not candidates:
+            raise click.ClickException("no runs found — run bench-prompts first")
+        run_path = candidates[-1]
+        click.echo(f"run: {run_path}")
 
     try:
         rows = prompt_lab.load_run(run_path)
@@ -1034,6 +1045,11 @@ def judge_prompts_command(run_path, judge_model, yes):
     )
     if not judge_model:
         raise click.ClickException("no judge model configured — pass --judge")
+    if judge_model in generators:
+        click.echo(
+            f"⚠ {judge_model} is also one of the generators — a model grading its "
+            "own output flatters itself. Prefer --judge <a different vendor>:free."
+        )
 
     ok_rows = [r for r in rows if r.get("ok")]
     click.echo(f"judge: {judge_model} — {len(ok_rows)} outputs to score ({len(ok_rows)} calls)")

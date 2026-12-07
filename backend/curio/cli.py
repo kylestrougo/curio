@@ -1090,6 +1090,7 @@ def judge_prompts_command(run_path, judge_model, pace, yes):
         raise SystemExit(1)
 
     pace_state = {}
+    scored = 0
     for r in ok_rows:
         system, user = prompt_lab.judge_prompt(r["topic"], r["blurb"], r.get("buttons") or [])
         try:
@@ -1100,10 +1101,20 @@ def judge_prompts_command(run_path, judge_model, pace, yes):
             )
             r["judge"] = prompt_lab.clean_judgement(parse_json_loose(raw))
             r["judge_fail"] = None
+            scored += 1
             click.echo(f"  ✓ {r['arm']:<9} {r['topic'][:32]!r} depth {r['judge']['depth']}")
         except (LLMError, requests.RequestException, ValueError) as exc:
             r["judge"], r["judge_fail"] = None, str(exc)[:160]
             click.echo(f"  ✗ {r['arm']:<9} {r['topic'][:32]!r} — {r['judge_fail'][:60]}")
+            # Five straight failures before a single success means the judge
+            # model is down (or its provider is out of free capacity), not the
+            # run — abort before wasting an hour of paced retries.
+            if scored == 0 and sum(1 for x in ok_rows if x.get("judge_fail")) >= 5:
+                raise click.ClickException(
+                    f"the first five judge calls all failed — {judge_model} looks "
+                    "unavailable. Re-run with a different --judge; the run file "
+                    "is untouched."
+                )
 
     stem = os.path.splitext(run_path)[0]
     with open(stem + "-judged.jsonl", "w", encoding="utf-8") as fh:

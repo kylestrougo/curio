@@ -258,6 +258,30 @@ class TestPipeline:
         assert res.exit_code != 0
         assert "no runs found" in res.output
 
+    def test_dead_judge_aborts_after_five_failures(self, app, tmp_path, monkeypatch):
+        app.instance_path = str(tmp_path)
+        lab = tmp_path / "prompt-lab"
+        lab.mkdir()
+        (lab / "run-1.jsonl").write_text(
+            "".join(json.dumps(_row("baseline")) + "\n" for _ in range(8)),
+            encoding="utf-8",
+        )
+        calls = {"n": 0}
+
+        def dead_post(*args, **kwargs):
+            calls["n"] += 1
+            raise llm.LLMError("HTTP 429: Provider returned error")
+
+        monkeypatch.setattr(llm, "_post", dead_post)
+        monkeypatch.setattr("time.sleep", lambda s: None)  # skip the 429 backoff
+        res = app.test_cli_runner().invoke(
+            cli_mod.judge_prompts_command,
+            ["--judge", "judge:free", "--pace", "0", "--yes"],
+        )
+        assert res.exit_code != 0
+        assert "looks unavailable" in res.output
+        assert calls["n"] == 10  # 5 judged rows × (call + one 429 retry)
+
     def test_paced_call_retries_a_429_once(self):
         calls = {"n": 0}
 

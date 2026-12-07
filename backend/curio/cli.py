@@ -896,6 +896,35 @@ def _prompt_lab_dir() -> str:
     return d
 
 
+def _paced_call(fn, state, pace, retry_wait=65):
+    """Run fn no sooner than `pace` seconds after the previous _paced_call.
+
+    OpenRouter's free models share a ~20-requests/minute account limit, and
+    the lab's calls take about 2s each — just fast enough to trip it. Pacing
+    keeps the matrix under the limit; if a 429 slips through anyway (the app's
+    own live traffic counts against the same budget), one retry waits out the
+    minute window instead of wasting the slot. Returns (result, latency_ms of
+    the successful call) — the sleeps never pollute the latency numbers.
+    """
+    import time as _time
+
+    wait = state.get("t", 0.0) + pace - _time.monotonic()
+    if wait > 0:
+        _time.sleep(wait)
+    try:
+        started = _time.monotonic()
+        try:
+            return fn(), int((_time.monotonic() - started) * 1000)
+        except Exception as exc:
+            if "429" not in str(exc):
+                raise
+            _time.sleep(retry_wait)
+            started = _time.monotonic()
+            return fn(), int((_time.monotonic() - started) * 1000)
+    finally:
+        state["t"] = _time.monotonic()
+
+
 @click.command("bench-prompts")
 @click.option("--models", default=None,
               help="Comma-separated model ids (default: the page chain, up to 3).")
@@ -905,9 +934,11 @@ def _prompt_lab_dir() -> str:
               help="Only the first N real topics; traps still ride along unless --no-traps.")
 @click.option("--repeat", type=int, default=1, help="Rounds over the whole matrix.")
 @click.option("--no-traps", is_flag=True, help="Skip the two invented trap subjects.")
+@click.option("--pace", type=float, default=3.5,
+              help="Seconds between calls (the free tier allows ~20/min).")
 @click.option("--yes", is_flag=True, help="Skip the quota confirmation.")
 @with_appcontext
-def bench_prompts_command(models, arm_keys, topic_count, repeat, no_traps, yes):
+def bench_prompts_command(models, arm_keys, topic_count, repeat, no_traps, pace, yes):
     """Generate the prompt-arm × model × topic matrix for the prompt lab.
 
     Calls are sequential and arms interleave within each topic, for the same
@@ -918,7 +949,6 @@ def bench_prompts_command(models, arm_keys, topic_count, repeat, no_traps, yes):
     """
     import json as _json
     import os
-    import time as _time
     from datetime import datetime
 
     from . import prompt_lab
@@ -953,6 +983,7 @@ def bench_prompts_command(models, arm_keys, topic_count, repeat, no_traps, yes):
     )
     temp = INTENT_TEMPERATURE["page"]
     done = 0
+    pace_state = {}
     with open(path, "a", encoding="utf-8") as fh:
         for rnd in range(repeat):
             for topic in topics:
@@ -964,16 +995,16 @@ def bench_prompts_command(models, arm_keys, topic_count, repeat, no_traps, yes):
                             "topic": topic["label"], "kind": topic["kind"],
                             "trap": topic["trap"], "round": rnd,
                         }
-                        started = _time.monotonic()
                         try:
-                            raw = _post(model, arm["system"], user, 1000,
-                                        json_mode=True, temperature=temp)
+                            raw, ms = _paced_call(
+                                lambda: _post(model, arm["system"], user, 1000,
+                                              json_mode=True, temperature=temp),
+                                pace_state, pace,
+                            )
                         except (LLMError, requests.RequestException) as exc:
-                            ms = int((_time.monotonic() - started) * 1000)
-                            row.update(ok=False, fail=str(exc)[:160], latency_ms=ms)
+                            row.update(ok=False, fail=str(exc)[:160], latency_ms=0)
                             click.echo(f"  ✗ {arm['key']:<9} {model}  {topic['label'][:32]!r} — {row['fail'][:60]}")
                         else:
-                            ms = int((_time.monotonic() - started) * 1000)
                             try:
                                 parsed = parse_json_loose(raw)
                                 reason = prompt_lab.check_contract(parsed, arm["cap"])
@@ -1004,9 +1035,11 @@ def bench_prompts_command(models, arm_keys, topic_count, repeat, no_traps, yes):
               help="A run-*.jsonl written by bench-prompts (default: the newest one).")
 @click.option("--judge", "judge_model", default=None,
               help="Judge model id (default: a page-chain model not among the generators).")
+@click.option("--pace", type=float, default=3.5,
+              help="Seconds between calls (the free tier allows ~20/min).")
 @click.option("--yes", is_flag=True, help="Skip the quota confirmation.")
 @with_appcontext
-def judge_prompts_command(run_path, judge_model, yes):
+def judge_prompts_command(run_path, judge_model, pace, yes):
     """Score a bench-prompts run and write its report.
 
     A free model judging free models narrows the field rather than crowning a
@@ -1056,10 +1089,15 @@ def judge_prompts_command(run_path, judge_model, yes):
     if not yes and not click.confirm("Spend it?"):
         raise SystemExit(1)
 
+    pace_state = {}
     for r in ok_rows:
         system, user = prompt_lab.judge_prompt(r["topic"], r["blurb"], r.get("buttons") or [])
         try:
-            raw = _post(judge_model, system, user, 600, json_mode=True, temperature=0.2)
+            raw, _ms = _paced_call(
+                lambda: _post(judge_model, system, user, 600,
+                              json_mode=True, temperature=0.2),
+                pace_state, pace,
+            )
             r["judge"] = prompt_lab.clean_judgement(parse_json_loose(raw))
             r["judge_fail"] = None
             click.echo(f"  ✓ {r['arm']:<9} {r['topic'][:32]!r} depth {r['judge']['depth']}")

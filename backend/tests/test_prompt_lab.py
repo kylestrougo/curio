@@ -199,7 +199,7 @@ class TestPipeline:
 
         res = runner.invoke(
             cli_mod.bench_prompts_command,
-            ["--models", "m:free", "--topics", "2", "--yes"],
+            ["--models", "m:free", "--topics", "2", "--pace", "0", "--yes"],
         )
         assert res.exit_code == 0, res.output
         runs = glob.glob(os.path.join(str(tmp_path), "prompt-lab", "run-*.jsonl"))
@@ -211,7 +211,8 @@ class TestPipeline:
 
         # No --run: the newest run file is found on its own.
         res = runner.invoke(
-            cli_mod.judge_prompts_command, ["--judge", "judge:free", "--yes"]
+            cli_mod.judge_prompts_command,
+            ["--judge", "judge:free", "--pace", "0", "--yes"],
         )
         assert res.exit_code == 0, res.output
         assert runs[0] in res.output
@@ -245,7 +246,8 @@ class TestPipeline:
 
         monkeypatch.setattr(llm, "_post", fake_post)
         res = app.test_cli_runner().invoke(
-            cli_mod.judge_prompts_command, ["--judge", "m:free", "--yes"]
+            cli_mod.judge_prompts_command,
+            ["--judge", "m:free", "--pace", "0", "--yes"],
         )
         assert res.exit_code == 0, res.output
         assert "grading its" in res.output
@@ -255,6 +257,29 @@ class TestPipeline:
         res = app.test_cli_runner().invoke(cli_mod.judge_prompts_command, ["--yes"])
         assert res.exit_code != 0
         assert "no runs found" in res.output
+
+    def test_paced_call_retries_a_429_once(self):
+        calls = {"n": 0}
+
+        def flaky():
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("HTTP 429: free-models-per-min")
+            return "fine"
+
+        out, ms = cli_mod._paced_call(flaky, {}, 0, retry_wait=0)
+        assert out == "fine" and calls["n"] == 2
+        assert isinstance(ms, int)
+        # Anything but a 429 raises straight through, once.
+        calls["n"] = 0
+
+        def broken():
+            calls["n"] += 1
+            raise RuntimeError("HTTP 500")
+
+        with pytest.raises(RuntimeError, match="500"):
+            cli_mod._paced_call(broken, {}, 0, retry_wait=0)
+        assert calls["n"] == 1
 
     def test_unknown_arm_is_a_clean_error(self, app):
         res = app.test_cli_runner().invoke(

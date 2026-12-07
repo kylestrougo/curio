@@ -84,25 +84,40 @@ EXAMPLE_LABELS = frozenset(
     ]
 )
 
-_PAGE_SHAPE = (
-    _JSON_RULE + "Shaped exactly: "
-    '{"title": string, "blurb": 2 vivid accurate sentences totaling under 45 words, '
-    '"buttons":[{"label": short enticing text max 8 words, "type":"fact"|"question"|"topic"}], '
-    '"terms":[2-4 strings], '
-    # The atlas tag, picked in the same breath as the page is written — one
-    # extra field, never an extra call. The server validates it; anything
-    # off-list is dropped and the page waits for the nightly backfill.
-    f'"realm": {_REALM_CHOICES} — the realm of knowledge this page belongs to}}. '
-    f"The realms are: {_REALM_MENU}. "
-    "Return exactly 5 buttons that are a lively mix of surprising facts, provocative open questions, "
-    "and adjacent topics worth wandering into — every one of them growing out of this page's own "
-    "subject, never an unrelated topic. " + _KIND_RULE
-    # Terms become tap-to-wander links inside the blurb. The server drops any
-    # that don't appear verbatim, so "copied character-for-character" is load-
-    # bearing: a paraphrased term is an invisible link.
-    + "The terms are the 2-4 names, organizations, or technical terms in the blurb most worth "
-    "a page of their own, each copied character-for-character from the blurb."
-)
+# The blurb budget production asks for. prompt_lab's benchmark arms swap in
+# longer ones through page_shape(); production always takes the default.
+_BLURB_SPEC = "2 vivid accurate sentences totaling under 45 words"
+
+
+def page_shape(blurb_spec: str = _BLURB_SPEC) -> str:
+    """The page's JSON contract, with the blurb budget as the one variable.
+
+    The parameter exists for prompt_lab's experiment arms, so an experimental
+    page prompt can never drift from the real contract in any way except the
+    one being tested.
+    """
+    return (
+        _JSON_RULE + "Shaped exactly: "
+        f'{{"title": string, "blurb": {blurb_spec}, '
+        '"buttons":[{"label": short enticing text max 8 words, "type":"fact"|"question"|"topic"}], '
+        '"terms":[2-4 strings], '
+        # The atlas tag, picked in the same breath as the page is written — one
+        # extra field, never an extra call. The server validates it; anything
+        # off-list is dropped and the page waits for the nightly backfill.
+        f'"realm": {_REALM_CHOICES} — the realm of knowledge this page belongs to}}. '
+        f"The realms are: {_REALM_MENU}. "
+        "Return exactly 5 buttons that are a lively mix of surprising facts, provocative open questions, "
+        "and adjacent topics worth wandering into — every one of them growing out of this page's own "
+        "subject, never an unrelated topic. " + _KIND_RULE
+        # Terms become tap-to-wander links inside the blurb. The server drops any
+        # that don't appear verbatim, so "copied character-for-character" is load-
+        # bearing: a paraphrased term is an invisible link.
+        + "The terms are the 2-4 names, organizations, or technical terms in the blurb most worth "
+        "a page of their own, each copied character-for-character from the blurb."
+    )
+
+
+_PAGE_SHAPE = page_shape()
 
 
 # Named domains, drawn fresh each call.

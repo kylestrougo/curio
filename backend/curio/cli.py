@@ -883,6 +883,191 @@ def bench_experiments_command(model_id, repeat):
         )
 
 
+# ── the prompt lab: depth without hallucination, measured ───────────────
+
+
+def _prompt_lab_dir() -> str:
+    import os
+
+    from flask import current_app
+
+    d = os.path.join(current_app.instance_path, "prompt-lab")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+@click.command("bench-prompts")
+@click.option("--models", default=None,
+              help="Comma-separated model ids (default: the page chain, up to 3).")
+@click.option("--arms", "arm_keys", default=None,
+              help="Comma-separated arm keys (default: all five).")
+@click.option("--topics", "topic_count", type=int, default=None,
+              help="Only the first N real topics; traps still ride along unless --no-traps.")
+@click.option("--repeat", type=int, default=1, help="Rounds over the whole matrix.")
+@click.option("--no-traps", is_flag=True, help="Skip the two invented trap subjects.")
+@click.option("--yes", is_flag=True, help="Skip the quota confirmation.")
+@with_appcontext
+def bench_prompts_command(models, arm_keys, topic_count, repeat, no_traps, yes):
+    """Generate the prompt-arm × model × topic matrix for the prompt lab.
+
+    Calls are sequential and arms interleave within each topic, for the same
+    reason bench-experiments does it: free-tier drift over the run must not
+    flatter whichever arm goes last. Nothing is recorded to model_stats.
+    Results land in instance/prompt-lab/run-<ts>.jsonl; score the run with
+    `flask judge-prompts --run <file>`.
+    """
+    import json as _json
+    import os
+    import time as _time
+    from datetime import datetime
+
+    from . import prompt_lab
+    from .llm import INTENT_TEMPERATURE, LLMError, _post, chain_for, parse_json_loose
+
+    ids = ([m.strip() for m in models.split(",") if m.strip()]
+           if models else chain_for("page")[:3])
+    if not ids:
+        raise click.ClickException("no model configured")
+    try:
+        arms = prompt_lab.pick_arms(arm_keys)
+    except ValueError as exc:
+        raise click.ClickException(str(exc))
+    topics = prompt_lab.pick_topics(topic_count, include_traps=not no_traps)
+    if not topics:
+        raise click.ClickException("no topics selected")
+
+    calls = len(ids) * len(arms) * len(topics) * repeat
+    click.echo(f"models: {', '.join(ids)}")
+    click.echo(f"arms:   {', '.join(a['key'] for a in arms)}")
+    click.echo(f"topics: {len(topics)} ({sum(t['trap'] for t in topics)} traps)")
+    click.echo(
+        f"total:  {calls} generation calls now, plus about {calls} judge calls later. "
+        "The OpenRouter free tier allows ~50 requests/day without credit "
+        "(~1000/day with $10+ on the account)."
+    )
+    if not yes and not click.confirm("Spend it?"):
+        raise SystemExit(1)
+
+    path = os.path.join(
+        _prompt_lab_dir(), datetime.now().strftime("run-%Y%m%d-%H%M%S.jsonl")
+    )
+    temp = INTENT_TEMPERATURE["page"]
+    done = 0
+    with open(path, "a", encoding="utf-8") as fh:
+        for rnd in range(repeat):
+            for topic in topics:
+                user = prompt_lab.page_user(topic["label"], topic["kind"])
+                for arm in arms:
+                    for model in ids:
+                        row = {
+                            "arm": arm["key"], "model": model,
+                            "topic": topic["label"], "kind": topic["kind"],
+                            "trap": topic["trap"], "round": rnd,
+                        }
+                        started = _time.monotonic()
+                        try:
+                            raw = _post(model, arm["system"], user, 1000,
+                                        json_mode=True, temperature=temp)
+                        except (LLMError, requests.RequestException) as exc:
+                            ms = int((_time.monotonic() - started) * 1000)
+                            row.update(ok=False, fail=str(exc)[:160], latency_ms=ms)
+                            click.echo(f"  ✗ {arm['key']:<9} {model}  {topic['label'][:32]!r} — {row['fail'][:60]}")
+                        else:
+                            ms = int((_time.monotonic() - started) * 1000)
+                            try:
+                                parsed = parse_json_loose(raw)
+                                reason = prompt_lab.check_contract(parsed, arm["cap"])
+                            except ValueError:
+                                parsed, reason = None, "unparseable"
+                            if reason:
+                                row.update(ok=False, fail=reason, latency_ms=ms,
+                                           raw=raw[:1500])
+                                click.echo(f"  ✗ {arm['key']:<9} {model}  {topic['label'][:32]!r} — off-contract: {reason}")
+                            else:
+                                blurb = parsed["blurb"].strip()
+                                row.update(
+                                    ok=True, fail=None, latency_ms=ms,
+                                    words=len(blurb.split()),
+                                    title=parsed["title"].strip(), blurb=blurb,
+                                    buttons=[b["label"] for b in parsed["buttons"]],
+                                )
+                                click.echo(f"  ✓ {arm['key']:<9} {model}  {topic['label'][:32]!r} {ms}ms, {row['words']}w")
+                        fh.write(_json.dumps(row, ensure_ascii=False) + "\n")
+                        fh.flush()
+                        done += 1
+    click.echo(f"\n{done} calls → {path}")
+    click.echo(f"next: flask judge-prompts --run {path}")
+
+
+@click.command("judge-prompts")
+@click.option("--run", "run_path", required=True,
+              help="A run-*.jsonl written by bench-prompts.")
+@click.option("--judge", "judge_model", default=None,
+              help="Judge model id (default: a page-chain model not among the generators).")
+@click.option("--yes", is_flag=True, help="Skip the quota confirmation.")
+@with_appcontext
+def judge_prompts_command(run_path, judge_model, yes):
+    """Score a bench-prompts run and write its report.
+
+    A free model judging free models narrows the field rather than crowning a
+    winner — the report says so and prints every blurb, because the final pick
+    is a human's. Trap subjects are auto-scored besides: a confident page about
+    a thing that does not exist is confabulation whatever the judge thinks.
+    """
+    import json as _json
+    import os
+
+    from . import prompt_lab
+    from .llm import LLMError, _post, chain_for, parse_json_loose
+
+    try:
+        rows = prompt_lab.load_run(run_path)
+    except OSError as exc:
+        raise click.ClickException(str(exc))
+    if not rows:
+        raise click.ClickException(f"{run_path} is empty")
+
+    generators = {r["model"] for r in rows}
+    chain = chain_for("page")
+    judge_model = judge_model or next(
+        (m for m in chain if m not in generators), chain[0] if chain else None
+    )
+    if not judge_model:
+        raise click.ClickException("no judge model configured — pass --judge")
+
+    ok_rows = [r for r in rows if r.get("ok")]
+    click.echo(f"judge: {judge_model} — {len(ok_rows)} outputs to score ({len(ok_rows)} calls)")
+    if not yes and not click.confirm("Spend it?"):
+        raise SystemExit(1)
+
+    for r in ok_rows:
+        system, user = prompt_lab.judge_prompt(r["topic"], r["blurb"], r.get("buttons") or [])
+        try:
+            raw = _post(judge_model, system, user, 600, json_mode=True, temperature=0.2)
+            r["judge"] = prompt_lab.clean_judgement(parse_json_loose(raw))
+            r["judge_fail"] = None
+            click.echo(f"  ✓ {r['arm']:<9} {r['topic'][:32]!r} depth {r['judge']['depth']}")
+        except (LLMError, requests.RequestException, ValueError) as exc:
+            r["judge"], r["judge_fail"] = None, str(exc)[:160]
+            click.echo(f"  ✗ {r['arm']:<9} {r['topic'][:32]!r} — {r['judge_fail'][:60]}")
+
+    stem = os.path.splitext(run_path)[0]
+    with open(stem + "-judged.jsonl", "w", encoding="utf-8") as fh:
+        for r in rows:
+            fh.write(_json.dumps(r, ensure_ascii=False) + "\n")
+
+    summary = prompt_lab.summarize(rows)
+    click.echo("\n" + prompt_lab.render_table(summary))
+    for line in prompt_lab.verdict_lines(summary):
+        click.echo(line)
+
+    report_path = stem + "-report.md"
+    with open(report_path, "w", encoding="utf-8") as fh:
+        fh.write(prompt_lab.render_report(rows, summary, judge_model, run_path))
+    click.echo(f"\njudged: {stem + '-judged.jsonl'}")
+    click.echo(f"report: {report_path}")
+
+
 def init_app(app) -> None:
     app.cli.add_command(send_due_emails_command)
     app.cli.add_command(housekeeping_command)
@@ -896,3 +1081,5 @@ def init_app(app) -> None:
     app.cli.add_command(warm_cache_command)
     app.cli.add_command(diagnose_doors_command)
     app.cli.add_command(bench_experiments_command)
+    app.cli.add_command(bench_prompts_command)
+    app.cli.add_command(judge_prompts_command)

@@ -237,6 +237,24 @@ _ONE_INTEREST_PER_DOOR = (
 )
 
 
+def _deal(pool: list[str], count: int, rng) -> list[str]:
+    """One anchor per door, dealt server-side.
+
+    Handed a whole list in one breath, small models latch onto the first
+    entry or two and the rest may as well not exist — so the server deals:
+    a sample without repeats when the pool is big enough, otherwise shuffled
+    rounds so every entry appears before any repeats.
+    """
+    if count <= len(pool):
+        return rng.sample(pool, count)
+    dealt: list[str] = []
+    while len(dealt) < count:
+        round_ = list(pool)
+        rng.shuffle(round_)
+        dealt.extend(round_)
+    return dealt[:count]
+
+
 def seeds(count: int, exclude: list[str], rng=None, domains: list[str] | None = None) -> tuple[str, str]:
     """Doors for the home screen — or, with `domains`, for one atlas realm.
 
@@ -250,15 +268,7 @@ def seeds(count: int, exclude: list[str], rng=None, domains: list[str] | None = 
     """
     rng = rng or random
     pool = domains if domains else _DOMAINS
-    if count <= len(pool):
-        picked = rng.sample(pool, count)
-    else:
-        picked = []
-        while len(picked) < count:
-            round_ = list(pool)
-            rng.shuffle(round_)
-            picked.extend(round_)
-        picked = picked[:count]
+    picked = _deal(pool, count, rng)
     angle = rng.choice(_ANGLES)
 
     system = (
@@ -520,23 +530,15 @@ def topical_seeds(topics: list[str], exclude: list[str], count: int = 6, rng=Non
     """
     rng = rng or random
     angle = rng.choice(_ANGLES)
-
-    if len(topics) >= count:
-        anchors = rng.sample(topics, count)
-    else:
-        anchors = []
-        while len(anchors) < count:
-            round_ = list(topics)
-            rng.shuffle(round_)
-            anchors.extend(round_)
-        anchors = anchors[:count]
+    anchors = _deal(topics, count, rng)
 
     system = (
         PERSONA
         + f" Produce {count} irresistible entry points into knowledge for a reader with "
         "specific stated interests. The user message lists their interests one per door, "
         "in order — anchor each door to the interest in its position, and do not stray "
-        "from that pairing. Every door must be *adjacent* to its interest — "
+        "from that pairing. Echo that interest in the door's \"interest\" field, copied "
+        "exactly as written in the list. Every door must be *adjacent* to its interest — "
         "a surprising corner, origin, person, or open question near it — never a restatement "
         "of the interest itself. "
         + _ONE_INTEREST_PER_DOOR
@@ -548,7 +550,8 @@ def topical_seeds(topics: list[str], exclude: list[str], count: int = 6, rng=Non
         + ("Avoid anything close to the excluded list. " if exclude else "")
         + _KIND_RULE
         + _JSON_RULE
-        + '{"seeds":[{"label": short enticing text max 8 words, "type": "fact"|"question"|"topic"}]}'
+        + '{"seeds":[{"label": short enticing text max 8 words, "type": "fact"|"question"|"topic", '
+        '"interest": the interest this door grew from, copied exactly}]}'
     )
     user = f"Their interests, one per door in order: {'; '.join(anchors)}."
     if exclude:
@@ -557,21 +560,33 @@ def topical_seeds(topics: list[str], exclude: list[str], count: int = 6, rng=Non
     return system, user
 
 
-def email_doors(topics: list[str], wildcard: bool, thread: str | None, count: int = 3):
+def email_doors(topics: list[str], wildcard: bool, thread: str | None, count: int = 3, rng=None):
     """Doors for the daily email, generated from the user's own stated topics.
 
     Note this is an *invitation*: the copy elsewhere never nags, and this prompt
     is told to write for someone who may not open it.
+
+    The anchors are dealt one per door, same as topical_seeds — handed the
+    whole list, in saved order, every send, small models latched onto the
+    first interest and the evening email quietly became a newsletter about
+    one topic. The shuffle also rotates which interests appear night to
+    night when there are more interests than doors.
     """
+    rng = rng or random
+    anchors = _deal(topics, count, rng) if topics else []
     system = (
         PERSONA
         + f" Produce {count} irresistible entry points into knowledge for a specific reader, "
-        "drawn from their stated interests. Each should stand alone and be worth a few minutes "
+        "drawn from their stated interests. The user message lists their interests one per "
+        "door, in order — anchor each door to the interest in its position, and do not stray "
+        "from that pairing. Echo that interest in the door's \"interest\" field, copied "
+        "exactly as written in the list. Each should stand alone and be worth a few minutes "
         "of wandering. Write for someone who may not read this today — no urgency, no hype. "
         + _ONE_INTEREST_PER_DOOR
         + (
-            "Include exactly one door from a domain completely unrelated to their interests, "
-            "as a pleasant surprise. "
+            "After the anchored doors, add exactly one extra door from a domain completely "
+            'unrelated to their interests, as a pleasant surprise — its "interest" field '
+            'is "surprise". '
             if wildcard
             else ""
         )
@@ -579,9 +594,10 @@ def email_doors(topics: list[str], wildcard: bool, thread: str | None, count: in
         + "Every door must name a real, verifiable subject. "
         + _KIND_RULE
         + _JSON_RULE
-        + '{"seeds":[{"label": short enticing text max 8 words, "type": "fact"|"question"|"topic"}]}'
+        + '{"seeds":[{"label": short enticing text max 8 words, "type": "fact"|"question"|"topic", '
+        '"interest": the interest this door grew from, copied exactly}]}'
     )
-    user = f"Their interests: {', '.join(topics) or 'general curiosity'}."
+    user = f"Their interests, one per door in order: {'; '.join(anchors) or 'general curiosity'}."
     if thread:
         user += f'\nAn open question they left hanging last time: "{thread}". You may build on it.'
     user += f"\nGive me {count + (1 if wildcard else 0)} doors."

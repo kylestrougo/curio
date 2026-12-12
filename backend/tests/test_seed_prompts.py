@@ -138,6 +138,48 @@ class TestTopicalSeeds:
         assert "one per door" in system
         assert "in order" in system
 
+    def test_doors_echo_their_interest(self):
+        # The echo is what lets the server *check* the pairing instead of
+        # trusting it — spread_interests enforces coverage from this field.
+        system, _ = prompts.topical_seeds(["old maps"], [])
+        assert '"interest"' in system
+        assert "copied exactly" in system
+
+    def test_email_doors_deal_one_anchor_per_door(self):
+        _, user = prompts.email_doors(
+            ["old maps", "bees", "volcanoes"], False, None, count=6, rng=random.Random(1)
+        )
+        anchors = user.splitlines()[0]
+        assert anchors.startswith("Their interests, one per door in order: ")
+        assert len(anchors.split("; ")) == 6
+        for topic in ("old maps", "bees", "volcanoes"):
+            assert topic in anchors
+
+    def test_email_doors_rotate_interests_across_sends(self):
+        # In saved order every evening, the first interest owned the email;
+        # fresh shuffled deals must reach every interest across sends.
+        topics = [f"topic {i}" for i in range(8)]
+        seen = set()
+        for seed in range(12):
+            _, user = prompts.email_doors(topics, False, None, count=3, rng=random.Random(seed))
+            seen.update(t for t in topics if t in user)
+        assert seen == set(topics)
+
+    def test_email_doors_echo_their_interest(self):
+        system, _ = prompts.email_doors(["old maps"], False, None)
+        assert '"interest"' in system
+        assert "copied exactly" in system
+
+    def test_email_wildcard_is_an_extra_marked_door(self):
+        system, user = prompts.email_doors(["old maps"], True, None, count=2)
+        assert "completely unrelated" in system
+        assert '"surprise"' in system
+        assert "Give me 3 doors." in user
+
+    def test_email_without_topics_keeps_general_curiosity(self):
+        _, user = prompts.email_doors([], False, None)
+        assert "general curiosity" in user
+
     def test_seeded_rng_is_reproducible(self):
         a = prompts.topical_seeds(["x"], [], rng=random.Random(5))
         b = prompts.topical_seeds(["x"], [], rng=random.Random(5))

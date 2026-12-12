@@ -480,14 +480,12 @@ def send_due_emails(force_user_id: int | None = None) -> dict:
                 log.error("door generation failed for user %s; using the pool: %s",
                           prefs["user_id"], exc)
                 parsed = {}
-            from .api import drop_restatements
+            from .api import spread_interests
 
-            raw_seeds = [
-                s
-                for s in (parsed.get("seeds") or [])
-                if isinstance(s, dict) and isinstance(s.get("label"), str) and s["label"].strip()
-            ]
-            raw_seeds = drop_restatements(raw_seeds, topics)[:want]
+            # Interleaved across interests, so trimming to `want` keeps the
+            # spread instead of whatever the model led with. Not strict: the
+            # pool below tops up a thin hand, so a latched model still mails.
+            raw_seeds = spread_interests(parsed.get("seeds"), topics, [])[:want]
 
         if len(raw_seeds) < TOTAL_DOORS:
             # Top up with curated wildcards from the pool (the whole email,

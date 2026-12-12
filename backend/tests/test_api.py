@@ -451,6 +451,54 @@ class TestGeneration:
         labels = [s["label"] for s in r.get_json()["seeds"]]
         assert labels == ["The telescope buried under a Chilean mountain"]
 
+    def test_topical_seeds_interleave_across_interests(self, signed_in, monkeypatch):
+        """The model's echo drives the order: however the hand comes grouped,
+        the front — all the home row ever shows — spans distinct interests."""
+        import json as _json
+
+        signed_in.put("/api/email-prefs", json={"topics": ["old maps", "bees"]})
+        seeds = [
+            {"label": "m1", "type": "topic", "interest": "old maps"},
+            {"label": "m2", "type": "topic", "interest": "old maps"},
+            {"label": "m3", "type": "topic", "interest": "Old Maps"},
+            {"label": "b1", "type": "topic", "interest": "bees"},
+        ]
+        monkeypatch.setattr(llm, "_post", lambda *a, **k: _json.dumps({"seeds": seeds}))
+        r = signed_in.post("/api/seeds/topical", json={"count": 4})
+        assert r.status_code == 200
+        out = r.get_json()["seeds"]
+        assert [s["label"] for s in out] == ["m1", "b1", "m2", "m3"]
+        # The echo never leaves the server — the wire carries labels only.
+        assert all(set(s) == {"label", "type"} for s in out)
+
+    def test_topical_seeds_latched_hand_walks_the_chain(self, signed_in, monkeypatch):
+        """Every door echoing one interest, with several saved, means the
+        model latched — that hand is rejected like any other unusable one,
+        and the next model gets its turn."""
+        import json as _json
+
+        signed_in.put("/api/email-prefs", json={"topics": ["old maps", "bees"]})
+        calls = []
+
+        def fake_post(model, system, user, max_tokens, json_mode, temperature=None, timeout=None):
+            calls.append(model)
+            if len(set(calls)) == 1:  # the first model, every attempt
+                return _json.dumps(
+                    {"seeds": [{"label": f"m{i}", "type": "topic", "interest": "old maps"} for i in range(4)]}
+                )
+            return _json.dumps(
+                {"seeds": [
+                    {"label": "fine 1", "type": "topic", "interest": "old maps"},
+                    {"label": "fine 2", "type": "topic", "interest": "bees"},
+                ]}
+            )
+
+        monkeypatch.setattr(llm, "_post", fake_post)
+        r = signed_in.post("/api/seeds/topical", json={"count": 2})
+        assert r.status_code == 200
+        assert [s["label"] for s in r.get_json()["seeds"]] == ["fine 1", "fine 2"]
+        assert len(set(calls)) > 1
+
     def test_topical_seeds_count_against_quota(self, signed_in, stub_llm, app):
         signed_in.put("/api/email-prefs", json={"topics": ["astronomy"]})
         assert signed_in.post("/api/seeds/topical", json={}).status_code == 200
@@ -784,3 +832,68 @@ class TestEmailPrefs:
     def test_bad_unsub_token_does_not_leak(self, client):
         # Same page as a valid token — never confirms whether an account exists.
         assert client.get("/unsub/definitely-not-a-real-token").status_code == 200
+
+
+class TestSpreadInterests:
+    """Fair dealing across saved interests — the model's echo, enforced.
+
+    These run against the helper directly, so the matrix of echo shapes
+    stays cheap; the endpoint tests above cover the wiring."""
+
+    @staticmethod
+    def _doors(*pairs):
+        return [{"label": l, "type": "topic", "interest": i} for l, i in pairs]
+
+    def _spread(self, app, *args, **kw):
+        from curio.api import spread_interests
+
+        with app.app_context():
+            return spread_interests(*args, **kw)
+
+    def test_interleaves_round_robin(self, app):
+        raw = self._doors(("a1", "maps"), ("a2", "maps"), ("b1", "bees"), ("b2", "bees"))
+        out = self._spread(app, raw, ["maps", "bees"], [])
+        assert [s["label"] for s in out] == ["a1", "b1", "a2", "b2"]
+
+    def test_front_of_hand_spans_every_echoed_interest(self, app):
+        # Four doors about one interest, one each about two others — the first
+        # three (all the client shows) must still cover all three.
+        raw = self._doors(
+            ("a1", "x"), ("a2", "x"), ("a3", "x"), ("b1", "y"), ("c1", "z"), ("a4", "x")
+        )
+        out = self._spread(app, raw, ["x", "y", "z"], [])
+        assert {s["label"] for s in out[:3]} == {"a1", "b1", "c1"}
+
+    def test_echo_is_stripped_before_the_wire(self, app):
+        out = self._spread(app, self._doors(("a", "maps")), ["maps"], [])
+        assert set(out[0]) == {"label", "type"}
+
+    def test_strict_rejects_a_latched_hand(self, app):
+        raw = self._doors(("a1", "maps"), ("a2", "maps"), ("a3", "maps"))
+        assert self._spread(app, raw, ["maps", "bees"], [], require_spread=True) == []
+
+    def test_strict_allows_one_interest_when_only_one_is_saved(self, app):
+        raw = self._doors(("a1", "maps"), ("a2", "maps"))
+        assert len(self._spread(app, raw, ["maps"], [], require_spread=True)) == 2
+
+    def test_strict_allows_an_echoless_hand(self, app):
+        # A model that drops the field entirely still serves — rejecting it
+        # would 502 a row the user can see, for a guarantee we can't check.
+        raw = [{"label": "a", "type": "topic"}, {"label": "b", "type": "fact"}]
+        out = self._spread(app, raw, ["maps", "bees"], [], require_spread=True)
+        assert [s["label"] for s in out] == ["a", "b"]
+
+    def test_unmatched_echo_goes_to_the_back(self, app):
+        raw = self._doors(("mystery", "made-up thing"), ("a1", "maps"), ("b1", "bees"))
+        out = self._spread(app, raw, ["maps", "bees"], [])
+        assert out[-1]["label"] == "mystery"
+
+    def test_excludes_and_restatements_still_drop(self, app):
+        raw = self._doors(("old maps", "old maps"), ("shown", "old maps"), ("good", "bees"))
+        out = self._spread(app, raw, ["old maps", "bees"], ["shown"])
+        assert [s["label"] for s in out] == ["good"]
+
+    def test_echo_matching_forgives_case_and_spacing(self, app):
+        raw = self._doors(("a1", "Old  Maps"), ("b1", "BEES"))
+        out = self._spread(app, raw, ["old maps", "bees"], [], require_spread=True)
+        assert len(out) == 2

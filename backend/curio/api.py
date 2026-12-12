@@ -156,6 +156,64 @@ def drop_restatements(seeds: list[dict], topics: list[str]) -> list[dict]:
     return [s for s in seeds if norm(s["label"]) not in banned]
 
 
+def spread_interests(raw, topics: list[str], exclude: list[str], require_spread: bool = False) -> list[dict]:
+    """Normalise interest-anchored seeds and deal them fairly across interests.
+
+    The prompt deals one interest per door, but small models latch onto the
+    first listed interest however firmly the pairing is worded — and the user
+    learns that the row (or the evening email) only ever reflects their "top"
+    topic. Each door echoes the interest it grew from; here the doors are
+    interleaved round-robin across distinct interests, so the front of the
+    list — all the client ever shows at once — spans them. With
+    `require_spread`, a multi-interest user whose hand echoes a single
+    interest is rejected outright, walking the chain to the next model. Doors
+    with no usable echo go to the back rather than out: a model that drops
+    the field still serves, just without the fairness guarantee. The echo
+    itself never leaves this function — the wire carries only labels, and the
+    interests stay where the user put them.
+    """
+    if not isinstance(raw, list):
+        return []
+    by_key = {prompts.label_key(t): t for t in topics}
+    pairs: list[tuple[dict, str | None]] = []
+    for item in raw[:8]:
+        norm = _normalise_buttons([item], limit=1)
+        if not norm:
+            continue
+        interest = None
+        if isinstance(item, dict):
+            echoed = item.get("interest") or item.get("anchor") or item.get("topic")
+            if isinstance(echoed, str):
+                interest = by_key.get(prompts.label_key(echoed))
+        pairs.append((norm[0], interest))
+
+    kept = {
+        prompts.label_key(s["label"])
+        for s in drop_excluded(drop_restatements([s for s, _ in pairs], topics), exclude)
+    }
+    pairs = [(s, i) for s, i in pairs if prompts.label_key(s["label"]) in kept]
+
+    matched = {i for _, i in pairs if i is not None}
+    if require_spread and len(topics) >= 2 and len(pairs) >= 2 and matched and len(matched) < 2:
+        return []
+
+    buckets: dict[str, list[dict]] = {}
+    tail: list[dict] = []
+    for s, i in pairs:
+        (tail if i is None else buckets.setdefault(i, [])).append(s)
+    hand: list[dict] = []
+    queues = [b for b in buckets.values()]
+    while queues:
+        nxt = []
+        for q in queues:
+            hand.append(q.pop(0))
+            if q:
+                nxt.append(q)
+        queues = nxt
+    hand.extend(tail)
+    return hand
+
+
 def _gate():
     """Shared rate-limit gate for every generation endpoint."""
     allowed, message = check_and_count_generation()
@@ -271,12 +329,11 @@ def topical_seeds():
 
     system, user = prompts.topical_seeds(topics, exclude, count)
     # A hand that is nothing but restatements — or nothing but repeats of the
-    # exclude list — is as useless as no hand at all; let the chain try again
-    # rather than 502 on the first model's say.
+    # exclude list — is as useless as no hand at all; and a hand whose echoes
+    # all name one interest when the user saved several means the model
+    # latched. Both walk the chain rather than 502 on the first model's say.
     def _usable(p):
-        return drop_excluded(
-            drop_restatements(_normalise_seeds(p.get("seeds")), topics), exclude
-        )
+        return spread_interests(p.get("seeds"), topics, exclude, require_spread=True)
 
     parsed, error = _generate(system, user, "topical_seeds", validate=_usable)
     if error:

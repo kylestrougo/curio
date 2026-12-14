@@ -7,7 +7,7 @@ name: Publish demo
 on:
   push:
     branches: [main]
-    paths: ['site/**']
+    paths: ['site/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -26,8 +26,12 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/configure-pages@v5
+        with:
+          # Creates the Pages site on first run, so nobody has to click
+          # through Settings → Pages before the demo can ship.
+          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

@@ -18,9 +18,12 @@ permissions:
   pages: write
   id-token: write
 
+# Queue, don't cancel: the branches here are pushed back-to-back, and a
+# later run that merely skips its job would otherwise cancel the real
+# deploy mid-flight.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:

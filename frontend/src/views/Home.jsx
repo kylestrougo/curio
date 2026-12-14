@@ -1,5 +1,6 @@
 import Door from '../components/Door.jsx';
 import AskBox from '../components/AskBox.jsx';
+import { isDemo } from '../demo/demoMode.js';
 
 function ShuffleIcon() {
   return (
@@ -54,6 +55,8 @@ export default function Home({ w }) {
     resumeHint,
     resumeWander,
     dismissResume,
+    signedIn,
+    setView,
   } = w;
 
   // The folded hand: 6 doors, the surprise wildcard holding the last cell.
@@ -131,6 +134,21 @@ export default function Home({ w }) {
         style={{ marginTop: 22 }}
         tour="askbox"
       />
+
+      {/* The daily quiz: signed-in only (the review half reads your trail),
+          and absent from demo mode, whose fixture backend has no deck. */}
+      {signedIn && !isDemo() && (
+        <button className="quiz-card" onClick={() => setView('quiz')}>
+          <span className="ey" style={{ margin: 0 }}>
+            Daily quiz
+          </span>
+          <span className="quiz-card-text">
+            Eight questions — half recalled from your own trail, half fresh. Self-graded,
+            no stakes, every miss becomes a door.
+          </span>
+        </button>
+      )}
+
       <div className="foot">Follow your curiosity — one door at a time</div>
     </div>
   );

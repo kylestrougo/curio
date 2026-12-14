@@ -11,6 +11,7 @@ import Saved from './views/Saved.jsx';
 import TrailMap from './views/TrailMap.jsx';
 import Atlas from './views/Atlas.jsx';
 import Recap from './views/Recap.jsx';
+import Quiz from './views/Quiz.jsx';
 import Auth from './views/Auth.jsx';
 import Settings from './views/Settings.jsx';
 import Admin from './views/Admin.jsx';
@@ -122,6 +123,7 @@ export default function App() {
         {resolved === 'map' && <TrailMap w={w} />}
         {resolved === 'atlas' && <Atlas w={w} />}
         {resolved === 'recap' && <Recap w={w} />}
+        {resolved === 'quiz' && <Quiz w={w} />}
         {resolved === 'auth' && (
           <Auth
             onAuthed={(u) => {

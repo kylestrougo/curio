@@ -136,6 +136,38 @@ CREATE TABLE IF NOT EXISTS page_cache (
     created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- The daily quiz: one deck per user per day, dealt once and replayed from
+-- here on every visit, so a second tap on the quiz never costs a second
+-- generation. deck_json holds the full question list, reveal answers and
+-- all — the quiz is self-graded, so the client holding the answers cheats
+-- nobody but the holder.
+CREATE TABLE IF NOT EXISTS quiz_decks (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day        TEXT    NOT NULL,                 -- YYYY-MM-DD (UTC)
+    level      INTEGER NOT NULL DEFAULT 3,       -- the challenge dial, 1-5
+    deck_json  TEXT    NOT NULL,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, day)
+);
+
+-- One row per self-graded question. page_id (review questions only) is what
+-- keeps the review half rotating: a page already quizzed isn't picked again
+-- until the unquizzed ones run out. Distinct days here are the streak.
+CREATE TABLE IF NOT EXISTS quiz_answers (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day         TEXT    NOT NULL,
+    qnum        INTEGER NOT NULL,
+    source      TEXT    NOT NULL,                -- 'review' | 'fresh'
+    page_id     INTEGER,                         -- review: the page it came from
+    realm       TEXT,
+    level       INTEGER NOT NULL DEFAULT 3,
+    correct     INTEGER NOT NULL,
+    answered_at TEXT    NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (user_id, day, qnum)
+);
+CREATE INDEX IF NOT EXISTS idx_quiz_answers_user ON quiz_answers(user_id, day);
+
 -- Wikipedia footnotes, cached by topic. found=0 is a real answer ("no
 -- article matches"), cached so repeat taps don't re-ask Wikipedia; transport
 -- failures are never written here. Pruned by nightly housekeeping (~30d).

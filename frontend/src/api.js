@@ -297,6 +297,26 @@ export function getWiki(topic) {
   return request('/api/wiki?topic=' + encodeURIComponent(topic));
 }
 
+// ── Daily quiz (signed-in only) ──────────────────────────────
+
+// Peek: → { day, questions: [...]|null, streak, level? } — null questions
+// means today's deck hasn't been dealt. Cheap; never generates.
+export function getQuizToday() {
+  return request('/api/quiz/today');
+}
+
+// Deal today's deck (up to two generations server-side; cached all day, so
+// re-asking is free). Gets the standard quiet re-asks — a visible tap waits
+// behind it.
+export function dealQuiz({ level = 3 } = {}) {
+  return generate('/api/quiz/today', { level });
+}
+
+// Self-grade one question. → { streak }
+export function gradeQuiz({ day, qnum, correct }) {
+  return request('/api/quiz/answer', { method: 'POST', body: { day, qnum, correct } });
+}
+
 // ── Auth ─────────────────────────────────────────────────────
 
 // → { user } | { user: null } — never 401

@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import json
 import logging
+import random
 import re
+from datetime import datetime, timezone
 
 from flask import Blueprint, Response, jsonify, request, stream_with_context
 from flask_login import current_user, login_required
 
-from . import pagecache, prompts, seedpool, wiki
+from . import pagecache, prompts, quiz, seedpool, wiki
 from .realms import REALMS, REALM_DOMAINS, REGION_REALM, valid_realm, valid_region
 from .db import execute, get_db, query
 from .llm import LLMError, generate, generate_stream, generate_stream_events
@@ -821,6 +823,258 @@ def wiki_footnote():
     if not topic:
         return _err("bad_request", "Which topic?", 400)
     return jsonify(wiki.lookup(topic))
+
+
+# ── the daily quiz ──────────────────────────────────────────────────────
+#
+# Eight self-graded questions a day: up to four *review* questions recalled
+# from pages the user actually wandered (answers verified against the stored
+# text before serving — the model cannot test them on an invention), the rest
+# *fresh* questions on widely known subjects, spread across the realms they've
+# quizzed least. One deck per day, dealt once and cached in quiz_decks, so
+# reopening the quiz is free. Self-grading is the hallucination posture: a
+# wrong fresh answer key reads wrong, it never scores the user wrong.
+
+
+def _quiz_day() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def _quiz_streak(user_id: int, today: str) -> int:
+    rows = query("SELECT DISTINCT day FROM quiz_answers WHERE user_id = ?", (user_id,))
+    return quiz.streak_days([r["day"] for r in rows], today)
+
+
+def _quiz_deck_json(user_id: int, day: str, row) -> dict:
+    deck = json.loads(row["deck_json"])
+    graded = {
+        r["qnum"]: bool(r["correct"])
+        for r in query(
+            "SELECT qnum, correct FROM quiz_answers WHERE user_id = ? AND day = ?",
+            (user_id, day),
+        )
+    }
+    questions = []
+    for q in deck.get("questions", []):
+        q = dict(q)
+        q["answered"] = q["qnum"] in graded
+        q["correct"] = graded.get(q["qnum"])
+        questions.append(q)
+    return {
+        "day": day,
+        "level": row["level"],
+        "questions": questions,
+        "streak": _quiz_streak(user_id, day),
+    }
+
+
+@bp.get("/quiz/today")
+@login_required
+def quiz_peek():
+    """Today's deck if it has been dealt, else just the streak. The quiz view
+    opens on this; only the explicit "deal" tap spends generations."""
+    day = _quiz_day()
+    row = query(
+        "SELECT * FROM quiz_decks WHERE user_id = ? AND day = ?",
+        (current_user.id, day),
+        one=True,
+    )
+    if row:
+        return jsonify(_quiz_deck_json(current_user.id, day, row))
+    return jsonify({"day": day, "questions": None, "streak": _quiz_streak(current_user.id, day)})
+
+
+@bp.post("/quiz/today")
+@login_required
+def quiz_deal():
+    day = _quiz_day()
+    row = query(
+        "SELECT * FROM quiz_decks WHERE user_id = ? AND day = ?",
+        (current_user.id, day),
+        one=True,
+    )
+    if row:
+        # Already dealt — the dial, if it moved, applies to tomorrow's deck.
+        return jsonify(_quiz_deck_json(current_user.id, day, row))
+
+    level = _body().get("level")
+    level = level if isinstance(level, int) and 1 <= level <= 5 else 3
+    questions: list[dict] = []
+
+    # The review half: recall questions from the user's own trail.
+    rows = query(
+        "SELECT p.id, p.title, p.blurb, p.more_json, p.qa_json, p.realm "
+        "FROM pages p JOIN wanders w ON w.id = p.wander_id "
+        "WHERE w.user_id = ? ORDER BY p.id ASC",
+        (current_user.id,),
+    )
+    quizzed = {
+        r["page_id"]
+        for r in query(
+            "SELECT DISTINCT page_id FROM quiz_answers "
+            "WHERE user_id = ? AND page_id IS NOT NULL",
+            (current_user.id,),
+        )
+    }
+    picks = quiz.pick_review_pages(rows, quizzed)
+    if picks:
+        if (blocked := _gate()):
+            return blocked
+        by_id = {p["id"]: p for p in picks}
+        sources = {p["id"]: quiz.review_source_text(p) for p in picks}
+        system, user = prompts.quiz_review(
+            [(p["id"], p["title"], sources[p["id"]]) for p in picks]
+        )
+
+        def _usable_review(parsed):
+            out = []
+            for q in parsed.get("questions") or []:
+                if not isinstance(q, dict):
+                    continue
+                try:
+                    pid = int(q.get("id"))
+                except (TypeError, ValueError):
+                    continue
+                question = _clean_text(q.get("question"))
+                answer = _clean_text(q.get("answer"), 600)
+                if pid in by_id and question and answer:
+                    out.append({"pid": pid, "question": question, "answer": answer})
+            return out
+
+        parsed, error = _generate(system, user, "quiz_review", validate=_usable_review)
+        if not error:
+            for q in _usable_review(parsed):
+                page = by_id[q["pid"]]
+                # The whole review contract: an answer the source text can't
+                # account for is an answer brought from outside it. Dropped,
+                # never served — the fresh half fills the hole.
+                if not quiz.answer_grounded(q["answer"], sources[q["pid"]] + " " + page["title"]):
+                    continue
+                questions.append({
+                    "source": "review",
+                    "question": q["question"],
+                    "answer": q["answer"],
+                    "why": None,
+                    "topic": page["title"],
+                    "pageId": page["id"],
+                    "pageTitle": page["title"],
+                    "realm": page["realm"],
+                })
+        # A failed review call is not fatal — the fresh half can carry the deck.
+
+    fresh_count = quiz.DECK_SIZE - len(questions)
+    if fresh_count > 0:
+        if (blocked := _gate()):
+            if not questions:
+                return blocked
+            # Quota died between the two calls: serve the review-only half-deck.
+        else:
+            counts = {
+                r["realm"]: r["n"]
+                for r in query(
+                    "SELECT realm, COUNT(*) AS n FROM quiz_answers "
+                    "WHERE user_id = ? AND realm IS NOT NULL GROUP BY realm",
+                    (current_user.id,),
+                )
+            }
+            realms = quiz.balance_realms(counts, fresh_count, random)
+            deck_rows = query(
+                "SELECT deck_json FROM quiz_decks WHERE user_id = ? "
+                "ORDER BY day DESC LIMIT 14",
+                (current_user.id,),
+            )
+            exclude = quiz.past_fresh_topics(deck_rows)
+            system, user = prompts.quiz_fresh(realms, level, fresh_count, exclude)
+
+            def _usable_fresh(parsed):
+                out, seen = [], {prompts.label_key(t) for t in exclude}
+                for i, q in enumerate(parsed.get("questions") or []):
+                    if not isinstance(q, dict):
+                        continue
+                    question = _clean_text(q.get("question"))
+                    answer = _clean_text(q.get("answer"), 600)
+                    if not (question and answer):
+                        continue
+                    topic = _clean_text(q.get("topic"), 120) or " ".join(question.split()[:8])
+                    key = prompts.label_key(topic)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    realm = q.get("realm")
+                    if realm not in REALMS:
+                        realm = realms[i] if i < len(realms) else None
+                    out.append({
+                        "source": "fresh",
+                        "question": question,
+                        "answer": answer,
+                        "why": _clean_text(q.get("why"), 300) or None,
+                        "topic": topic,
+                        "pageId": None,
+                        "pageTitle": None,
+                        "realm": realm,
+                    })
+                return out
+
+            parsed, error = _generate(system, user, "quiz_fresh", validate=_usable_fresh)
+            if error and not questions:
+                return error
+            if not error:
+                questions.extend(_usable_fresh(parsed)[:fresh_count])
+
+    if not questions:
+        return _err("generation_failed", "The quiz wouldn't deal. Try again in a moment.", 502)
+
+    for i, q in enumerate(questions):
+        q["qnum"] = i
+    execute(
+        "INSERT OR REPLACE INTO quiz_decks (user_id, day, level, deck_json) VALUES (?, ?, ?, ?)",
+        (current_user.id, day, level, json.dumps({"questions": questions})),
+    )
+    row = query(
+        "SELECT * FROM quiz_decks WHERE user_id = ? AND day = ?",
+        (current_user.id, day),
+        one=True,
+    )
+    return jsonify(_quiz_deck_json(current_user.id, day, row))
+
+
+@bp.post("/quiz/answer")
+@login_required
+def quiz_answer():
+    data = _body()
+    day = _clean_text(data.get("day"), 10)
+    qnum = data.get("qnum")
+    correct = data.get("correct")
+    if not day or not isinstance(qnum, int) or not isinstance(correct, bool):
+        return _err("bad_request", "day, qnum and correct, please.", 400)
+    row = query(
+        "SELECT * FROM quiz_decks WHERE user_id = ? AND day = ?",
+        (current_user.id, day),
+        one=True,
+    )
+    if not row:
+        return _err("not_found", "No quiz dealt for that day.", 404)
+    deck = json.loads(row["deck_json"])
+    match = next((q for q in deck.get("questions", []) if q.get("qnum") == qnum), None)
+    if match is None:
+        return _err("not_found", "No such question in that deck.", 404)
+    execute(
+        "INSERT INTO quiz_answers (user_id, day, qnum, source, page_id, realm, level, correct) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(user_id, day, qnum) DO UPDATE SET "
+        "correct = excluded.correct, answered_at = datetime('now')",
+        (
+            current_user.id,
+            day,
+            qnum,
+            match.get("source") or "fresh",
+            match.get("pageId"),
+            match.get("realm"),
+            row["level"],
+            1 if correct else 0,
+        ),
+    )
+    return jsonify({"streak": _quiz_streak(current_user.id, _quiz_day())})
 
 
 # ── persistence ─────────────────────────────────────────────────────────

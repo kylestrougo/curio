@@ -512,6 +512,83 @@ def recap(path: list[str]) -> tuple[str, str]:
     return system, f"The user wandered through, in order: {' > '.join(path)}.\nClose the wander."
 
 
+# ── the daily quiz ──────────────────────────────────────────────────────
+#
+# Two question sources with two different safety stories. Review questions
+# come from pages the user already read: the answer must live in the given
+# text, and the API verifies that before serving (quiz.answer_grounded), so
+# the model can't mark the user wrong with an invention. Fresh questions are
+# generated knowledge and the quiz is self-graded precisely because of that:
+# a wrong answer key reads wrong, it never scores wrong.
+
+# The challenge dial. The subjects stay widely known at every level — the
+# dial turns the angle of the question, not the obscurity of the topic.
+QUIZ_LEVELS = {
+    1: "gentle: ask for the one fact everyone half-remembers; the answer should land as 'of course'.",
+    2: "warm: ask what the subject actually is or does — one step past its name.",
+    3: "challenging: ask WHY or HOW it works; the mechanism, never the name.",
+    4: "tough: ask about the connection, consequence, or sense of scale most people never consider.",
+    5: "fiendish: ask the question whose obvious answer is wrong; the reveal should correct a common misconception.",
+}
+
+
+def quiz_review(items: list[tuple[int, str, str]]) -> tuple[str, str]:
+    """One recall question per page the user has wandered.
+
+    Each item is (page id, title, source text). The contract that matters:
+    the answer comes from the given text and nowhere else — the endpoint
+    drops any question whose answer it can't find back in the source.
+    """
+    system = (
+        PERSONA
+        + " The user read the pages below on earlier wanders and wants to test what stuck. "
+        "For each numbered page write ONE short recall question answerable from that page's "
+        "text alone, plus its answer. The answer must come from the given text — quote it or "
+        "tightly paraphrase it, and add nothing the text does not say. Ask about the most "
+        "memorable specific in the text: the mechanism, the person, the number, the twist. "
+        "Never ask what a page is 'about', and never need knowledge beyond the text. "
+        + _JSON_RULE
+        + '{"questions":[{"id": the page id given, "question": "one clear question", '
+        '"answer": "1-2 sentences drawn from the text"}]}'
+    )
+    lines = "\n".join(f'{pid}: "{title}" — {text}' for pid, title, text in items)
+    return system, f"Pages:\n{lines}\nWrite one question per page."
+
+
+def quiz_fresh(realms: list[str], level: int, count: int, exclude: list[str]) -> tuple[str, str]:
+    """Fresh questions on widely known subjects, one per assigned realm.
+
+    The same anchor-per-item dealing as topical_seeds: handed a flat list of
+    realms, small models latch onto the first one — so the user message pins
+    one realm to each question position and the prompt demands the echo.
+    """
+    spec = QUIZ_LEVELS.get(level, QUIZ_LEVELS[3])
+    system = (
+        PERSONA
+        + f" Write {count} questions for a daily knowledge quiz. Every question is about a "
+        "WIDELY KNOWN subject — something a curious adult has already met in school, the news, "
+        "or everyday life — never an obscure or specialist one. The challenge comes from the "
+        "angle, not the obscurity: ask about the part most people get wrong or never think to "
+        f"ask. Pitch every question {spec} "
+        "The user message lists one realm of knowledge per question, in order — draw each "
+        "question from the realm in its position and echo that realm id in the question's "
+        '"realm" field exactly as written. '
+        "Each question must be self-contained, answerable in 1-2 sentences, and never "
+        "multiple choice." + _CITEABLE + " " + _JSON_RULE
+        + '{"questions":[{"realm": the given realm id, "topic": the subject in 2-6 plain words, '
+        '"question": "one clear question", "answer": "the correct answer in 1-2 sentences", '
+        '"why": "one sentence of context that makes the answer satisfying"}]}'
+    )
+    lines = "\n".join(
+        f"{i + 1}. [realm: {rid}] {REALM_GLOSS[rid]}" for i, rid in enumerate(realms)
+    )
+    user = f"Realms, one per question:\n{lines}"
+    if exclude:
+        user += f"\nNever ask about these (already asked): {' | '.join(exclude)}."
+    user += f"\nWrite the {count} questions."
+    return system, user
+
+
 def topical_seeds(topics: list[str], exclude: list[str], count: int = 6, rng=None):
     """Doors for the home page's "things you're curious about" row.
 

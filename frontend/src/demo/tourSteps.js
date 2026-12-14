@@ -132,16 +132,27 @@ export const TOUR_STEPS = [
     target: { sel: '.page .doors' },
   },
   {
+    id: 'page2',
+    eyebrow: 'Page two',
+    text:
+      "Two taps in, each page **grown from the one before**. But suppose this thread isn't " +
+      'the one…',
+    target: { sel: '.page p.blurb' },
+    async before(ctx) {
+      // Walk through the Turing door and let page two actually land on
+      // screen — skipping past it read as the tour jumping a page.
+      await ctx.click('.page .doors .door', 'imitation game');
+      await ctx.waitFor('.page p.blurb', { text: 'teletype', timeout: 20000 });
+    },
+  },
+  {
     id: 'fork',
     eyebrow: 'Doubling back',
     text: '**Double back** anytime. Nothing is lost — the **trail forks**.',
     target: { sel: '.trail' },
     async before(ctx) {
-      // Walk through the Turing door, double back to ELIZA on the trail, and
-      // open a different door — the map scene inherits a real fork.
-      await ctx.click('.page .doors .door', 'imitation game');
-      await ctx.waitFor('.page p.blurb', { text: 'teletype', timeout: 20000 });
-      await ctx.pause(900);
+      // Double back to ELIZA on the trail and open a different door — the
+      // map scene inherits a real fork.
       await ctx.click('.trail .crumb', 'chatbot that fooled');
       await ctx.waitFor('.page p.blurb', { text: 'pattern matching', timeout: 8000 });
       await ctx.pause(700);

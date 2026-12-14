@@ -60,6 +60,7 @@ const EXPECTED = [
   'Ask the page',
   'The grounding check',
   'Where to next',
+  'Page two',
   'Doubling back',
   'The trail map',
   'The atlas',

@@ -8,6 +8,27 @@ import {
   getFontSizeChoice,
   setFontSizeChoice,
 } from '../theme.js';
+import { isDemo, startDemo } from '../demo/demoMode.js';
+
+// The guided tour, from inside the real app: flips into demo mode (sample
+// content, separate storage, nothing touching this account) and reloads.
+// Hidden while already in the demo — a demo inside the demo helps nobody.
+function DemoTour() {
+  if (isDemo()) return null;
+  return (
+    <div className="field">
+      <span className="flabel">The tour</span>
+      <div className="btnrow" style={{ marginTop: 6 }}>
+        <button type="button" className="btn ghost" onClick={() => startDemo()}>
+          Watch the demo tour
+        </button>
+      </div>
+      <p className="fhelp">
+        A guided walkthrough on sample content — your wanders and settings stay untouched.
+      </p>
+    </div>
+  );
+}
 
 // The stored ids predate the plain names (dark is the old Lamplight), so
 // they stay as they are — a renamed id would forget every device's choice.
@@ -270,6 +291,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
       <h2>Settings</h2>
       <Appearance />
       <TextSize />
+      <DemoTour />
       <h3>Doors in your inbox</h3>
       <p className="sub">
         A few doors in your inbox each evening. Save interests below to steer them.
@@ -286,7 +308,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
         <span className="ctext">Send me doors</span>
       </label>
 
-      <div className="field">
+      <div className="field" data-tour="interests">
         <label className="flabel" htmlFor="curio-topic-input">
           Things you're curious about
         </label>

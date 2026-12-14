@@ -8,6 +8,7 @@ import { useReadAloud, SpeakerIcon } from '../components/ReadAloud.jsx';
 import Kebab from '../components/Kebab.jsx';
 import { getWiki } from '../api.js';
 import { LENS_LABELS } from '../hooks/useWander.js';
+import { isDemo } from '../demo/demoMode.js';
 
 // The Wikipedia footnote: fetched after the page lands, shown only when an
 // article genuinely matches. Silence is the failure mode — no card, no error.
@@ -323,7 +324,10 @@ export default function Page({ w }) {
                   label: read.speaking ? 'Stop reading' : 'Read aloud',
                   onClick: read.toggle,
                 },
-                signedIn && {
+                // A demo share would mint a link to nowhere; the item hides
+                // rather than failing politely.
+                signedIn &&
+                !isDemo() && {
                   key: 'share',
                   icon: <ShareIcon />,
                   label: shareState === 'busy' ? 'Sharing…' : 'Share a link',
@@ -373,6 +377,7 @@ export default function Page({ w }) {
                 <button
                   key={l.id}
                   className="lens"
+                  data-lens={l.id}
                   disabled={moreLoading}
                   title={l.hint}
                   onClick={() => tellMore(l.id)}

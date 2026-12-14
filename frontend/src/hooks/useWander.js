@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import * as api from '../api.js';
 import { SEED_POOL, pickSeeds } from '../seedPool.js';
+import { isDemo } from '../demo/demoMode.js';
 
 // ─────────────────────────────────────────────────────────────
 // The engine: the trail, the tree, the seed pool, and every call that
@@ -62,7 +63,13 @@ function shrug(what, e) {
 // whatever the last visit generated. Storage is a convenience, never a
 // dependency — every access is guarded, and an empty cache just means the
 // first-visit pop-in.
-const TOPICAL_CACHE_KEY = 'curio:topical:v1';
+// In demo mode every per-browser memory lives under its own namespace —
+// walked/dealt doors from the demo must never filter the real app's hands,
+// and vice versa. demoMode.js wipes the namespace on each fresh entry so the
+// demo always deals the scripted hand.
+const CACHE_NS = isDemo() ? 'curio:demo:' : 'curio:';
+
+const TOPICAL_CACHE_KEY = CACHE_NS + 'topical:v1';
 
 function readTopicalCache() {
   try {
@@ -86,7 +93,7 @@ function clearTopicalCache() {
 // (static pool) and the server (tiny exclude list) happily repeat themselves
 // across sessions. Advisory only: every access is guarded, and losing the
 // memory just means the odd familiar door.
-const DEALT_CACHE_KEY = 'curio:dealt:v1';
+const DEALT_CACHE_KEY = CACHE_NS + 'dealt:v1';
 // Bigger than the shipped pool (92 doors) on purpose: at 60 a regular reader
 // cycled back to doors from a few days ago and the app read as repetitive.
 // The memory may well cover the whole static pool — every deal falls back to
@@ -122,7 +129,7 @@ function readDealtCache() {
 // box, a saved or shared page. Without it, doors to already-visited pages
 // kept coming back — cached pages serve the hand they were born with, and
 // the server's exclude lists only ever saw the dealt labels.
-const WALKED_CACHE_KEY = 'curio:walked:v1';
+const WALKED_CACHE_KEY = CACHE_NS + 'walked:v1';
 // Longer than the dealt memory: walking through a door is a stronger signal
 // than merely being shown one.
 const WALKED_REMEMBERED = 300;

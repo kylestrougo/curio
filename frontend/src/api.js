@@ -6,6 +6,9 @@
 // server-side: every endpoint here returns parsed JSON, already shaped.
 // ─────────────────────────────────────────────────────────────
 
+import { isDemo } from './demo/demoMode.js';
+import { demoRequest, demoStream } from './demo/demoApi.js';
+
 export class ApiError extends Error {
   constructor(status, code, message) {
     super(message);
@@ -31,6 +34,9 @@ function fallbackMessage(status, code) {
 }
 
 async function request(path, { method = 'GET', body } = {}) {
+  // Demo mode: the whole backend is a fixture file. Everything upstream —
+  // retries, callers, components — runs unchanged against canned answers.
+  if (isDemo()) return demoRequest(path, { method, body });
   let res;
   try {
     res = await fetch(path, {
@@ -93,6 +99,8 @@ async function generate(path, body, tries = 3) {
 // expected to retry the non-streaming endpoint (one fresh call, not a loop).
 
 async function streamText(path, body, onChunk, onStatus) {
+  // Demo mode streams too — the word-by-word arrival is part of the product.
+  if (isDemo()) return demoStream(path, body, onChunk, onStatus);
   let res;
   try {
     res = await fetch(path, {

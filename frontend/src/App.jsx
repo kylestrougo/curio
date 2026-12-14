@@ -14,6 +14,17 @@ import Recap from './views/Recap.jsx';
 import Auth from './views/Auth.jsx';
 import Settings from './views/Settings.jsx';
 import Admin from './views/Admin.jsx';
+import {
+  isDemo,
+  isDemoBuild,
+  hasEntered,
+  markEntered,
+  setTourRequested,
+  tourRequested,
+} from './demo/demoMode.js';
+import Landing from './demo/Landing.jsx';
+import DemoBanner from './demo/DemoBanner.jsx';
+import Tour from './demo/Tour.jsx';
 
 // ─────────────────────────────────────────────────────────────
 // Curio — a curiosity engine.
@@ -26,6 +37,14 @@ export default function App() {
   const [user, setUser] = useState(undefined);
   const w = useWander(user);
   const { view, setView, goToCrumb } = w;
+
+  // The demo chrome. The public build opens on the landing page; the in-app
+  // tour (Settings → "Watch the demo tour") skips straight into the app with
+  // an exit banner instead. Either way the tour overlay runs when asked to.
+  const [entered, setEntered] = useState(() => !isDemoBuild || hasEntered());
+  const [touring, setTouring] = useState(
+    () => isDemo() && tourRequested() && (hasEntered() || !isDemoBuild)
+  );
 
   useEffect(() => {
     let live = true;
@@ -70,8 +89,30 @@ export default function App() {
   // they get the view set somehow.
   const resolved = view === 'admin' && !(user && user.role === 'admin') ? 'home' : view;
 
+  // The public demo's front door — everything behind it stays unmounted
+  // until the visitor steps through, so the tour starts from a clean deal.
+  if (!entered) {
+    return (
+      <Landing
+        onTour={() => {
+          markEntered();
+          setTourRequested(true);
+          setEntered(true);
+          setTouring(true);
+        }}
+        onWander={() => {
+          markEntered();
+          setTourRequested(false);
+          setEntered(true);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="curio-root" ref={w.scrollRef} style={{ overflowY: 'auto', height: '100%' }}>
+      {isDemo() && !isDemoBuild && <DemoBanner />}
+      {touring && <Tour w={w} onDone={() => setTouring(false)} />}
       <div className="wrap">
         <Header w={w} user={user} onSignOut={signOut} />
 

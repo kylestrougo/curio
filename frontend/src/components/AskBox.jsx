@@ -6,9 +6,10 @@ export default function AskBox({
   action = 'Go',
   disabled = false,
   style,
+  tour,
 }) {
   return (
-    <div className="ask" style={style}>
+    <div className="ask" style={style} data-tour={tour}>
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}

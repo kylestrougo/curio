@@ -103,9 +103,16 @@ export default function Home({ w }) {
           Keyed per door, not per hand: when a single door hits its lifespan
           and rotates out, only its replacement fades in — the rest hold
           still. A shuffle changes every label, so it still fades the lot. */}
-      <div className="doors">
+      <div className="doors" data-tour="doors">
         {hand.map((s) => (
-          <Door key={s.label} label={s.label} type={s.type} onClick={() => openPage(s.label, s.type, true)} />
+          <Door
+            key={s.label}
+            label={s.label}
+            type={s.type}
+            // The tour's pin on the first interest-grown door in the hand.
+            tour={topical[0] && s.label === topical[0].label ? 'door-topical' : undefined}
+            onClick={() => openPage(s.label, s.type, true)}
+          />
         ))}
         <Door
           wild
@@ -122,6 +129,7 @@ export default function Home({ w }) {
         placeholder="…or start somewhere of your own"
         action="Explore"
         style={{ marginTop: 22 }}
+        tour="askbox"
       />
       <div className="foot">Follow your curiosity — one door at a time</div>
     </div>

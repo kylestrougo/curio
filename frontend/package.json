@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:demo": "vite build --mode demo",
+    "check:tour": "node scripts/check-tour.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

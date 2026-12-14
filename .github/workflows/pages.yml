@@ -6,7 +6,10 @@ name: Publish demo
 
 on:
   push:
-    branches: [main]
+    # Both long-lived branches; the job itself only deploys from whichever
+    # is the repo's default branch — Pages' auto-created environment rule
+    # allows exactly that one, so this keeps working if the default moves.
+    branches: [main, claude/new-project-setup-jumgwv]
     paths: ['site/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
@@ -21,6 +24,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import * as api from '../api.js';
 
 // ─────────────────────────────────────────────────────────────
-// The daily quiz. Eight self-graded questions: up to four recalled from
-// pages you actually wandered, the rest fresh common-knowledge questions
-// pitched by the challenge dial. Think → reveal → grade yourself — there
-// is no answer box, so a shaky generated answer key can never score you
-// wrong; it can only read wrong. Every miss becomes a door at the end.
+// The daily quiz. Six multiple-choice questions: up to two recalled from
+// pages you actually wandered, the rest fresh — one true answer hiding
+// among three invented lies (the lies are where the model gets to be
+// creative; a wrong option is *supposed* to be false). Tap to answer,
+// Curio reacts, every miss becomes a door, and the end card deals a
+// Wordle-style share strip.
 // ─────────────────────────────────────────────────────────────
 
 const LEVELS = [
@@ -22,9 +23,9 @@ const LEVEL_KEY = 'curio:quizLevel';
 function storedLevel() {
   try {
     const n = parseInt(localStorage.getItem(LEVEL_KEY), 10);
-    return n >= 1 && n <= 5 ? n : 3;
+    return n >= 1 && n <= 5 ? n : 2;
   } catch {
-    return 3;
+    return 2;
   }
 }
 
@@ -34,7 +35,43 @@ function realmName(id) {
 
 function levelName(n) {
   const l = LEVELS.find((l) => l.n === n);
-  return l ? l.name : 'Challenging';
+  return l ? l.name : 'Warm';
+}
+
+// Curio's table talk. Canned, plentiful enough that repeats stay rare, and
+// picked at random per answer — personality without spending a generation.
+const RIGHT_LINES = [
+  'Knew it, didn\u2019t you.',
+  'The lies never stood a chance.',
+  'Sharp. Very sharp.',
+  'Filed away and retrieved on demand.',
+  'A clean hit.',
+  'Exactly so.',
+  'You\u2019ve read about this, clearly.',
+  'No hesitation. Lovely.',
+  'That one\u2019s yours now.',
+  'The decoys bow out.',
+];
+const STREAK_LINES = [
+  'Three straight \u2014 the deck is getting nervous.',
+  'On a roll. The lies are sweating.',
+  'Someone\u2019s been wandering with their eyes open.',
+];
+const WRONG_LINES = [
+  'A fine guess \u2014 the truth is stranger.',
+  'That one fools a lot of people.',
+  'Close. The real story is better, though.',
+  'The tempting one got you.',
+  'Worth missing \u2014 now it sticks.',
+  'The myth wins this round. Not the war.',
+  'Noted. It won\u2019t fool you twice.',
+  'That\u2019s the one everyone picks.',
+  'A door just quietly opened.',
+  'Even the confident get this wrong.',
+];
+
+function pick(lines) {
+  return lines[Math.floor(Math.random() * lines.length)];
 }
 
 function Dots({ questions, idx }) {
@@ -59,6 +96,16 @@ function Streak({ n }) {
   return <span className="quiz-streak">{n}-day streak</span>;
 }
 
+function shareText(deck, streak) {
+  const right = deck.questions.filter((q) => q.correct).length;
+  const strip = deck.questions
+    .map((q) => (q.answered ? (q.correct ? '\u{1F7E9}' : '\u{1F7E5}') : '\u2B1C'))
+    .join('');
+  let text = `Curio Daily \u00B7 ${right}/${deck.questions.length}\n${strip}`;
+  if (streak >= 2) text += `\n${streak}-day streak`;
+  return text;
+}
+
 export default function Quiz({ w }) {
   const { openPage, goToCrumb } = w;
   // null = still peeking; {questions: null} = not dealt yet; else the deck.
@@ -68,8 +115,12 @@ export default function Quiz({ w }) {
   const [dealing, setDealing] = useState(false);
   const [error, setError] = useState(null);
   const [idx, setIdx] = useState(0);
-  const [revealed, setRevealed] = useState(false);
+  const [picked, setPicked] = useState(null); // option index tapped, this question
+  const [reaction, setReaction] = useState('');
+  const [runStreak, setRunStreak] = useState(0); // rights in a row, this sitting
+  const [revealed, setRevealed] = useState(false); // legacy (pre-MC) decks only
   const [streak, setStreak] = useState(0);
+  const [copied, setCopied] = useState(false);
   const liveRef = useRef(true);
 
   useEffect(() => {
@@ -95,6 +146,7 @@ export default function Quiz({ w }) {
     // Resume where the day left off: the first unanswered question.
     const first = d.questions.findIndex((q) => !q.answered);
     setIdx(first === -1 ? d.questions.length : first);
+    setPicked(null);
     setRevealed(false);
   }
 
@@ -120,25 +172,61 @@ export default function Quiz({ w }) {
     }
   }
 
-  function grade(correct) {
-    const q = deck.questions[idx];
-    // Optimistic: the grade is the user's own word; the server write is
-    // bookkeeping. A lost write costs a streak tick, never the quiz.
-    setDeck((d) => {
-      const questions = d.questions.map((x) =>
+  function record(q, correct) {
+    // Optimistic: the server write is bookkeeping. A lost write costs a
+    // streak tick, never the quiz.
+    setDeck((d) => ({
+      ...d,
+      questions: d.questions.map((x) =>
         x.qnum === q.qnum ? { ...x, answered: true, correct } : x
-      );
-      return { ...d, questions };
-    });
-    setRevealed(false);
-    setIdx(idx + 1);
+      ),
+    }));
     api
       .gradeQuiz({ day: deck.day, qnum: q.qnum, correct })
       .then((r) => liveRef.current && setStreak(r.streak || 0))
       .catch(() => {});
   }
 
-  // ── not signed in / still peeking ──────────────────────────
+  function choose(q, i) {
+    if (picked !== null) return; // one tap per question
+    const correct = i === q.answerIndex;
+    setPicked(i);
+    const run = correct ? runStreak + 1 : 0;
+    setRunStreak(run);
+    setReaction(
+      correct ? (run >= 3 ? pick(STREAK_LINES) : pick(RIGHT_LINES)) : pick(WRONG_LINES)
+    );
+    record(q, correct);
+  }
+
+  function next() {
+    setPicked(null);
+    setRevealed(false);
+    setIdx(idx + 1);
+  }
+
+  async function copyShare() {
+    const text = shareText(deck, streak);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Older/locked-down browsers: the textarea two-step.
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch {
+        /* nothing to copy with — the button simply won't confirm */
+      }
+      ta.remove();
+    }
+    setCopied(true);
+    setTimeout(() => liveRef.current && setCopied(false), 2000);
+  }
+
+  // ── errors before any deck, and the first peek ─────────────
   if (error && !deck) {
     return (
       <div className="panel quiz">
@@ -168,10 +256,10 @@ export default function Quiz({ w }) {
         <div className="ey">
           Daily quiz <Streak n={streak} />
         </div>
-        <h2>Eight questions. You be the judge.</h2>
+        <h2>Six questions. One truth apiece.</h2>
         <p className="sub">
-          Up to four recalled from your own wanders, the rest fresh — familiar subjects,
-          unfamiliar angles. Read the answer, then say honestly whether you had it.
+          Each question hides the real answer among three inventions — some recalled from
+          your own wanders, the rest fresh. Tap what you believe.
         </p>
         <div className="quiz-levels" role="radiogroup" aria-label="Challenge">
           {LEVELS.map((l) => (
@@ -186,7 +274,7 @@ export default function Quiz({ w }) {
             </button>
           ))}
         </div>
-        <p className="fhelp">The dial turns the angle of the fresh questions, not the obscurity.</p>
+        <p className="fhelp">The dial sets how tempting the wrong answers are.</p>
         <div className="btnrow" style={{ marginTop: 14 }}>
           <button className="btn" onClick={deal} disabled={dealing}>
             {dealing ? 'Dealing…' : "Deal today's quiz"}
@@ -203,10 +291,18 @@ export default function Quiz({ w }) {
 
   const qs = deck.questions;
 
-  // ── the end card: score, streak, and every miss is a door ──
+  // ── the end card: score, share strip, misses become doors ──
   if (idx >= qs.length) {
     const right = qs.filter((q) => q.correct).length;
     const missed = qs.filter((q) => q.answered && !q.correct);
+    const verdict =
+      right === qs.length
+        ? ' — a clean sweep.'
+        : right >= qs.length - 1
+          ? ' — the lies barely laid a glove on you.'
+          : right >= qs.length / 2
+            ? ' — solid.'
+            : ' — rich pickings below.';
     return (
       <div className="panel quiz">
         <div className="ey">
@@ -214,11 +310,26 @@ export default function Quiz({ w }) {
         </div>
         <h2>
           {right} of {qs.length}
-          {right === qs.length ? ' — a clean sweep.' : right >= qs.length / 2 ? ' — solid.' : ' — rich pickings below.'}
+          {verdict}
         </h2>
+        <div className="quiz-strip" aria-hidden="true">
+          {qs.map((q) => (
+            <span
+              key={q.qnum}
+              className={'quiz-cell ' + (q.answered ? (q.correct ? 'hit' : 'miss') : '')}
+            />
+          ))}
+        </div>
+        <div className="btnrow" style={{ marginTop: 10 }}>
+          <button className="btn ghost" onClick={copyShare}>
+            {copied ? 'Copied' : 'Copy result'}
+          </button>
+        </div>
         {missed.length > 0 && (
           <>
-            <p className="sub">The ones that got away make the best doors:</p>
+            <p className="sub" style={{ marginTop: 18 }}>
+              The ones that got away make the best doors:
+            </p>
             <div className="quiz-missed">
               {missed.map((q) => (
                 <button
@@ -233,7 +344,9 @@ export default function Quiz({ w }) {
           </>
         )}
         {missed.length === 0 && (
-          <p className="sub">Nothing slipped past you today. Tomorrow deals harder.</p>
+          <p className="sub" style={{ marginTop: 18 }}>
+            Nothing slipped past you today. Tomorrow deals harder.
+          </p>
         )}
         <div className="btnrow" style={{ marginTop: 16 }}>
           <button className="btn ghost" onClick={() => goToCrumb(-1)}>
@@ -250,6 +363,56 @@ export default function Quiz({ w }) {
     q.source === 'review'
       ? 'From your wanders'
       : [realmName(q.realm), levelName(deck.level)].filter(Boolean).join(' · ');
+  const last = idx === qs.length - 1;
+
+  // Decks dealt before multiple choice shipped have no options; they keep
+  // the old reveal-and-self-grade flow for their one remaining day.
+  if (!q.options) {
+    return (
+      <div className="panel quiz">
+        <div className="ey">
+          Daily quiz <Streak n={streak} />
+        </div>
+        <Dots questions={qs} idx={idx} />
+        <p className="quiz-kind">{eyebrow}</p>
+        <h2 className="quiz-q">{q.question}</h2>
+        {!revealed ? (
+          <div className="btnrow" style={{ marginTop: 16 }}>
+            <button className="btn" onClick={() => setRevealed(true)}>
+              Show the answer
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="quiz-reveal">
+              <p className="quiz-a">{q.answer}</p>
+              {q.why && <p className="quiz-why">{q.why}</p>}
+            </div>
+            <div className="btnrow" style={{ marginTop: 14 }}>
+              <button
+                className="btn"
+                onClick={() => {
+                  record(q, true);
+                  next();
+                }}
+              >
+                I had it
+              </button>
+              <button
+                className="btn ghost"
+                onClick={() => {
+                  record(q, false);
+                  next();
+                }}
+              >
+                Didn't have it
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="panel quiz">
@@ -259,27 +422,35 @@ export default function Quiz({ w }) {
       <Dots questions={qs} idx={idx} />
       <p className="quiz-kind">{eyebrow}</p>
       <h2 className="quiz-q">{q.question}</h2>
-      {!revealed ? (
-        <div className="btnrow" style={{ marginTop: 16 }}>
-          <button className="btn" onClick={() => setRevealed(true)}>
-            Show the answer
+      <div className="quiz-opts">
+        {q.options.map((opt, i) => (
+          <button
+            key={i}
+            className={
+              'quiz-opt' +
+              (picked !== null && i === q.answerIndex ? ' good' : '') +
+              (picked === i && i !== q.answerIndex ? ' bad' : '') +
+              (picked !== null ? ' settled' : '')
+            }
+            disabled={picked !== null}
+            onClick={() => choose(q, i)}
+          >
+            {opt}
           </button>
-        </div>
-      ) : (
+        ))}
+      </div>
+      {picked !== null && (
         <>
           <div className="quiz-reveal">
-            <p className="quiz-a">{q.answer}</p>
+            <p className="quiz-react">{reaction}</p>
             {q.why && <p className="quiz-why">{q.why}</p>}
             {q.source === 'review' && q.pageTitle && (
               <p className="quiz-why">From your page “{q.pageTitle}”.</p>
             )}
           </div>
           <div className="btnrow" style={{ marginTop: 14 }}>
-            <button className="btn" onClick={() => grade(true)}>
-              I had it
-            </button>
-            <button className="btn ghost" onClick={() => grade(false)}>
-              Didn't have it
+            <button className="btn" onClick={next}>
+              {last ? 'See the verdict' : 'Next'}
             </button>
           </div>
         </>

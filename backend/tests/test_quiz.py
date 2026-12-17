@@ -103,6 +103,29 @@ class TestStreakDays:
         assert quiz.streak_days([], "2026-12-14") == 0
 
 
+class TestComposeMC:
+    def test_shuffles_and_tracks_the_truth(self):
+        rng = random.Random(3)
+        options, answer_index = quiz.compose_mc("The truth", ["Lie one", "Lie two", "Lie three"], rng)
+        assert sorted(options) == sorted(["The truth", "Lie one", "Lie two", "Lie three"])
+        assert options[answer_index] == "The truth"
+
+    def test_lies_that_restate_the_truth_are_dropped(self):
+        options, answer_index = quiz.compose_mc(
+            "The Truth", ["the truth?", "Lie one", "Lie two", "Lie three"], random.Random(0)
+        )
+        assert len(options) == 4 and options.count("The Truth") == 1
+        assert options[answer_index] == "The Truth"
+
+    def test_too_few_distinct_options_kills_the_question(self):
+        assert quiz.compose_mc("Truth", ["truth", "TRUTH"], random.Random(0)) is None
+        assert quiz.compose_mc("", ["a", "b", "c"], random.Random(0)) is None
+
+    def test_three_options_is_still_a_question(self):
+        options, answer_index = quiz.compose_mc("Truth", ["Lie", "lie", "Other lie"], random.Random(0))
+        assert len(options) == 3 and options[answer_index] == "Truth"
+
+
 class TestPastFreshTopics:
     def test_only_fresh_topics_deduped(self):
         decks = [
@@ -120,11 +143,14 @@ class TestPastFreshTopics:
 # ── the endpoints ────────────────────────────────────────────────────────
 
 
+LIES = ["A confident invention", "Another plausible lie", "The tempting misconception"]
+
 FRESH_QUESTIONS = [
     {
         "realm": "universe", "topic": f"Common subject {i}",
         "question": f"Why does common thing {i} happen?",
         "answer": f"Because of mechanism {i}, in short.",
+        "lies": LIES,
         "why": "A satisfying bit of context.",
     }
     for i in range(8)
@@ -132,14 +158,14 @@ FRESH_QUESTIONS = [
 
 
 def _stub_quiz_llm(monkeypatch, review_answers=None, calls=None):
-    """Answer review prompts by echoing each page's own source text (so the
-    grounding check passes or fails exactly as the test dictates), and fresh
-    prompts with a canned list."""
+    """Answer review prompts by echoing each page's own source text as the
+    true option (so the grounding check passes or fails exactly as the test
+    dictates), and fresh prompts with a canned list."""
 
     def fake_post(model, system, user, *a, **k):
         if calls is not None:
             calls.append(system)
-        if "recall question" in system:
+        if "test what stuck" in system:
             questions = []
             for line in user.splitlines():
                 if ":" not in line or not line.split(":")[0].strip().isdigit():
@@ -149,7 +175,10 @@ def _stub_quiz_llm(monkeypatch, review_answers=None, calls=None):
                 if answer is None:
                     # Default: quote the source line back — always grounded.
                     answer = line.split("—", 1)[-1].strip()[:200]
-                questions.append({"id": pid, "question": f"What did page {pid} say?", "answer": answer})
+                questions.append({
+                    "id": pid, "question": f"What did page {pid} say?",
+                    "answer": answer, "lies": LIES,
+                })
             return json.dumps({"questions": questions})
         return json.dumps({"questions": FRESH_QUESTIONS})
 
@@ -190,8 +219,13 @@ class TestQuizEndpoints:
         qs = body["questions"]
         assert len(qs) == quiz.DECK_SIZE
         assert all(q["source"] == "fresh" for q in qs)
-        assert [q["qnum"] for q in qs] == list(range(8))
+        assert [q["qnum"] for q in qs] == list(range(quiz.DECK_SIZE))
         assert all(q["answered"] is False for q in qs)
+        # Every question is multiple choice: four options, truth where the
+        # index says, and not always in first position (the server shuffles).
+        assert all(len(q["options"]) == 4 for q in qs)
+        assert all(q["options"][q["answerIndex"]].startswith("Because of mechanism") for q in qs)
+        assert any(q["answerIndex"] != 0 for q in qs)
         assert len(calls) == 1  # no pages, no review call
 
         # Dealt once: the second ask replays the cached deck, no generation.
@@ -217,10 +251,12 @@ class TestQuizEndpoints:
         assert r.status_code == 200
         qs = r.get_json()["questions"]
         review = [q for q in qs if q["source"] == "review"]
-        # The grounded answer survives; the invented one is dropped, and the
-        # fresh half fills the deck back to size.
+        # The grounded true option survives; the invented one is dropped, and
+        # the fresh half fills the deck back to size.
         assert [q["pageId"] for q in review] == [good]
         assert review[0]["topic"] == "The Maillard reaction"
+        assert len(review[0]["options"]) == 4
+        assert "amino acids" in review[0]["options"][review[0]["answerIndex"]]
         assert len(qs) == quiz.DECK_SIZE
 
     def test_grade_merge_regrade_and_streak(self, signed_in, monkeypatch):

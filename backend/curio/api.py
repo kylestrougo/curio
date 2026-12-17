@@ -827,13 +827,16 @@ def wiki_footnote():
 
 # ── the daily quiz ──────────────────────────────────────────────────────
 #
-# Eight self-graded questions a day: up to four *review* questions recalled
-# from pages the user actually wandered (answers verified against the stored
-# text before serving — the model cannot test them on an invention), the rest
-# *fresh* questions on widely known subjects, spread across the realms they've
-# quizzed least. One deck per day, dealt once and cached in quiz_decks, so
-# reopening the quiz is free. Self-grading is the hallucination posture: a
-# wrong fresh answer key reads wrong, it never scores the user wrong.
+# Six multiple-choice questions a day: up to two *review* questions recalled
+# from pages the user actually wandered (the true option verified against the
+# stored text before serving — the model cannot test them on an invention),
+# the rest *fresh* questions on widely known subjects, spread across the
+# realms they've quizzed least. Fibbage-style safety: each question is one
+# guarded truth among three invented lies, and a lie is supposed to be false,
+# so the model's creativity lands where it can't hallucinate. The server
+# shuffles the options (models put the truth first with suspicious
+# regularity). One deck per day, dealt once and cached in quiz_decks, so
+# reopening the quiz is free.
 
 
 def _quiz_day() -> str:
@@ -923,7 +926,7 @@ def quiz_deal():
         by_id = {p["id"]: p for p in picks}
         sources = {p["id"]: quiz.review_source_text(p) for p in picks}
         system, user = prompts.quiz_review(
-            [(p["id"], p["title"], sources[p["id"]]) for p in picks]
+            [(p["id"], p["title"], sources[p["id"]]) for p in picks], level
         )
 
         def _usable_review(parsed):
@@ -936,24 +939,35 @@ def quiz_deal():
                 except (TypeError, ValueError):
                     continue
                 question = _clean_text(q.get("question"))
-                answer = _clean_text(q.get("answer"), 600)
+                answer = _clean_text(q.get("answer"), 200)
                 if pid in by_id and question and answer:
-                    out.append({"pid": pid, "question": question, "answer": answer})
+                    out.append({
+                        "pid": pid, "question": question, "answer": answer,
+                        "lies": q.get("lies"),
+                    })
             return out
 
         parsed, error = _generate(system, user, "quiz_review", validate=_usable_review)
         if not error:
             for q in _usable_review(parsed):
                 page = by_id[q["pid"]]
-                # The whole review contract: an answer the source text can't
-                # account for is an answer brought from outside it. Dropped,
-                # never served — the fresh half fills the hole.
+                # The whole review contract: a true option the source text
+                # can't account for is one brought from outside it. Dropped,
+                # never served — the fresh half fills the hole. The lies are
+                # not checked: a wrong option is supposed to be false.
                 if not quiz.answer_grounded(q["answer"], sources[q["pid"]] + " " + page["title"]):
                     continue
+                mc = quiz.compose_mc(
+                    q["answer"], [_clean_text(l, 200) for l in q["lies"] or []], random
+                )
+                if not mc:
+                    continue
+                options, answer_index = mc
                 questions.append({
                     "source": "review",
                     "question": q["question"],
-                    "answer": q["answer"],
+                    "options": options,
+                    "answerIndex": answer_index,
                     "why": None,
                     "topic": page["title"],
                     "pageId": page["id"],
@@ -992,8 +1006,17 @@ def quiz_deal():
                     if not isinstance(q, dict):
                         continue
                     question = _clean_text(q.get("question"))
-                    answer = _clean_text(q.get("answer"), 600)
+                    answer = _clean_text(q.get("answer"), 200)
                     if not (question and answer):
+                        continue
+                    mc = quiz.compose_mc(
+                        answer,
+                        [_clean_text(l, 200) for l in (
+                            q.get("lies") if isinstance(q.get("lies"), list) else []
+                        )],
+                        random,
+                    )
+                    if not mc:
                         continue
                     topic = _clean_text(q.get("topic"), 120) or " ".join(question.split()[:8])
                     key = prompts.label_key(topic)
@@ -1003,10 +1026,12 @@ def quiz_deal():
                     realm = q.get("realm")
                     if realm not in REALMS:
                         realm = realms[i] if i < len(realms) else None
+                    options, answer_index = mc
                     out.append({
                         "source": "fresh",
                         "question": question,
-                        "answer": answer,
+                        "options": options,
+                        "answerIndex": answer_index,
                         "why": _clean_text(q.get("why"), 300) or None,
                         "topic": topic,
                         "pageId": None,

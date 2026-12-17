@@ -915,3 +915,24 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   background:var(--card); border:1px solid var(--line); border-radius:10px;
   padding:10px 14px; transition:border-color .15s ease;}
 .quiz-door:hover{border-color:rgba(var(--brass-rgb),.55);}
+
+/* multiple choice: one truth among the lies */
+.quiz-opts{display:flex; flex-direction:column; gap:9px; margin-top:16px;}
+.quiz-opt{text-align:left; cursor:pointer; font-family:inherit;
+  font-size:calc(15.5px * var(--fs, 1)); line-height:1.4; color:var(--ink);
+  background:var(--card); border:1.5px solid var(--line); border-radius:10px;
+  padding:11px 14px; transition:border-color .15s ease, background .2s ease, opacity .2s ease;}
+.quiz-opt:hover:not(:disabled){border-color:rgba(var(--brass-rgb),.55);}
+.quiz-opt.settled{cursor:default; opacity:.55;}
+.quiz-opt.settled.good, .quiz-opt.settled.bad{opacity:1;}
+.quiz-opt.good{border-color:var(--green); border-width:2px; background:rgba(var(--moss-rgb),.18); font-weight:600;}
+.quiz-opt.bad{border-color:var(--bad); border-width:2px; background:rgba(140,58,43,.16);
+  color:var(--bad); text-decoration:line-through;}
+.quiz-react{margin:0; font-size:calc(15.5px * var(--fs, 1)); font-weight:600;}
+.quiz-react + .quiz-why{margin-top:6px;}
+
+/* the shareable strip on the end card */
+.quiz-strip{display:flex; gap:5px; margin-top:12px;}
+.quiz-cell{width:26px; height:26px; border-radius:6px; background:rgba(var(--ink-rgb),.12);}
+.quiz-cell.hit{background:var(--green);}
+.quiz-cell.miss{background:var(--bad);}

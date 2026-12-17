@@ -143,8 +143,8 @@ export default function Home({ w }) {
             Daily quiz
           </span>
           <span className="quiz-card-text">
-            Eight questions — half recalled from your own trail, half fresh. Self-graded,
-            no stakes, every miss becomes a door.
+            Six questions, one truth apiece hiding among the lies — some dealt from your
+            own trail. Every miss becomes a door.
           </span>
         </button>
       )}

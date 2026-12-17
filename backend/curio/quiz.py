@@ -15,8 +15,8 @@ from datetime import date, timedelta
 from .prompts import label_key
 from .realms import REALMS
 
-DECK_SIZE = 8
-REVIEW_MAX = 4
+DECK_SIZE = 6
+REVIEW_MAX = 2
 
 # Review sources shorter than this can't carry a question worth asking.
 MIN_SOURCE_CHARS = 40
@@ -107,6 +107,35 @@ def answer_grounded(answer: str, source: str, threshold: float = 0.55) -> bool:
         return False
     hits = sum(1 for w in words if w in _content_words(source))
     return hits / len(words) >= threshold
+
+
+# ── multiple choice ─────────────────────────────────────────────────────
+
+
+def compose_mc(answer: str, lies: list, rng) -> tuple[list[str], int] | None:
+    """One true answer + invented lies → a shuffled option list.
+
+    The server shuffles because models put the truth first with suspicious
+    regularity — an unshuffled quiz is solvable by position. Options that
+    collapse to the same label (a lie restating the answer, or two lies
+    alike) are dropped; fewer than three survivors means the question isn't
+    multiple choice any more, so the caller drops it entirely."""
+    answer = str(answer).strip()
+    if not answer:
+        return None
+    options, seen = [answer], {label_key(answer)}
+    for lie in lies if isinstance(lies, list) else []:
+        lie = str(lie).strip()
+        key = label_key(lie)
+        if lie and key and key not in seen:
+            seen.add(key)
+            options.append(lie)
+        if len(options) == 4:
+            break
+    if len(options) < 3:
+        return None
+    rng.shuffle(options)
+    return options, options.index(answer)
 
 
 # ── fresh half ──────────────────────────────────────────────────────────

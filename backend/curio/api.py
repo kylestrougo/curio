@@ -11,10 +11,10 @@ import random
 import re
 from datetime import datetime, timezone
 
-from flask import Blueprint, Response, jsonify, request, stream_with_context
+from flask import Blueprint, Response, current_app, jsonify, request, send_file, stream_with_context
 from flask_login import current_user, login_required
 
-from . import pagecache, prompts, quiz, seedpool, wiki
+from . import pagecache, plates, prompts, quiz, seedpool, wiki
 from .realms import REALMS, REALM_DOMAINS, REGION_REALM, valid_realm, valid_region
 from .db import execute, get_db, query
 from .llm import LLMError, generate, generate_stream, generate_stream_events
@@ -24,6 +24,15 @@ log = logging.getLogger(__name__)
 bp = Blueprint("api", __name__, url_prefix="/api")
 
 VALID_KINDS = {"fact", "question", "topic"}
+VALID_MOODS = frozenset(prompts.MOODS)
+
+
+def valid_mood(value) -> str | None:
+    """The mascot director's pick, or None for anything off-menu."""
+    return value if isinstance(value, str) and value in VALID_MOODS else None
+
+
+
 MAX_PATH_STEPS = 4        # unbounded history slows every deep tap
 MAX_SAID_CHARS = 4000     # keep the prompt bounded no matter how deep the page goes
 MAX_TEXT_IN = 500         # any single user-supplied string
@@ -384,13 +393,16 @@ def page():
         return _err("generation_failed", "The page came back empty. Try again.", 502)
     terms = _normalise_terms(parsed.get("terms"), blurb, title)
     realm = valid_realm(parsed.get("realm"))
+    mood = valid_mood(parsed.get("mood"))
     if not surprise:
         # Cached pages ignore the path context ("do not repeat recent steps"),
         # so a hit's buttons may point somewhere already visited. Accepted:
         # the page for a label is coherent from any approach, and keying on
         # path would gut the hit rate this exists for.
-        pagecache.store_page(label, kind, title, blurb, buttons, terms, realm=realm)
-    return jsonify({"title": title, "blurb": blurb, "buttons": buttons, "terms": terms, "realm": realm})
+        pagecache.store_page(label, kind, title, blurb, buttons, terms, realm=realm, mood=mood)
+    return jsonify(
+        {"title": title, "blurb": blurb, "buttons": buttons, "terms": terms, "realm": realm, "mood": mood}
+    )
 
 
 @bp.post("/page/doors")
@@ -779,11 +791,12 @@ def page_stream():
             return
         terms = _normalise_terms(parsed.get("terms"), blurb, title)
         realm = valid_realm(parsed.get("realm"))
+        mood = valid_mood(parsed.get("mood"))
         if not surprise:
-            pagecache.store_page(label, kind, title, blurb, buttons, terms, realm=realm)
+            pagecache.store_page(label, kind, title, blurb, buttons, terms, realm=realm, mood=mood)
         yield (
             "event: done\n"
-            f"data: {json.dumps({'title': title, 'blurb': blurb, 'buttons': buttons, 'terms': terms, 'realm': realm})}\n\n"
+            f"data: {json.dumps({'title': title, 'blurb': blurb, 'buttons': buttons, 'terms': terms, 'realm': realm, 'mood': mood})}\n\n"
         )
 
     return Response(
@@ -1108,6 +1121,98 @@ def quiz_answer():
         ),
     )
     return jsonify({"streak": _quiz_streak(current_user.id, _quiz_day())})
+
+
+# ── door plates ──────────────────────────────────────────────────────────
+#
+# One engraving per door title (see plates.py). POST asks for a plate to
+# exist — fetching it from the free image API if needed — and GET serves the
+# cached file. Neither touches _gate(): the image budget is Pollinations',
+# not OpenRouter's. Failures are three-strike bookkept so a title the API
+# keeps botching stops costing fetches, and a global daily cap keeps Curio a
+# polite guest of a free endpoint.
+
+PLATE_ATTEMPT_MAX = 3
+
+
+def _plates_off():
+    if not plates.plates_on():
+        return _err("not_found", "Plates are turned off.", 404)
+    return None
+
+
+@bp.get("/plate/<key>")
+@login_required
+def plate_file(key):
+    if (off := _plates_off()):
+        return off
+    if not plates.valid_key(key):
+        return _err("not_found", "No such plate.", 404)
+    path = plates.plate_path(key)
+    if not path.exists():
+        return _err("not_found", "No such plate.", 404)
+    # Immutable by construction — the key is a hash and the file is written
+    # once — so the browser may cache it for good.
+    return send_file(path, mimetype="image/jpeg", max_age=31536000, conditional=True)
+
+
+@bp.post("/plate")
+@login_required
+def plate_make():
+    if (off := _plates_off()):
+        return off
+    title = _clean_text(_body().get("title"), 300)
+    if not title:
+        return _err("bad_request", "Which door?", 400)
+    key = plates.plate_key(title)
+    if plates.plate_path(key).exists():
+        return jsonify({"key": key, "status": "ok"})
+
+    row = query("SELECT * FROM plates WHERE key = ?", (key,), one=True)
+    if row and row["attempts"] >= PLATE_ATTEMPT_MAX:
+        # A struck-out title earns one fresh look every six hours — a bad
+        # day at the image service must not condemn a door forever.
+        recent = query(
+            "SELECT 1 FROM plates WHERE key = ? AND last_try > datetime('now', '-6 hours')",
+            (key,),
+            one=True,
+        )
+        if recent:
+            return jsonify({"key": key, "status": "failed"})
+
+    made_today = query(
+        "SELECT COUNT(*) AS n FROM plates WHERE created_at >= date('now')",
+        one=True,
+    )["n"]
+    if made_today >= current_app.config.get("PLATES_DAILY_CAP", 80):
+        return jsonify({"key": key, "status": "later"})
+
+    if not row:
+        execute("INSERT OR IGNORE INTO plates (key, title) VALUES (?, ?)", (key, title))
+
+    data = plates.fetch_plate(title)
+    if data is plates.BUSY:
+        # Someone else's plate is on the press. No strike, no thread camped
+        # on the lock — the client quietly asks again in a little while.
+        return jsonify({"key": key, "status": "retry"})
+    if data is plates.TRANSIENT:
+        # The service itself is overloaded (it load-sheds the free tier).
+        # No strike — the title did nothing wrong — but stamp the clock so
+        # the six-hour fresh look doesn't spin.
+        execute("UPDATE plates SET last_try = datetime('now') WHERE key = ?", (key,))
+        return jsonify({"key": key, "status": "retry"})
+    if data:
+        plates.plate_path(key).write_bytes(data)
+        execute("UPDATE plates SET status = 'ok' WHERE key = ?", (key,))
+        return jsonify({"key": key, "status": "ok"})
+
+    execute(
+        "UPDATE plates SET attempts = attempts + 1, status = 'failed', "
+        "last_try = datetime('now') WHERE key = ?",
+        (key,),
+    )
+    attempts = (row["attempts"] if row else 0) + 1
+    return jsonify({"key": key, "status": "failed" if attempts >= PLATE_ATTEMPT_MAX else "retry"})
 
 
 # ── persistence ─────────────────────────────────────────────────────────

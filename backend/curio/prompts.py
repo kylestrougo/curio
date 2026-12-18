@@ -17,6 +17,13 @@ from .realms import REALMS, REALM_DOMAINS, REALM_GLOSS
 # one vocabulary, so the prompt can never drift from what the server accepts.
 _REALM_CHOICES = "|".join(f'"{r}"' for r in REALMS)
 
+# The mascot director's menu. The model only ever *selects* a mood — the
+# mascot's poses and movements are fixed assets — so the worst possible
+# output is a boring choice, never a wrong fact. Validated server-side like
+# realm; anything off-menu is dropped and the client falls back by realm.
+MOODS = ("curious", "awed", "amused", "eerie", "puzzled", "triumphant")
+_MOOD_CHOICES = "|".join(f'"{m}"' for m in MOODS)
+
 # The ids alone are too vague to file the whole of human curiosity ("mind"?
 # "society"?), so both taggers also get each realm's scope. Built from the one
 # gloss dict in realms.py for the same no-drift reason as _REALM_CHOICES.
@@ -126,7 +133,10 @@ def page_shape(blurb_spec: str = _BLURB_SPEC) -> str:
         # The atlas tag, picked in the same breath as the page is written — one
         # extra field, never an extra call. The server validates it; anything
         # off-list is dropped and the page waits for the nightly backfill.
-        f'"realm": {_REALM_CHOICES} — the realm of knowledge this page belongs to}}. '
+        f'"realm": {_REALM_CHOICES} — the realm of knowledge this page belongs to, '
+        # The mood rides in the same breath as the page, like realm: one more
+        # field, never an extra call.
+        f'"mood": {_MOOD_CHOICES} — the feeling this subject should put on a reader\'s face}}. '
         f"The realms are: {_REALM_MENU}. "
         "Return exactly 5 buttons that are a lively mix of surprising facts, provocative open questions, "
         "and adjacent topics worth wandering into — every one of them growing out of this page's own "

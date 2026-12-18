@@ -140,7 +140,12 @@ def logout():
 
 @bp.get("/me")
 def me():
-    """Never 401s — the client uses this to decide which UI to show."""
-    if current_user.is_authenticated:
-        return jsonify({"user": current_user.as_json()})
-    return jsonify({"user": None})
+    """Never 401s — the client uses this to decide which UI to show.
+
+    Carries the plates flag so the client knows whether to reserve the
+    title-row vignette slot before any image could exist.
+    """
+    from . import plates
+
+    user = current_user.as_json() if current_user.is_authenticated else None
+    return jsonify({"user": user, "plates": plates.plates_on()})

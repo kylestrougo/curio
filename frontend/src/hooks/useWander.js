@@ -955,6 +955,7 @@ export function useWander(user) {
         buttons: (j.buttons || []).filter((b) => b && b.label && notWalked(b)).slice(0, 5),
         terms: (j.terms || []).slice(0, 4),
         realm: j.realm || null, // atlas territory, tagged at generation
+        mood: j.mood || null, // the mascot director's pick, same breath
       };
       visitedRef.current.push(page);
       setTrail((t) => (resetTo !== null ? [page] : [...t, page]));

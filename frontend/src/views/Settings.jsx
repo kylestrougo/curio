@@ -9,6 +9,7 @@ import {
   setFontSizeChoice,
 } from '../theme.js';
 import { isDemo, startDemo } from '../demo/demoMode.js';
+import Scholar, { mascotOn, setMascotOn } from '../components/Scholar.jsx';
 
 // The guided tour, from inside the real app: flips into demo mode (sample
 // content, separate storage, nothing touching this account) and reloads.
@@ -97,6 +98,46 @@ function TextSize() {
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+// The Scholar's off switch — per-device like the theme. The chip row is its
+// own preview: he appears beside it while he's on.
+function Mascot() {
+  const [on, setOn] = useState(mascotOn());
+  function choose(v) {
+    setOn(v);
+    setMascotOn(v);
+  }
+  return (
+    <div className="field">
+      <span className="flabel" id="curio-mascot-label">
+        The scholar
+      </span>
+      <div className="theme-row" role="radiogroup" aria-labelledby="curio-mascot-label">
+        {[
+          [true, 'On'],
+          [false, 'Off'],
+        ].map(([v, label]) => (
+          <button
+            key={label}
+            type="button"
+            className={'rchip' + (on === v ? ' on' : '')}
+            role="radio"
+            aria-checked={on === v}
+            onClick={() => choose(v)}
+          >
+            {label}
+          </button>
+        ))}
+        {on && (
+          <span className="mascot-perch" style={{ float: 'none', margin: '0 0 0 6px' }}>
+            <Scholar size={40} mood="curious" still />
+          </span>
+        )}
+      </div>
+      <p className="fhelp">The little fellow who reads along with you.</p>
     </div>
   );
 }
@@ -291,6 +332,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
       <h2>Settings</h2>
       <Appearance />
       <TextSize />
+      <Mascot />
       <DemoTour />
       <h3>Doors in your inbox</h3>
       <p className="sub">

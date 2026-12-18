@@ -6,7 +6,8 @@ import Loading from '../components/Loading.jsx';
 import StagedLoading from '../components/StagedLoading.jsx';
 import { useReadAloud, SpeakerIcon } from '../components/ReadAloud.jsx';
 import Kebab from '../components/Kebab.jsx';
-import { getWiki } from '../api.js';
+import { getWiki, requestPlate, plateUrl, platesEnabled } from '../api.js';
+import Scholar from '../components/Scholar.jsx';
 import { LENS_LABELS } from '../hooks/useWander.js';
 import { isDemo } from '../demo/demoMode.js';
 
@@ -28,6 +29,68 @@ function useWikiFootnote(title) {
     };
   }, [title]);
   return wiki;
+}
+
+// The door's plate: an engraving fetched lazily by the server from a free
+// image API and cached there forever. Session memory of what's settled —
+// 'no' for failed/deferred titles, the key for ready ones — so back-nav
+// renders instantly and a hopeless title isn't re-asked every visit.
+// 'retry' is deliberately not remembered: the next visit gets another go.
+const platesSettled = new Map();
+
+// Doors the Scholar has already performed his entrance on, so back-nav gets
+// the breathing idle rather than the whole act again. Session-scoped.
+const scholarSeen = new Set();
+
+function usePlate(title, enabled) {
+  const [plate, setPlate] = useState(null);
+  useEffect(() => {
+    setPlate(null);
+    if (!title || !enabled || isDemo()) return undefined;
+    const known = platesSettled.get(title);
+    if (known) {
+      if (known !== 'no') setPlate({ title, key: known });
+      return undefined;
+    }
+    let stale = false;
+    let timer = null;
+    const ask = (triesLeft) => {
+      requestPlate(title)
+        .then((res) => {
+          if (!res) return;
+          if (res.status === 'ok' && res.key) {
+            platesSettled.set(title, res.key);
+            if (!stale) setPlate({ title, key: res.key });
+          } else if (res.status === 'failed' || res.status === 'later') {
+            platesSettled.set(title, 'no');
+          } else if (res.status === 'retry' && triesLeft > 0 && !stale) {
+            // Still on the press (one fetch at a time, a slow free tier):
+            // ask again quietly while the reader is on the page, so waiting
+            // actually pays off.
+            timer = setTimeout(() => ask(triesLeft - 1), 18000);
+          }
+        })
+        .catch(() => {});
+    };
+    ask(3);
+    return () => {
+      stale = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [title, enabled]);
+  return plate;
+}
+
+// Its own component so each new plate carries its own developed flag — a
+// remount (keyed on the plate key) re-plays the ink reveal, a re-render of
+// the page around it doesn't.
+function Plate({ plateKey }) {
+  const [developed, setDeveloped] = useState(false);
+  return (
+    <figure className={'plate' + (developed ? ' developed' : '')} aria-hidden="true">
+      <img src={plateUrl(plateKey)} alt="" onLoad={() => setDeveloped(true)} />
+    </figure>
+  );
 }
 
 function ShuffleIcon() {
@@ -256,6 +319,18 @@ export default function Page({ w }) {
   } = w;
 
   const wiki = useWikiFootnote(current && !loading ? current.title : '');
+  // The admin switch: off means no slot, no requests, nothing else changed.
+  const platesOn = platesEnabled();
+  const plate = usePlate(current && !loading ? current.title : '', signedIn && platesOn);
+
+  // Whether the Scholar has already performed on this door — decided once
+  // per door (ref-guarded against re-renders) so revisits get stillness.
+  const scholarKey = current ? current.nodeId ?? current.title : null;
+  const scholarRef = useRef({ key: undefined, still: false });
+  if (scholarRef.current.key !== scholarKey) {
+    scholarRef.current = { key: scholarKey, still: scholarSeen.has(scholarKey) };
+    if (scholarKey != null) scholarSeen.add(scholarKey);
+  }
 
   const read = useReadAloud({
     title: current ? current.title : '',
@@ -307,6 +382,36 @@ export default function Page({ w }) {
         <>
           <div className="title-row">
             <h2>{current.title}</h2>
+            {/* The plate slot is reserved whenever a plate could arrive, so
+                an image populating never shifts the content — it develops
+                into ground that was always there. The Scholar stands at its
+                corner, performing the mood the page call directed. */}
+            {signedIn && !isDemo() && platesOn ? (
+              <span className="plate-slot">
+                {plate && plate.title === current.title && (
+                  <Plate key={plate.key} plateKey={plate.key} />
+                )}
+                <span className="plate-scholar">
+                  <Scholar
+                    key={scholarKey}
+                    mood={current.mood}
+                    realm={current.realm}
+                    size={42}
+                    still={scholarRef.current.still}
+                  />
+                </span>
+              </span>
+            ) : (
+              // Plates off: the Scholar keeps his own seat so turning the
+              // images off costs nothing else.
+              <Scholar
+                key={scholarKey}
+                mood={current.mood}
+                realm={current.realm}
+                size={54}
+                still={scholarRef.current.still}
+              />
+            )}
             <Kebab
               buttonClass={'listen' + (read.speaking || shareState === 'copied' ? ' on' : '')}
               buttonTitle="Page actions"

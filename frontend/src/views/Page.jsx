@@ -388,38 +388,6 @@ export default function Page({ w }) {
         <>
           <div className="title-row">
             <h2>{current.title}</h2>
-            {/* The plate slot is reserved whenever a plate could arrive, so
-                an image populating never shifts the content — it develops
-                into ground that was always there. The Scholar stands at its
-                corner, performing the mood the page call directed. */}
-            {signedIn && !isDemo() && platesOn ? (
-              <span className="plate-slot">
-                {plate && plate.title === current.title && (
-                  <Plate key={plate.key} plateKey={plate.key} />
-                )}
-                <span className="plate-scholar">
-                  <Scholar
-                    key={scholarKey}
-                    mood={current.mood}
-                    move={current.move}
-                    realm={current.realm}
-                    size={42}
-                    still={scholarRef.current.still}
-                  />
-                </span>
-              </span>
-            ) : (
-              // Plates off: the Scholar keeps his own seat so turning the
-              // images off costs nothing else.
-              <Scholar
-                key={scholarKey}
-                mood={current.mood}
-                move={current.move}
-                realm={current.realm}
-                size={54}
-                still={scholarRef.current.still}
-              />
-            )}
             <Kebab
               buttonClass={'listen' + (read.speaking || shareState === 'copied' ? ' on' : '')}
               buttonTitle="Page actions"
@@ -450,6 +418,42 @@ export default function Page({ w }) {
               ]}
             />
           </div>
+          {/* The plate slot floats at the prose's right shoulder — out of
+              the title's way entirely (the dots button keeps its corner) —
+              and is reserved whenever a plate could arrive, so an image
+              populating never shifts the text: it develops into ground
+              that was always there. The Scholar stands at its corner,
+              performing the mood the page call directed. */}
+          {signedIn && !isDemo() && platesOn ? (
+            <span className="plate-slot">
+              {plate && plate.title === current.title && (
+                <Plate key={plate.key} plateKey={plate.key} />
+              )}
+              <span className="plate-scholar">
+                <Scholar
+                  key={scholarKey}
+                  mood={current.mood}
+                  move={current.move}
+                  realm={current.realm}
+                  size={42}
+                  still={scholarRef.current.still}
+                />
+              </span>
+            </span>
+          ) : (
+            // Plates off: the Scholar keeps a smaller perch of his own so
+            // turning the images off costs nothing else.
+            <span className="mascot-perch">
+              <Scholar
+                key={scholarKey}
+                mood={current.mood}
+                move={current.move}
+                realm={current.realm}
+                size={48}
+                still={scholarRef.current.still}
+              />
+            </span>
+          )}
           <LinkedBlurb
             text={current.blurb}
             terms={current.terms}

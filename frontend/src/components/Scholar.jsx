@@ -172,7 +172,7 @@ export default function Scholar({ mood, move, realm, event, size = 56, still = f
           schedule();
         }, 160);
         timers.current.push(t2);
-      }, 4000 + Math.random() * 3000);
+      }, 2800 + Math.random() * 2400);
       timers.current.push(t);
     };
     schedule();

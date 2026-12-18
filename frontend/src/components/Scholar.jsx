@@ -11,9 +11,9 @@ import { useEffect, useRef, useState } from 'react';
 // choice, never a wrong fact. Everything at runtime here is deterministic:
 // no network, no model, works in the static demo.
 //
-// Frames are single-ink alpha masks (public/mascot/*.png) drawn through
-// CSS mask-image with background var(--ink), so the Scholar re-inks
-// himself in lamplight like the rest of the engraving aesthetic.
+// Frames are engraved cameo medallions (public/mascot/*.png, circular
+// alpha): the generator drew him as portrait miniatures, and a Victorian
+// cameo beside the plates suits the house better than a cutout ever would.
 // ─────────────────────────────────────────────────────────────────────────
 
 // What the director may pick (mirrors prompts.MOODS server-side).
@@ -147,17 +147,14 @@ export default function Scholar({ mood, realm, event, size = 56, still = false }
   const src = frameUrl(frame);
   const cls = 'scholar' + (reducedMotion() ? '' : stillLocked ? ' sch-still' : ` sch-${play}`);
   return (
-    <span
+    <img
       className={cls}
+      src={src}
+      alt=""
       aria-hidden="true"
       data-mood={resolved}
       data-event={event || undefined}
-      style={{
-        width: size,
-        height: size,
-        WebkitMaskImage: `url(${src})`,
-        maskImage: `url(${src})`,
-      }}
+      style={{ width: size, height: size }}
     />
   );
 }

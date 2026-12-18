@@ -1006,12 +1006,13 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
    never compete with reading. */
 .scholar{
   display:inline-block; flex:none;
-  background:var(--ink);
-  -webkit-mask-size:contain; mask-size:contain;
-  -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
-  -webkit-mask-position:center bottom; mask-position:center bottom;
+  border-radius:50%;
+  border:1.5px solid rgba(var(--brass-rgb),.5);
+  box-shadow:0 1px 4px rgba(var(--shadow-rgb,0,0,0),.18);
+  object-fit:cover;
   opacity:.92;
 }
+:root[data-theme="lamplight"] .scholar{filter:sepia(.3) brightness(.85);}
 @keyframes sch-breathe{
   0%,100%{transform:translateY(0) scaleY(1);}
   50%{transform:translateY(0.6px) scaleY(.985);}

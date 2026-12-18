@@ -172,7 +172,7 @@ export default function Scholar({ mood, move, realm, event, size = 56, still = f
           schedule();
         }, 160);
         timers.current.push(t2);
-      }, 2800 + Math.random() * 2400);
+      }, 2200 + Math.random() * 2200);
       timers.current.push(t);
     };
     schedule();
@@ -235,7 +235,7 @@ export default function Scholar({ mood, move, realm, event, size = 56, still = f
       {/* ── eyes: travelling pupils (scanning the page while curious),
              or lids when shut ── */}
       {!eyesShut && (
-        <g className={resolved === 'curious' ? 'sch-read' : undefined}>
+        <g className={resolved === 'curious' ? 'sch-read' : 'sch-dart'}>
           {face.pupils.map(([x, y, r], i) => (
             <circle
               key={i}
@@ -274,10 +274,14 @@ export default function Scholar({ mood, move, realm, event, size = 56, still = f
       )}
       </g>
 
-      {/* ── the big green book, held up into his face ── */}
-      <path d="M100 100 Q70 76 46 83 L46 93 Q72 88 100 112 Z" fill={PAGE} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
-      <path d="M100 100 Q130 76 154 83 L154 93 Q128 88 100 112 Z" fill={PAGE} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
-      <path d="M98 102 Q70 82 49 87 M102 102 Q130 82 151 87" stroke={INK} strokeWidth="1.6" fill="none" opacity=".45" />
+      {/* ── the big green book, held up into his face. The page fan gets
+             its own group so it can riffle — a page flipped now and then
+             (sch-pages in CSS). ── */}
+      <g className="sch-pages">
+        <path d="M100 100 Q70 76 46 83 L46 93 Q72 88 100 112 Z" fill={PAGE} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+        <path d="M100 100 Q130 76 154 83 L154 93 Q128 88 100 112 Z" fill={PAGE} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+        <path d="M98 102 Q70 82 49 87 M102 102 Q130 82 151 87" stroke={INK} strokeWidth="1.6" fill="none" opacity=".45" />
+      </g>
       <path d="M100 112 Q72 88 46 93 L46 132 Q74 127 100 146 Z" fill={GREEN} stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
       <path d="M100 112 Q128 88 154 93 L154 132 Q126 127 100 146 Z" fill={GREEN} stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
       <path d="M46 93 q-7 -5 -5 -11 q5 4 7 2 z" fill={GREEN} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />

@@ -1013,71 +1013,92 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 
 /* Inner life: the head sways on its neck, and while he's curious his
    pupils sweep the line like a reader, snapping back at each margin. */
-.scholar .sch-head{transform-box:view-box; transform-origin:100px 114px; animation:sch-head-sway 5s ease-in-out .9s infinite;}
+.scholar .sch-head{transform-box:view-box; transform-origin:100px 114px; animation:sch-head-sway 4s ease-in-out .9s infinite;}
 @keyframes sch-head-sway{
   0%,100%{transform:rotate(0);}
-  30%{transform:rotate(2.4deg);}
-  52%{transform:rotate(-.6deg);}
-  74%{transform:rotate(-2deg);}
+  30%{transform:rotate(3.2deg);}
+  52%{transform:rotate(-.8deg);}
+  74%{transform:rotate(-2.6deg);}
 }
-.scholar .sch-read{animation:sch-read 4.2s ease-in-out .8s infinite;}
+.scholar .sch-read{animation:sch-read 3.4s ease-in-out .8s infinite;}
 @keyframes sch-read{
-  0%,55%,100%{transform:translateX(-3.5px);}
-  40%{transform:translateX(3.5px);}
-  48%{transform:translateX(-3.5px);}
+  0%,55%,100%{transform:translateX(-4px);}
+  40%{transform:translateX(4px);}
+  48%{transform:translateX(-4px);}
+}
+/* In the non-reading moods his eyes dart about instead. */
+.scholar .sch-dart{animation:sch-dart 4.6s ease-in-out 1.4s infinite;}
+@keyframes sch-dart{
+  0%,52%,100%{transform:translate(0,0);}
+  58%{transform:translate(3.5px,-1.5px);}
+  70%{transform:translate(3.5px,-1.5px);}
+  77%{transform:translate(-2.5px,1px);}
+  86%{transform:translate(0,0);}
+}
+/* And every few seconds he flips a page — the fan riffles. */
+.scholar .sch-pages{transform-box:view-box; transform-origin:100px 110px; animation:sch-flip 5.5s ease-in-out 2s infinite;}
+@keyframes sch-flip{
+  0%,76%,100%{transform:scaleY(1);}
+  80%{transform:scaleY(.72);}
+  85%{transform:scaleY(1.1);}
+  90%{transform:scaleY(1);}
 }
 
 /* The idle loops: a real breath, with each move's signature returning as
    a little flourish partway through the cycle. */
 @keyframes sch-breathe{
-  0%,100%{transform:translateY(0) scaleY(1);}
-  50%{transform:translateY(2.2px) scaleY(.955);}
+  0%,100%{transform:translateY(0) scaleY(1) rotate(0);}
+  30%{transform:translateY(1.2px) scaleY(.97) rotate(.7deg);}
+  50%{transform:translateY(2.6px) scaleY(.945) rotate(0);}
+  75%{transform:translateY(1.2px) scaleY(.97) rotate(-.7deg);}
 }
 @keyframes sch-idle-settle{
-  0%,100%{transform:translateY(0) scaleY(1);}
-  50%{transform:translateY(2.6px) scaleY(.95);}
+  0%,100%{transform:translateY(0) scaleY(1) rotate(0);}
+  28%{transform:translateY(1.5px) scaleY(.965) rotate(.8deg);}
+  50%{transform:translateY(3px) scaleY(.94) rotate(0);}
+  74%{transform:translateY(1.5px) scaleY(.965) rotate(-.8deg);}
 }
 @keyframes sch-idle-peer{
   0%,100%{transform:none;}
-  18%{transform:translateY(2px) scaleY(.96);}
+  18%{transform:translateY(2.2px) scaleY(.955);}
   36%{transform:none;}
-  52%{transform:translateX(4.5px) rotate(3.6deg) scale(1.06);}
-  64%{transform:translateX(4.5px) rotate(3.6deg) scale(1.06);}
+  50%{transform:translateX(5.5px) rotate(4.2deg) scale(1.08);}
+  64%{transform:translateX(5.5px) rotate(4.2deg) scale(1.08);}
   76%{transform:none;}
-  88%{transform:translateY(1.8px);}
+  88%{transform:translateY(2px);}
 }
 @keyframes sch-idle-hop{
-  0%,62%{transform:translateY(0);}
-  20%{transform:translateY(2px) scaleY(.96);}
-  45%{transform:translateY(0);}
-  70%{transform:translateY(-9px);}
-  78%{transform:translateY(2px) scaleY(.94);}
-  84%{transform:translateY(-4px);}
-  90%,100%{transform:translateY(0);}
+  0%,58%{transform:translateY(0);}
+  20%{transform:translateY(2.2px) scaleY(.955);}
+  42%{transform:translateY(0);}
+  66%{transform:translateY(-12px);}
+  75%{transform:translateY(2.5px) scaleY(.92);}
+  82%{transform:translateY(-5.5px);}
+  89%,100%{transform:translateY(0);}
 }
 @keyframes sch-idle-shiver{
-  0%,58%,100%{transform:translateX(0);}
-  25%{transform:translateY(2px) scaleY(.96);}
-  66%{transform:translateX(-4px) rotate(-2.2deg);}
-  71%{transform:translateX(4px) rotate(2.2deg);}
-  76%{transform:translateX(-3px);}
-  81%{transform:translateX(3px);}
-  86%{transform:translateX(0);}
+  0%,56%,100%{transform:translateX(0);}
+  25%{transform:translateY(2.2px) scaleY(.955);}
+  63%{transform:translateX(-5px) rotate(-2.8deg);}
+  69%{transform:translateX(5px) rotate(2.8deg);}
+  75%{transform:translateX(-3.5px);}
+  81%{transform:translateX(3.5px);}
+  87%{transform:translateX(0);}
 }
 @keyframes sch-idle-bounce{
   0%,100%{transform:translateY(0) scale(1);}
-  25%{transform:translateY(2.5px) scale(.98,.955);}
-  50%{transform:translateY(0) scale(1);}
-  68%{transform:translateY(-7px) scale(1.04);}
-  76%{transform:translateY(2px) scale(.96);}
-  83%{transform:translateY(-3.5px) scale(1.02);}
+  25%{transform:translateY(3px) scale(.975,.945);}
+  48%{transform:translateY(0) scale(1);}
+  65%{transform:translateY(-9px) scale(1.06);}
+  74%{transform:translateY(2.5px) scale(.95);}
+  82%{transform:translateY(-4.5px) scale(1.03);}
   90%{transform:translateY(0) scale(1);}
 }
 @keyframes sch-idle-nod{
-  0%,60%,100%{transform:rotate(0);}
-  25%{transform:translateY(2px) scaleY(.96);}
-  68%{transform:rotate(5deg) translateY(1.5px);}
-  78%{transform:rotate(-2deg);}
+  0%,56%,100%{transform:rotate(0);}
+  25%{transform:translateY(2.2px) scaleY(.955);}
+  64%{transform:rotate(6.5deg) translateY(2px);}
+  76%{transform:rotate(-2.6deg);}
   86%{transform:rotate(0);}
 }
 
@@ -1124,15 +1145,15 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   100%{transform:rotate(6deg) translateY(2px);}
 }
 
-.sch-settle{animation:sch-settle-in .5s ease-out both, sch-idle-settle 4s ease-in-out .5s infinite;}
-.sch-peer{animation:sch-peer-in .7s ease-out both, sch-idle-peer 5.5s ease-in-out .9s infinite;}
-.sch-hop{animation:sch-hop-in .6s cubic-bezier(.3,1.4,.5,1) both, sch-idle-hop 5.5s ease-in-out .8s infinite;}
-.sch-shiver{animation:sch-shiver-in .8s ease-out both, sch-idle-shiver 6s ease-in-out 1s infinite;}
-.sch-bounce{animation:sch-bounce-in .8s cubic-bezier(.3,1.5,.5,1) both, sch-idle-bounce 4.5s ease-in-out 1s infinite;}
-.sch-nod{animation:sch-nod-in .9s ease-out both, sch-idle-nod 5.5s ease-in-out 1s infinite;}
+.sch-settle{animation:sch-settle-in .5s ease-out both, sch-idle-settle 3.2s ease-in-out .5s infinite;}
+.sch-peer{animation:sch-peer-in .7s ease-out both, sch-idle-peer 4.2s ease-in-out .9s infinite;}
+.sch-hop{animation:sch-hop-in .6s cubic-bezier(.3,1.4,.5,1) both, sch-idle-hop 4.2s ease-in-out .8s infinite;}
+.sch-shiver{animation:sch-shiver-in .8s ease-out both, sch-idle-shiver 4.5s ease-in-out 1s infinite;}
+.sch-bounce{animation:sch-bounce-in .8s cubic-bezier(.3,1.5,.5,1) both, sch-idle-bounce 3.6s ease-in-out 1s infinite;}
+.sch-nod{animation:sch-nod-in .9s ease-out both, sch-idle-nod 4.2s ease-in-out 1s infinite;}
 .sch-nod-off{animation:sch-nod-off 1.6s ease-in-out both;}
 /* `still` skips the entrance, never the life. */
-.sch-still{animation:sch-breathe 3.6s ease-in-out infinite;}
+.sch-still{animation:sch-breathe 3.2s ease-in-out infinite;}
 @media (prefers-reduced-motion: reduce){
   .scholar, .scholar *{animation:none !important; transition:none !important;}
 }

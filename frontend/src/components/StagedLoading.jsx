@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Loading from './Loading.jsx';
 import WaitCard from './WaitCard.jsx';
+import Scholar from './Scholar.jsx';
 
 // The wait for a page. The tapped door is known before any network happens,
 // so it shows as a provisional title instead of a bare spinner. Captions stay
@@ -91,6 +92,10 @@ export default function StagedLoading({ door, status, trailPages }) {
 
   return (
     <div className="page-skeleton">
+      {/* The Scholar waits with you — curious, breathing, nothing more. */}
+      <span className="mascot-perch">
+        <Scholar size={54} mood="curious" />
+      </span>
       {title && <h2 className="ghost-title">{title}</h2>}
       <div className="ghost-line" />
       <div className="ghost-line short" />

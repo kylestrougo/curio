@@ -297,6 +297,20 @@ export function getWiki(topic) {
   return request('/api/wiki?topic=' + encodeURIComponent(topic));
 }
 
+// ── Door plates (free image API, fetched and cached server-side) ──
+
+// Ask the server to have an engraving for this title, fetching it if needed.
+// Slow by design (the free endpoint is rate-spaced), so callers fire it in
+// the background and render only on 'ok'.
+// → { key, status: 'ok'|'retry'|'failed'|'later' }
+export function requestPlate(title) {
+  return request('/api/plate', { method: 'POST', body: { title } });
+}
+
+export function plateUrl(key) {
+  return '/api/plate/' + key;
+}
+
 // ── Daily quiz (signed-in only) ──────────────────────────────
 
 // Peek: → { day, questions: [...]|null, streak, level? } — null questions
@@ -319,9 +333,26 @@ export function gradeQuiz({ day, qnum, correct }) {
 
 // ── Auth ─────────────────────────────────────────────────────
 
-// → { user } | { user: null } — never 401
+// Whether door plates are on, per the server (admin switch + env kill
+// switch). Learned from /auth/me before anything signed-in renders, so the
+// page knows whether to reserve the vignette slot at all.
+let platesOn = true;
+export function platesEnabled() {
+  return platesOn;
+}
+
+// The admin page flips this directly after a successful save, so the
+// running tab honors the switch at once — not on the next full reload.
+export function setPlatesEnabled(v) {
+  platesOn = !!v;
+}
+
+// → { user, plates } | { user: null, plates } — never 401
 export function me() {
-  return request('/api/auth/me');
+  return request('/api/auth/me').then((r) => {
+    if (r && typeof r.plates === 'boolean') platesOn = r.plates;
+    return r;
+  });
 }
 
 export function login({ email, password }) {

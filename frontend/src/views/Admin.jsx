@@ -46,6 +46,7 @@ export default function Admin({ onDone }) {
   const [busy, setBusy] = useState(false);
   const [loadErr, setLoadErr] = useState(null);
 
+  const [plates, setPlates] = useState(null); // null until the config loads
   const [testModel, setTestModel] = useState('');
   const [testIntent, setTestIntent] = useState('page');
   const [testing, setTesting] = useState(false);
@@ -60,6 +61,7 @@ export default function Admin({ onDone }) {
         const c = Array.isArray(r.chain) ? r.chain : [];
         setChain(c);
         setOverrides(r.overrides && typeof r.overrides === 'object' ? r.overrides : {});
+        if (typeof r.plates === 'boolean') setPlates(r.plates);
         if (c.length) setTestModel(c[0]);
       })
       .catch((e) => live && setLoadErr(e.message || "Couldn't read the config."));
@@ -83,6 +85,22 @@ export default function Admin({ onDone }) {
       live = false;
     };
   }, []);
+
+  // The plates switch applies on tap — it's independent of the chain's
+  // explicit Save, and off must cost nothing anywhere else.
+  async function togglePlates(v) {
+    setPlates(v);
+    try {
+      const r = await api.saveAdminConfig({ plates: v });
+      const now = typeof r.plates === 'boolean' ? r.plates : v;
+      setPlates(now);
+      api.setPlatesEnabled(now); // the whole running tab follows, immediately
+      setStatus({ kind: 'good', text: v ? 'Door plates on.' : 'Door plates off.' });
+    } catch (e) {
+      setPlates(!v);
+      setStatus({ kind: 'bad', text: e.message || "Couldn't flip the plates switch." });
+    }
+  }
 
   function move(i, delta) {
     setChain((c) => {
@@ -153,6 +171,31 @@ export default function Admin({ onDone }) {
 
       {loadErr && <p className="formnote bad">{loadErr}</p>}
       {status && <p className={'formnote ' + (status.kind === 'good' ? 'good' : 'bad')}>{status.text}</p>}
+
+      <h3>Door plates</h3>
+      <p className="sub">
+        The engraving vignettes on pages, fetched from a free image service. Off hides the slot
+        everywhere and stops all image fetching; nothing else changes.
+      </p>
+      {plates !== null && (
+        <div className="theme-row" role="radiogroup" aria-label="Door plates">
+          {[
+            [true, 'On'],
+            [false, 'Off'],
+          ].map(([v, label]) => (
+            <button
+              key={label}
+              type="button"
+              className={'rchip' + (plates === v ? ' on' : '')}
+              role="radio"
+              aria-checked={plates === v}
+              onClick={() => plates !== v && togglePlates(v)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <h3>The chain, in order</h3>
       {chain.length === 0 ? (

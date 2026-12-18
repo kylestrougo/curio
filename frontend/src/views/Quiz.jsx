@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as api from '../api.js';
+import Scholar from '../components/Scholar.jsx';
 
 // ─────────────────────────────────────────────────────────────
 // The daily quiz. Six multiple-choice questions: up to two recalled from
@@ -256,6 +257,9 @@ export default function Quiz({ w }) {
         <div className="ey">
           Daily quiz <Streak n={streak} />
         </div>
+        <span className="mascot-perch">
+          <Scholar size={62} mood="curious" />
+        </span>
         <h2>Six questions. One truth apiece.</h2>
         <p className="sub">
           Each question hides the real answer among three inventions — some recalled from
@@ -308,6 +312,9 @@ export default function Quiz({ w }) {
         <div className="ey">
           Daily quiz <Streak n={streak} />
         </div>
+        <span className="mascot-perch">
+          <Scholar size={62} mood="triumphant" />
+        </span>
         <h2>
           {right} of {qs.length}
           {verdict}
@@ -455,6 +462,17 @@ export default function Quiz({ w }) {
               only Curio's reaction — the full story waits in the rundown,
               where the topic is a door. */}
           <div className="quiz-reveal">
+            {/* He reacts with you — keyed per answer so each tap replays
+                the act; the event frames are never the LLM's to pick. */}
+            <span className="mascot-perch">
+              <Scholar
+                key={`${idx}-${picked}`}
+                size={50}
+                event={
+                  picked === q.answerIndex ? (runStreak >= 3 ? 'streak' : 'right') : 'wrong'
+                }
+              />
+            </span>
             <p className="quiz-react">{reaction}</p>
             {picked === q.answerIndex && (
               <>

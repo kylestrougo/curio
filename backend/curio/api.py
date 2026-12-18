@@ -1136,7 +1136,7 @@ PLATE_ATTEMPT_MAX = 3
 
 
 def _plates_off():
-    if not current_app.config.get("PLATES_ENABLED", True):
+    if not plates.plates_on():
         return _err("not_found", "Plates are turned off.", 404)
     return None
 

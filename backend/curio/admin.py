@@ -15,7 +15,7 @@ import requests
 from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user
 
-from . import prompts
+from . import plates, prompts
 from .db import query
 from .llm import (
     CONFIG_KEY_CHAIN,
@@ -80,7 +80,7 @@ def models():
 @bp.get("/config")
 @admin_required
 def get_config():
-    return jsonify({"chain": get_chain(), "overrides": get_overrides()})
+    return jsonify({"chain": get_chain(), "overrides": get_overrides(), "plates": plates.plates_on()})
 
 
 @bp.put("/config")
@@ -114,7 +114,13 @@ def put_config():
         }
         set_config_json(CONFIG_KEY_OVERRIDES, cleaned_ov)
 
-    return jsonify({"chain": get_chain(), "overrides": get_overrides()})
+    if "plates" in data:
+        # The door-plates switch. Off must cost nothing elsewhere: the
+        # endpoints 404, the client learns via /auth/me and reserves no
+        # slot, and every other feature runs exactly as before.
+        set_config_json(plates.CONFIG_KEY_PLATES, bool(data["plates"]))
+
+    return jsonify({"chain": get_chain(), "overrides": get_overrides(), "plates": plates.plates_on()})
 
 
 @bp.post("/test")

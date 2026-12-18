@@ -6,7 +6,7 @@ import Loading from '../components/Loading.jsx';
 import StagedLoading from '../components/StagedLoading.jsx';
 import { useReadAloud, SpeakerIcon } from '../components/ReadAloud.jsx';
 import Kebab from '../components/Kebab.jsx';
-import { getWiki, requestPlate, plateUrl } from '../api.js';
+import { getWiki, requestPlate, plateUrl, platesEnabled } from '../api.js';
 import Scholar from '../components/Scholar.jsx';
 import { LENS_LABELS } from '../hooks/useWander.js';
 import { isDemo } from '../demo/demoMode.js';
@@ -319,7 +319,9 @@ export default function Page({ w }) {
   } = w;
 
   const wiki = useWikiFootnote(current && !loading ? current.title : '');
-  const plate = usePlate(current && !loading ? current.title : '', signedIn);
+  // The admin switch: off means no slot, no requests, nothing else changed.
+  const platesOn = platesEnabled();
+  const plate = usePlate(current && !loading ? current.title : '', signedIn && platesOn);
 
   // Whether the Scholar has already performed on this door — decided once
   // per door (ref-guarded against re-renders) so revisits get stillness.
@@ -384,7 +386,7 @@ export default function Page({ w }) {
                 an image populating never shifts the content — it develops
                 into ground that was always there. The Scholar stands at its
                 corner, performing the mood the page call directed. */}
-            {signedIn && !isDemo() && (
+            {signedIn && !isDemo() && platesOn ? (
               <span className="plate-slot">
                 {plate && plate.title === current.title && (
                   <Plate key={plate.key} plateKey={plate.key} />
@@ -399,6 +401,16 @@ export default function Page({ w }) {
                   />
                 </span>
               </span>
+            ) : (
+              // Plates off: the Scholar keeps his own seat so turning the
+              // images off costs nothing else.
+              <Scholar
+                key={scholarKey}
+                mood={current.mood}
+                realm={current.realm}
+                size={54}
+                still={scholarRef.current.still}
+              />
             )}
             <Kebab
               buttonClass={'listen' + (read.speaking || shareState === 'copied' ? ' on' : '')}

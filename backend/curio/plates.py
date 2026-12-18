@@ -36,6 +36,20 @@ BUSY = object()
 # day. Only a content-level rejection (400/403/404) costs an attempt.
 TRANSIENT = object()
 
+# Runtime switch, flipped from the admin page (stored in app_config like the
+# model chain — no restart). The CURIO_PLATES env flag remains a hard kill
+# switch that the admin toggle cannot override.
+CONFIG_KEY_PLATES = "plates_enabled"
+
+
+def plates_on() -> bool:
+    if not current_app.config.get("PLATES_ENABLED", True):
+        return False
+    from .llm import _config_json  # the one shared runtime-config store
+
+    return bool(_config_json(CONFIG_KEY_PLATES, True))
+
+
 # The locked house style. One template for every plate is what turns a pile
 # of AI images into something that reads as a single Victorian encyclopedia.
 PLATE_STYLE = (

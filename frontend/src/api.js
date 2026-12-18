@@ -333,9 +333,20 @@ export function gradeQuiz({ day, qnum, correct }) {
 
 // ── Auth ─────────────────────────────────────────────────────
 
-// → { user } | { user: null } — never 401
+// Whether door plates are on, per the server (admin switch + env kill
+// switch). Learned from /auth/me before anything signed-in renders, so the
+// page knows whether to reserve the vignette slot at all.
+let platesOn = true;
+export function platesEnabled() {
+  return platesOn;
+}
+
+// → { user, plates } | { user: null, plates } — never 401
 export function me() {
-  return request('/api/auth/me');
+  return request('/api/auth/me').then((r) => {
+    if (r && typeof r.plates === 'boolean') platesOn = r.plates;
+    return r;
+  });
 }
 
 export function login({ email, password }) {

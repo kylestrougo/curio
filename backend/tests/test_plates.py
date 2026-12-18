@@ -196,6 +196,38 @@ class TestPlateEndpoints:
         assert signed_in.post("/api/plate", json={"title": "tides"}).status_code == 404
         assert signed_in.get("/api/plate/" + "0" * 40).status_code == 404
 
+    def test_admin_toggle_turns_plates_off_everywhere(self, client, plate_tmp, monkeypatch):
+        """The admin switch: off 404s the endpoints and tells every client
+        via /auth/me; on restores everything; non-admins can't flip it."""
+        monkeypatch.setattr(plates, "fetch_plate", lambda title: FAKE_JPEG)
+        # ADMIN_EMAIL in TestConfig promotes this signup to admin.
+        client.post("/api/auth/signup", json={"email": "admin@example.com", "password": "longenoughpw"})
+
+        assert client.get("/api/auth/me").get_json()["plates"] is True
+        r = client.put("/api/admin/config", json={"plates": False})
+        assert r.status_code == 200 and r.get_json()["plates"] is False
+
+        assert client.get("/api/auth/me").get_json()["plates"] is False
+        assert client.post("/api/plate", json={"title": "tides"}).status_code == 404
+        assert client.get("/api/plate/" + "0" * 40).status_code == 404
+        # Everything else still breathes: the other API surface is untouched.
+        assert client.get("/api/quiz/today").status_code == 200
+
+        client.put("/api/admin/config", json={"plates": True})
+        assert client.get("/api/auth/me").get_json()["plates"] is True
+        assert client.post("/api/plate", json={"title": "tides"}).get_json()["status"] == "ok"
+
+    def test_plates_toggle_needs_admin(self, signed_in):
+        r = signed_in.put("/api/admin/config", json={"plates": False})
+        assert r.status_code in (401, 403)
+
+    def test_env_kill_switch_beats_the_admin_toggle(self, app, client, plate_tmp):
+        client.post("/api/auth/signup", json={"email": "admin@example.com", "password": "longenoughpw"})
+        client.put("/api/admin/config", json={"plates": True})
+        app.config["PLATES_ENABLED"] = False
+        assert client.get("/api/auth/me").get_json()["plates"] is False
+        assert client.post("/api/plate", json={"title": "tides"}).status_code == 404
+
     def test_bad_requests(self, signed_in, plate_tmp):
         assert signed_in.post("/api/plate", json={}).status_code == 400
         assert signed_in.get("/api/plate/not-a-key").status_code == 404

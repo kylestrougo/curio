@@ -55,6 +55,7 @@ class TestFetchPlate:
         class R:
             status_code = status
             headers = {"Content-Type": ctype}
+            text = content.decode("utf-8", "replace")
         R.content = content
         return R()
 
@@ -69,19 +70,31 @@ class TestFetchPlate:
         )
         assert plates.fetch_plate("tides") is None
 
-    def test_error_status_rejected(self, monkeypatch):
-        monkeypatch.setattr(plates.requests, "get", lambda url, timeout: self._resp(status=502))
+    def test_content_rejection_is_a_strike(self, monkeypatch):
+        monkeypatch.setattr(
+            plates.requests, "get",
+            lambda url, timeout: self._resp(status=400, ctype="application/json", content=b"{}" * 200),
+        )
         assert plates.fetch_plate("tides") is None
+
+    def test_load_shedding_is_transient_not_a_failure(self, monkeypatch):
+        """402/429/5xx mean the service is busy, not that the title is bad."""
+        for status in (402, 429, 502):
+            monkeypatch.setattr(
+                plates.requests, "get",
+                lambda url, timeout, s=status: self._resp(status=s, ctype="application/json", content=b"{}" * 200),
+            )
+            assert plates.fetch_plate("tides") is plates.TRANSIENT
 
     def test_tiny_body_rejected(self, monkeypatch):
         monkeypatch.setattr(plates.requests, "get", lambda url, timeout: self._resp(content=b"nope"))
         assert plates.fetch_plate("tides") is None
 
-    def test_network_exception_swallowed(self, monkeypatch):
+    def test_network_exception_is_transient(self, monkeypatch):
         def boom(url, timeout):
             raise plates.requests.ConnectionError("no route")
         monkeypatch.setattr(plates.requests, "get", boom)
-        assert plates.fetch_plate("tides") is None
+        assert plates.fetch_plate("tides") is plates.TRANSIENT
 
 
 class TestPlateEndpoints:
@@ -138,6 +151,34 @@ class TestPlateEndpoints:
         for _ in range(5):
             r = signed_in.post("/api/plate", json={"title": "tides"})
             assert r.get_json()["status"] == "retry"
+        monkeypatch.setattr(plates, "fetch_plate", lambda title: FAKE_JPEG)
+        assert signed_in.post("/api/plate", json={"title": "tides"}).get_json()["status"] == "ok"
+
+    def test_load_shedding_never_strikes(self, signed_in, plate_tmp, monkeypatch):
+        """Days of 402s cost a title nothing: its three real tries remain."""
+        monkeypatch.setattr(plates, "fetch_plate", lambda title: plates.TRANSIENT)
+        for _ in range(4):
+            assert signed_in.post("/api/plate", json={"title": "tides"}).get_json()["status"] == "retry"
+        # Now three real failures: the full strike budget is still there.
+        monkeypatch.setattr(plates, "fetch_plate", lambda title: None)
+        statuses = [
+            signed_in.post("/api/plate", json={"title": "tides"}).get_json()["status"]
+            for _ in range(3)
+        ]
+        assert statuses == ["retry", "retry", "failed"]
+
+    def test_struck_out_title_gets_a_fresh_look_after_six_hours(
+        self, app, signed_in, plate_tmp, monkeypatch
+    ):
+        from curio.db import execute
+
+        monkeypatch.setattr(plates, "fetch_plate", lambda title: None)
+        for _ in range(3):
+            signed_in.post("/api/plate", json={"title": "tides"})
+        assert signed_in.post("/api/plate", json={"title": "tides"}).get_json()["status"] == "failed"
+        # Six hours pass; the service has a better day; the door heals.
+        with app.app_context():
+            execute("UPDATE plates SET last_try = datetime('now', '-7 hours')")
         monkeypatch.setattr(plates, "fetch_plate", lambda title: FAKE_JPEG)
         assert signed_in.post("/api/plate", json={"title": "tides"}).get_json()["status"] == "ok"
 

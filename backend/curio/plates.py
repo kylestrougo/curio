@@ -30,6 +30,12 @@ log = logging.getLogger(__name__)
 # it must never cost the title a strike — just "ask again in a moment".
 BUSY = object()
 
+# Sentinel: the image service itself is overloaded or unreachable (402/429/
+# 5xx/timeouts — Pollinations load-sheds its anonymous tier under pressure).
+# Nothing wrong with the title, so no strike: the plate arrives on a calmer
+# day. Only a content-level rejection (400/403/404) costs an attempt.
+TRANSIENT = object()
+
 # The locked house style. One template for every plate is what turns a pile
 # of AI images into something that reads as a single Victorian encyclopedia.
 PLATE_STYLE = (
@@ -64,14 +70,19 @@ def plate_path(key: str) -> Path:
     return plate_dir() / f"{key}.jpg"
 
 
-def plate_url(title: str) -> str:
+def plate_url(title: str, token: str = "") -> str:
     prompt = PLATE_STYLE.format(title=" ".join(str(title or "").split()))
     seed = int(plate_key(title)[:8], 16)  # stable per title: refetches match
-    return (
+    url = (
         "https://image.pollinations.ai/prompt/"
         + quote(prompt, safe="")
         + f"?width={WIDTH}&height={HEIGHT}&seed={seed}&nologo=true"
     )
+    # A (free) registered token, when the operator saves one in .env, lifts
+    # the anonymous tier's load-shedding 402s almost entirely.
+    if token:
+        url += "&token=" + quote(token, safe="")
+    return url
 
 
 def fetch_plate(title: str):
@@ -84,6 +95,11 @@ def fetch_plate(title: str):
     the reader, visible in journalctl.
     """
     global _last_fetch
+    token = ""
+    try:
+        token = current_app.config.get("POLLINATIONS_TOKEN", "")
+    except RuntimeError:  # no app context (shouldn't happen in requests)
+        pass
     if not _fetch_lock.acquire(blocking=False):
         return BUSY
     try:
@@ -91,22 +107,26 @@ def fetch_plate(title: str):
         if wait > 0:
             time.sleep(wait)
         try:
-            resp = requests.get(plate_url(title), timeout=FETCH_TIMEOUT)
+            resp = requests.get(plate_url(title, token), timeout=FETCH_TIMEOUT)
         except requests.RequestException as e:
             log.info("plate fetch for %r failed: %s", title, e.__class__.__name__)
-            return None
+            return TRANSIENT
         finally:
             _last_fetch = time.monotonic()
     finally:
         _fetch_lock.release()
     ctype = resp.headers.get("Content-Type", "")
-    if resp.status_code != 200 or not ctype.startswith("image/") or len(resp.content) < MIN_BYTES:
-        log.info(
-            "plate fetch for %r rejected: status=%s ctype=%s bytes=%s",
-            title, resp.status_code, ctype, len(resp.content),
-        )
-        return None
-    return resp.content
+    if resp.status_code == 200 and ctype.startswith("image/") and len(resp.content) >= MIN_BYTES:
+        return resp.content
+    # Non-image responses carry a JSON reason — log it, don't guess at it.
+    body = "" if ctype.startswith("image/") else resp.text[:200].replace("\n", " ")
+    log.info(
+        "plate fetch for %r rejected: status=%s ctype=%s bytes=%s body=%s",
+        title, resp.status_code, ctype, len(resp.content), body,
+    )
+    if resp.status_code in (402, 408, 425, 429) or resp.status_code >= 500:
+        return TRANSIENT
+    return None
 
 
 def valid_key(key) -> bool:

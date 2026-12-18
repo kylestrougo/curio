@@ -101,6 +101,9 @@ class Config:
     # Global (not per-user) cap on new plate fetches per UTC day: the thing
     # being protected is the free image endpoint itself, not user fairness.
     PLATES_DAILY_CAP = _int("CURIO_PLATES_DAILY_CAP", 80)
+    # Optional free registered Pollinations token (auth.pollinations.ai).
+    # Without one, the anonymous tier load-sheds (402) on busy days.
+    POLLINATIONS_TOKEN = os.environ.get("CURIO_POLLINATIONS_TOKEN", "")
 
     # ── Email (Gmail SMTP + app password, per handoff decision #2) ──────
     SMTP_HOST = os.environ.get("CURIO_SMTP_HOST", "smtp.gmail.com")

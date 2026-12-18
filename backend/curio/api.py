@@ -1170,7 +1170,15 @@ def plate_make():
 
     row = query("SELECT * FROM plates WHERE key = ?", (key,), one=True)
     if row and row["attempts"] >= PLATE_ATTEMPT_MAX:
-        return jsonify({"key": key, "status": "failed"})
+        # A struck-out title earns one fresh look every six hours — a bad
+        # day at the image service must not condemn a door forever.
+        recent = query(
+            "SELECT 1 FROM plates WHERE key = ? AND last_try > datetime('now', '-6 hours')",
+            (key,),
+            one=True,
+        )
+        if recent:
+            return jsonify({"key": key, "status": "failed"})
 
     made_today = query(
         "SELECT COUNT(*) AS n FROM plates WHERE created_at >= date('now')",
@@ -1187,12 +1195,22 @@ def plate_make():
         # Someone else's plate is on the press. No strike, no thread camped
         # on the lock — the client quietly asks again in a little while.
         return jsonify({"key": key, "status": "retry"})
+    if data is plates.TRANSIENT:
+        # The service itself is overloaded (it load-sheds the free tier).
+        # No strike — the title did nothing wrong — but stamp the clock so
+        # the six-hour fresh look doesn't spin.
+        execute("UPDATE plates SET last_try = datetime('now') WHERE key = ?", (key,))
+        return jsonify({"key": key, "status": "retry"})
     if data:
         plates.plate_path(key).write_bytes(data)
         execute("UPDATE plates SET status = 'ok' WHERE key = ?", (key,))
         return jsonify({"key": key, "status": "ok"})
 
-    execute("UPDATE plates SET attempts = attempts + 1, status = 'failed' WHERE key = ?", (key,))
+    execute(
+        "UPDATE plates SET attempts = attempts + 1, status = 'failed', "
+        "last_try = datetime('now') WHERE key = ?",
+        (key,),
+    )
     attempts = (row["attempts"] if row else 0) + 1
     return jsonify({"key": key, "status": "failed" if attempts >= PLATE_ATTEMPT_MAX else "retry"})
 

@@ -78,6 +78,9 @@ def init_db() -> None:
     # The mascot director's mood pick (see prompts.MOODS). NULL means the
     # client falls back to a realm-derived mood; nothing backfills it.
     _ensure_column(db, "page_cache", "mood", "TEXT")
+    # When a plate fetch last ran, gating the six-hour fresh look for
+    # struck-out titles (added after the first plates deploy).
+    _ensure_column(db, "plates", "last_try", "TEXT")
     # One-time data migrations, each behind a claimed flag (see _once).
     if _once(db, "migrated:realms_v2"):
         # The realm vocabulary changed (universe/nature/technology/mind/

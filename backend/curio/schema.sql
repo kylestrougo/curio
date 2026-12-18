@@ -189,5 +189,6 @@ CREATE TABLE IF NOT EXISTS plates (
     title      TEXT NOT NULL,
     status     TEXT NOT NULL DEFAULT 'pending', -- pending | ok | failed
     attempts   INTEGER NOT NULL DEFAULT 0,
+    last_try   TEXT,                            -- gates the six-hour fresh look
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

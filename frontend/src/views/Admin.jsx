@@ -92,7 +92,9 @@ export default function Admin({ onDone }) {
     setPlates(v);
     try {
       const r = await api.saveAdminConfig({ plates: v });
-      if (typeof r.plates === 'boolean') setPlates(r.plates);
+      const now = typeof r.plates === 'boolean' ? r.plates : v;
+      setPlates(now);
+      api.setPlatesEnabled(now); // the whole running tab follows, immediately
       setStatus({ kind: 'good', text: v ? 'Door plates on.' : 'Door plates off.' });
     } catch (e) {
       setPlates(!v);

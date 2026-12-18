@@ -341,6 +341,12 @@ export function platesEnabled() {
   return platesOn;
 }
 
+// The admin page flips this directly after a successful save, so the
+// running tab honors the switch at once — not on the next full reload.
+export function setPlatesEnabled(v) {
+  platesOn = !!v;
+}
+
 // → { user, plates } | { user: null, plates } — never 401
 export function me() {
   return request('/api/auth/me').then((r) => {

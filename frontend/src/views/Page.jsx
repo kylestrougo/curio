@@ -53,19 +53,29 @@ function usePlate(title, enabled) {
       return undefined;
     }
     let stale = false;
-    requestPlate(title)
-      .then((res) => {
-        if (!res) return;
-        if (res.status === 'ok' && res.key) {
-          platesSettled.set(title, res.key);
-          if (!stale) setPlate({ title, key: res.key });
-        } else if (res.status === 'failed' || res.status === 'later') {
-          platesSettled.set(title, 'no');
-        }
-      })
-      .catch(() => {});
+    let timer = null;
+    const ask = (triesLeft) => {
+      requestPlate(title)
+        .then((res) => {
+          if (!res) return;
+          if (res.status === 'ok' && res.key) {
+            platesSettled.set(title, res.key);
+            if (!stale) setPlate({ title, key: res.key });
+          } else if (res.status === 'failed' || res.status === 'later') {
+            platesSettled.set(title, 'no');
+          } else if (res.status === 'retry' && triesLeft > 0 && !stale) {
+            // Still on the press (one fetch at a time, a slow free tier):
+            // ask again quietly while the reader is on the page, so waiting
+            // actually pays off.
+            timer = setTimeout(() => ask(triesLeft - 1), 18000);
+          }
+        })
+        .catch(() => {});
+    };
+    ask(3);
     return () => {
       stale = true;
+      if (timer) clearTimeout(timer);
     };
   }, [title, enabled]);
   return plate;

@@ -131,6 +131,16 @@ class TestPlateEndpoints:
         assert statuses == ["retry", "retry", "failed", "failed"]
         assert len(calls) == 3  # the fourth POST never fetched
 
+    def test_busy_press_is_retry_without_a_strike(self, signed_in, plate_tmp, monkeypatch):
+        """BUSY (another fetch holds the line) must never burn an attempt —
+        however many times it happens, the title still gets its real tries."""
+        monkeypatch.setattr(plates, "fetch_plate", lambda title: plates.BUSY)
+        for _ in range(5):
+            r = signed_in.post("/api/plate", json={"title": "tides"})
+            assert r.get_json()["status"] == "retry"
+        monkeypatch.setattr(plates, "fetch_plate", lambda title: FAKE_JPEG)
+        assert signed_in.post("/api/plate", json={"title": "tides"}).get_json()["status"] == "ok"
+
     def test_daily_cap_defers(self, app, signed_in, plate_tmp, monkeypatch):
         monkeypatch.setattr(plates, "fetch_plate", lambda title: FAKE_JPEG)
         app.config["PLATES_DAILY_CAP"] = 1

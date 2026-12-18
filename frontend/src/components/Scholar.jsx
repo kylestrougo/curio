@@ -71,6 +71,28 @@ const reducedMotion = () =>
   window.matchMedia &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Whether the frame artwork is actually deployed — probed once per session.
+// Until it loads (or if it's missing), the Scholar renders nothing at all:
+// no reserved space, no empty perch nudging titles around.
+let framesState = null; // null unknown, then true | false
+const framesWaiters = [];
+function probeFrames(onKnown) {
+  if (framesState !== null) return onKnown(framesState);
+  framesWaiters.push(onKnown);
+  if (framesWaiters.length > 1) return undefined;
+  const img = new Image();
+  img.onload = () => {
+    framesState = true;
+    framesWaiters.splice(0).forEach((cb) => cb(true));
+  };
+  img.onerror = () => {
+    framesState = false;
+    framesWaiters.splice(0).forEach((cb) => cb(false));
+  };
+  img.src = frameUrl('curious');
+  return undefined;
+}
+
 // To replay a reaction (e.g. a new quiz answer), remount with a changed
 // `key` — the entrance animation runs once per mount by design.
 // `still` skips the entrance (a door revisited on back-nav shouldn't make
@@ -80,6 +102,10 @@ export default function Scholar({ mood, realm, event, size = 56, still = false }
   // on stage, not re-litigated by later re-renders mid-performance. A new
   // door remounts him (callers key by page), so this re-captures then.
   const [stillLocked] = useState(still);
+  const [haveFrames, setHaveFrames] = useState(framesState);
+  useEffect(() => {
+    if (framesState === null) probeFrames(setHaveFrames);
+  }, []);
   const resolved =
     (event && EVENT_FRAME[event]) ||
     (MOODS.includes(mood) ? mood : REALM_MOOD[realm] || 'curious');
@@ -115,7 +141,7 @@ export default function Scholar({ mood, realm, event, size = 56, still = false }
     };
   }, [resolved, event]);
 
-  if (!mascotOn()) return null;
+  if (!mascotOn() || haveFrames !== true) return null;
 
   const frame = blinking ? 'blink' : resolved;
   const src = frameUrl(frame);

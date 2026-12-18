@@ -1183,6 +1183,10 @@ def plate_make():
         execute("INSERT OR IGNORE INTO plates (key, title) VALUES (?, ?)", (key, title))
 
     data = plates.fetch_plate(title)
+    if data is plates.BUSY:
+        # Someone else's plate is on the press. No strike, no thread camped
+        # on the lock — the client quietly asks again in a little while.
+        return jsonify({"key": key, "status": "retry"})
     if data:
         plates.plate_path(key).write_bytes(data)
         execute("UPDATE plates SET status = 'ok' WHERE key = ?", (key,))

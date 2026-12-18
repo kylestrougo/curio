@@ -14,6 +14,7 @@ nobody, so there is no validation beyond "is actually an image".
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import threading
 import time
@@ -23,6 +24,12 @@ from urllib.parse import quote
 import requests
 from flask import current_app
 
+log = logging.getLogger(__name__)
+
+# Sentinel: another request holds the fetch line right now. Not a failure —
+# it must never cost the title a strike — just "ask again in a moment".
+BUSY = object()
+
 # The locked house style. One template for every plate is what turns a pile
 # of AI images into something that reads as a single Victorian encyclopedia.
 PLATE_STYLE = (
@@ -31,7 +38,7 @@ PLATE_STYLE = (
 )
 
 WIDTH, HEIGHT = 640, 448
-FETCH_TIMEOUT = 40
+FETCH_TIMEOUT = 75  # the free tier can take a minute to paint on a slow day
 MIN_SPACING = 15.0  # anonymous tier is ~1 request / 15 s; be a good guest
 MIN_BYTES = 2048    # anything smaller is an error page, not an engraving
 
@@ -67,28 +74,37 @@ def plate_url(title: str) -> str:
     )
 
 
-def fetch_plate(title: str) -> bytes | None:
-    """Fetch the engraving for a title, or None on any failure.
+def fetch_plate(title: str):
+    """Fetch the engraving for a title: bytes, None (failed), or BUSY.
 
-    Deliberately quiet about *why* it failed — the caller's three-strike
-    bookkeeping is the whole retry policy, and a plate nobody gets is just
-    today's layout.
+    BUSY, not blocking, when another fetch holds the line: a queue of plate
+    requests each sleeping toward its 15-second slot would eat the Pi's few
+    worker threads and slow the whole app for an ornament. The client asks
+    again in a little while instead. Real failures are logged — quiet for
+    the reader, visible in journalctl.
     """
     global _last_fetch
-    with _fetch_lock:
+    if not _fetch_lock.acquire(blocking=False):
+        return BUSY
+    try:
         wait = MIN_SPACING - (time.monotonic() - _last_fetch)
         if wait > 0:
             time.sleep(wait)
         try:
             resp = requests.get(plate_url(title), timeout=FETCH_TIMEOUT)
-        except requests.RequestException:
+        except requests.RequestException as e:
+            log.info("plate fetch for %r failed: %s", title, e.__class__.__name__)
             return None
         finally:
             _last_fetch = time.monotonic()
+    finally:
+        _fetch_lock.release()
     ctype = resp.headers.get("Content-Type", "")
-    if resp.status_code != 200 or not ctype.startswith("image/"):
-        return None
-    if len(resp.content) < MIN_BYTES:
+    if resp.status_code != 200 or not ctype.startswith("image/") or len(resp.content) < MIN_BYTES:
+        log.info(
+            "plate fetch for %r rejected: status=%s ctype=%s bytes=%s",
+            title, resp.status_code, ctype, len(resp.content),
+        )
         return None
     return resp.content
 

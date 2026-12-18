@@ -5,7 +5,7 @@ SVG defs #b body, #h head, #bk book two-mitt, #bk1 book one-mitt).
 Approval came with: vector puppet (hand-built SVG, NOT generated raster,
 NOT the photo cameo), cross-eyed default, no mouth, buried in green book,
 chunky outward sneakers, wild tufts, pencil behind ear.
-Palette: ink #26211A, cream #F5EEDD, book green #4F5D3A, pages #F7F2E4,
+Palette: ink #26211A, cream #F5EEDD, book brass #A9781F (in-app: var(--brass)), pages #F7F2E4,
 pencil #E8A33D. In-app: consider tokens (--ink-ish) later; approved look
 uses these literals.
 

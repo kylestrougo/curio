@@ -77,7 +77,8 @@ const reducedMotion = () =>
 const INK = '#26211A';
 const CREAM = '#F5EEDD';
 const PAGE = '#F7F2E4';
-const GREEN = '#4F5D3A';
+// The book wears the house brass — Curio's own yellow, theme-aware.
+const BOOK = 'var(--brass, #A9781F)';
 const PENCIL = '#E8A33D';
 
 // Per-mood faces. `pupils` are [x, y, r] pairs placed by transform so a
@@ -282,13 +283,17 @@ export default function Scholar({ mood, move, realm, event, size = 56, still = f
         <path d="M100 100 Q130 76 154 83 L154 93 Q128 88 100 112 Z" fill={PAGE} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
         <path d="M98 102 Q70 82 49 87 M102 102 Q130 82 151 87" stroke={INK} strokeWidth="1.6" fill="none" opacity=".45" />
       </g>
-      <path d="M100 112 Q72 88 46 93 L46 132 Q74 127 100 146 Z" fill={GREEN} stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
-      <path d="M100 112 Q128 88 154 93 L154 132 Q126 127 100 146 Z" fill={GREEN} stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
-      <path d="M46 93 q-7 -5 -5 -11 q5 4 7 2 z" fill={GREEN} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M154 93 q7 -5 5 -11 q-5 4 -7 2 z" fill={GREEN} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M100 112 Q72 88 46 93 L46 132 Q74 127 100 146 Z" fill={BOOK} stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
+      <path d="M100 112 Q128 88 154 93 L154 132 Q126 127 100 146 Z" fill={BOOK} stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
+      <path d="M46 93 q-7 -5 -5 -11 q5 4 7 2 z" fill={BOOK} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M154 93 q7 -5 5 -11 q-5 4 -7 2 z" fill={BOOK} stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
       <path d="M100 112 L100 146" stroke={INK} strokeWidth="3" />
       <circle cx="48" cy="107" r="9" fill={CREAM} stroke={INK} strokeWidth="3" />
-      {!face.oneHand && <circle cx="152" cy="107" r="9" fill={CREAM} stroke={INK} strokeWidth="3" />}
+      {/* The right hand ducks away whenever the page fan riffles — it's
+          the one doing the turning (sch-turnhand syncs with sch-flip). */}
+      {!face.oneHand && (
+        <circle className="sch-turnhand" cx="152" cy="107" r="9" fill={CREAM} stroke={INK} strokeWidth="3" />
+      )}
 
       {/* ── free-hand poses ── */}
       {face.pageGrip && (

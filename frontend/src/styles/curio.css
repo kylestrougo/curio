@@ -779,6 +779,15 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 /* ── read-aloud: the page, spoken by the device ──────────────────────── */
 .title-row{display:flex; align-items:flex-start; gap:12px;}
 .title-row h2{flex:1; min-width:0;}
+/* The Scholar's seat: right of the title, above the prose. Negative
+   bottom margin lets him stand tall without stretching the title row. */
+.title-scholar{flex:none; margin:-6px -2px -24px 6px;}
+/* The page's dots ride up onto the trail line — their own corner, clear
+   of the title and the mascot alike. */
+.page-actions{position:relative; height:0; z-index:6;}
+.page-actions .menu-root{position:absolute; right:0; top:-70px;}
+.page-actions .listen{margin-top:0; background:var(--paper);}
+.trail{padding-right:46px;}
 .listen{flex:none; width:36px; height:36px; margin-top:4px; border-radius:50%;
   display:grid; place-items:center; cursor:pointer; background:none;
   border:1px solid var(--line); color:var(--ink-soft); transition:all .16s;}
@@ -981,8 +990,6 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   70%{clip-path:inset(0 0 0 0);}
   100%{opacity:1; clip-path:inset(0 0 0 0); filter:sepia(.25) contrast(1.03);}
 }
-/* The Scholar stands at the plate's corner, in front of the engraving. */
-.plate-scholar{position:absolute; left:-12px; bottom:-5px; z-index:1;}
 /* Lamplight: multiply over dark paper would swallow the image, so the plate
    sits on the page like an old print under a warm lamp instead. */
 :root[data-theme="lamplight"] .plate{border:1px solid var(--line);}
@@ -1035,7 +1042,8 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   77%{transform:translate(-2.5px,1px);}
   86%{transform:translate(0,0);}
 }
-/* And every few seconds he flips a page — the fan riffles. */
+/* And every few seconds he flips a page — the fan riffles while his
+   right hand ducks out of sight to do the turning. */
 .scholar .sch-pages{transform-box:view-box; transform-origin:100px 110px; animation:sch-flip 5.5s ease-in-out 2s infinite;}
 @keyframes sch-flip{
   0%,76%,100%{transform:scaleY(1);}
@@ -1043,63 +1051,45 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   85%{transform:scaleY(1.1);}
   90%{transform:scaleY(1);}
 }
+.scholar .sch-turnhand{animation:sch-turnhand 5.5s linear 2s infinite;}
+@keyframes sch-turnhand{
+  0%,77%{opacity:1;}
+  79%,88%{opacity:0;}
+  91%,100%{opacity:1;}
+}
 
-/* The idle loops: a real breath, with each move's signature returning as
-   a little flourish partway through the cycle. */
-@keyframes sch-breathe{
-  0%,100%{transform:translateY(0) scaleY(1) rotate(0);}
-  30%{transform:translateY(1.2px) scaleY(.97) rotate(.7deg);}
-  50%{transform:translateY(2.6px) scaleY(.945) rotate(0);}
-  75%{transform:translateY(1.2px) scaleY(.97) rotate(-.7deg);}
-}
-@keyframes sch-idle-settle{
-  0%,100%{transform:translateY(0) scaleY(1) rotate(0);}
-  28%{transform:translateY(1.5px) scaleY(.965) rotate(.8deg);}
-  50%{transform:translateY(3px) scaleY(.94) rotate(0);}
-  74%{transform:translateY(1.5px) scaleY(.965) rotate(-.8deg);}
-}
+/* The idle loops: he stands firm — no hover, no float — and each move's
+   signature returns as a discrete flourish partway through the cycle.
+   Between flourishes the life is in the parts: head sway, blinks, eye
+   darts, page flips. */
 @keyframes sch-idle-peer{
-  0%,100%{transform:none;}
-  18%{transform:translateY(2.2px) scaleY(.955);}
-  36%{transform:none;}
-  50%{transform:translateX(5.5px) rotate(4.2deg) scale(1.08);}
-  64%{transform:translateX(5.5px) rotate(4.2deg) scale(1.08);}
-  76%{transform:none;}
-  88%{transform:translateY(2px);}
+  0%,48%,78%,100%{transform:none;}
+  56%{transform:translateX(5.5px) rotate(4.2deg) scale(1.08);}
+  68%{transform:translateX(5.5px) rotate(4.2deg) scale(1.08);}
 }
 @keyframes sch-idle-hop{
-  0%,58%{transform:translateY(0);}
-  20%{transform:translateY(2.2px) scaleY(.955);}
-  42%{transform:translateY(0);}
-  66%{transform:translateY(-12px);}
-  75%{transform:translateY(2.5px) scaleY(.92);}
-  82%{transform:translateY(-5.5px);}
-  89%,100%{transform:translateY(0);}
+  0%,60%,90%,100%{transform:translateY(0);}
+  67%{transform:translateY(-12px);}
+  76%{transform:translateY(2.5px) scaleY(.92);}
+  83%{transform:translateY(-5.5px);}
 }
 @keyframes sch-idle-shiver{
-  0%,56%,100%{transform:translateX(0);}
-  25%{transform:translateY(2.2px) scaleY(.955);}
-  63%{transform:translateX(-5px) rotate(-2.8deg);}
-  69%{transform:translateX(5px) rotate(2.8deg);}
-  75%{transform:translateX(-3.5px);}
-  81%{transform:translateX(3.5px);}
-  87%{transform:translateX(0);}
+  0%,58%,90%,100%{transform:translateX(0);}
+  64%{transform:translateX(-5px) rotate(-2.8deg);}
+  70%{transform:translateX(5px) rotate(2.8deg);}
+  77%{transform:translateX(-3.5px);}
+  84%{transform:translateX(3.5px);}
 }
 @keyframes sch-idle-bounce{
-  0%,100%{transform:translateY(0) scale(1);}
-  25%{transform:translateY(3px) scale(.975,.945);}
-  48%{transform:translateY(0) scale(1);}
-  65%{transform:translateY(-9px) scale(1.06);}
-  74%{transform:translateY(2.5px) scale(.95);}
-  82%{transform:translateY(-4.5px) scale(1.03);}
-  90%{transform:translateY(0) scale(1);}
+  0%,58%,92%,100%{transform:translateY(0) scale(1);}
+  66%{transform:translateY(-9px) scale(1.06);}
+  76%{transform:translateY(2.5px) scale(.95);}
+  84%{transform:translateY(-4.5px) scale(1.03);}
 }
 @keyframes sch-idle-nod{
-  0%,56%,100%{transform:rotate(0);}
-  25%{transform:translateY(2.2px) scaleY(.955);}
-  64%{transform:rotate(6.5deg) translateY(2px);}
-  76%{transform:rotate(-2.6deg);}
-  86%{transform:rotate(0);}
+  0%,58%,88%,100%{transform:rotate(0);}
+  66%{transform:rotate(6.5deg) translateY(2px);}
+  78%{transform:rotate(-2.6deg);}
 }
 
 /* The entrances the director picks from. */
@@ -1145,15 +1135,15 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   100%{transform:rotate(6deg) translateY(2px);}
 }
 
-.sch-settle{animation:sch-settle-in .5s ease-out both, sch-idle-settle 3.2s ease-in-out .5s infinite;}
+.sch-settle{animation:sch-settle-in .5s ease-out both;}
 .sch-peer{animation:sch-peer-in .7s ease-out both, sch-idle-peer 4.2s ease-in-out .9s infinite;}
 .sch-hop{animation:sch-hop-in .6s cubic-bezier(.3,1.4,.5,1) both, sch-idle-hop 4.2s ease-in-out .8s infinite;}
 .sch-shiver{animation:sch-shiver-in .8s ease-out both, sch-idle-shiver 4.5s ease-in-out 1s infinite;}
 .sch-bounce{animation:sch-bounce-in .8s cubic-bezier(.3,1.5,.5,1) both, sch-idle-bounce 3.6s ease-in-out 1s infinite;}
 .sch-nod{animation:sch-nod-in .9s ease-out both, sch-idle-nod 4.2s ease-in-out 1s infinite;}
 .sch-nod-off{animation:sch-nod-off 1.6s ease-in-out both;}
-/* `still` skips the entrance, never the life. */
-.sch-still{animation:sch-breathe 3.2s ease-in-out infinite;}
+/* `still` skips the entrance; the parts carry the life. */
+.sch-still{animation:none;}
 @media (prefers-reduced-motion: reduce){
   .scholar, .scholar *{animation:none !important; transition:none !important;}
 }

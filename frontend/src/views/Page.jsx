@@ -380,16 +380,26 @@ export default function Page({ w }) {
         <>
           <div className="title-row">
             <h2>{current.title}</h2>
-            {/* The director's pick performs here: mood chosen by the same
-                call that wrote the page, realm as the fallback for pages
-                from before moods existed. */}
-            <Scholar
-              key={scholarKey}
-              mood={current.mood}
-              realm={current.realm}
-              size={54}
-              still={scholarRef.current.still}
-            />
+            {/* The plate slot is reserved whenever a plate could arrive, so
+                an image populating never shifts the content — it develops
+                into ground that was always there. The Scholar stands at its
+                corner, performing the mood the page call directed. */}
+            {signedIn && !isDemo() && (
+              <span className="plate-slot">
+                {plate && plate.title === current.title && (
+                  <Plate key={plate.key} plateKey={plate.key} />
+                )}
+                <span className="plate-scholar">
+                  <Scholar
+                    key={scholarKey}
+                    mood={current.mood}
+                    realm={current.realm}
+                    size={42}
+                    still={scholarRef.current.still}
+                  />
+                </span>
+              </span>
+            )}
             <Kebab
               buttonClass={'listen' + (read.speaking || shareState === 'copied' ? ' on' : '')}
               buttonTitle="Page actions"
@@ -420,9 +430,6 @@ export default function Page({ w }) {
               ]}
             />
           </div>
-          {plate && plate.title === current.title && (
-            <Plate key={plate.key} plateKey={plate.key} />
-          )}
           <LinkedBlurb
             text={current.blurb}
             terms={current.terms}

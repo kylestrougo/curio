@@ -955,25 +955,31 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .quiz-cell.miss{background:var(--bad);}
 
 /* ── Door plates ─────────────────────────────────────────────────────────
-   One engraving per door, lazily fetched and cached by the server. The
-   image arrives after the text, so it doesn't pop in — it *develops*, like
-   a print pulled from the press: a left-to-right ink wipe with a brief
-   contrast bloom that settles into the page. Absence renders nothing at
-   all; a door without a plate is simply yesterday's layout. */
-.plate{margin:12px 0 16px; border-radius:12px; overflow:hidden;}
+   One engraving per door: a small square vignette fixed at the right of
+   the title. The slot is reserved before the image exists, so a plate
+   populating never shifts the page — it develops into ground that was
+   always there, slowly, like a print coming up in the tray. The image is
+   drawn oversized and anchored top-left, which crops away the generator's
+   bottom-right watermark corner. Absence is just an empty slot. */
+.plate-slot{position:relative; flex:none; width:76px; height:76px;}
+.plate{position:absolute; inset:0; margin:0; border-radius:10px; overflow:hidden;}
 .plate img{
-  display:block; width:100%; aspect-ratio:10/7; object-fit:cover;
+  position:absolute; top:0; left:0; width:116%; height:116%;
+  object-fit:cover;
   /* Multiply melts the engraving's white paper into ours. */
   mix-blend-mode:multiply;
   filter:sepia(.25) contrast(1.03);
   opacity:0;
 }
-.plate.developed img{animation:plate-develop 1.6s ease-out forwards;}
+.plate.developed img{animation:plate-develop 4.5s ease-out forwards;}
 @keyframes plate-develop{
-  0%{opacity:0; clip-path:inset(0 100% 0 0); filter:sepia(.75) contrast(1.55) brightness(1.12);}
-  55%{opacity:1; clip-path:inset(0 0 0 0);}
+  0%{opacity:0; clip-path:inset(0 100% 0 0); filter:sepia(.85) contrast(1.5) brightness(1.15);}
+  20%{opacity:1;}
+  70%{clip-path:inset(0 0 0 0);}
   100%{opacity:1; clip-path:inset(0 0 0 0); filter:sepia(.25) contrast(1.03);}
 }
+/* The Scholar stands at the plate's corner, in front of the engraving. */
+.plate-scholar{position:absolute; left:-12px; bottom:-5px; z-index:1;}
 /* Lamplight: multiply over dark paper would swallow the image, so the plate
    sits on the page like an old print under a warm lamp instead. */
 :root[data-theme="lamplight"] .plate{border:1px solid var(--line);}
@@ -983,8 +989,9 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 }
 :root[data-theme="lamplight"] .plate.developed img{animation-name:plate-develop-lamp;}
 @keyframes plate-develop-lamp{
-  0%{opacity:0; clip-path:inset(0 100% 0 0); filter:sepia(.7) brightness(.95) contrast(1.4);}
-  55%{opacity:1; clip-path:inset(0 0 0 0);}
+  0%{opacity:0; clip-path:inset(0 100% 0 0); filter:sepia(.7) brightness(.95) contrast(1.35);}
+  20%{opacity:1;}
+  70%{clip-path:inset(0 0 0 0);}
   100%{opacity:1; clip-path:inset(0 0 0 0); filter:sepia(.45) brightness(.82) contrast(1.05);}
 }
 @media (prefers-reduced-motion: reduce){

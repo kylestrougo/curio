@@ -909,12 +909,26 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 
 .quiz-levels{display:flex; flex-wrap:wrap; gap:7px; margin-top:14px;}
 
-.quiz-missed{display:flex; flex-direction:column; gap:8px; margin-top:12px;}
-.quiz-door{text-align:left; cursor:pointer; font-family:inherit;
-  font-size:calc(15.5px * var(--fs, 1)); color:var(--ink);
+/* The end-card rundown: every question again, with its truth and context.
+   Each row is itself a door into the topic. */
+.quiz-rundown{display:flex; flex-direction:column; gap:10px; margin-top:12px;}
+.quiz-item{display:flex; gap:11px; align-items:flex-start; text-align:left;
+  cursor:pointer; font-family:inherit; color:var(--ink);
   background:var(--card); border:1px solid var(--line); border-radius:10px;
-  padding:10px 14px; transition:border-color .15s ease;}
-.quiz-door:hover{border-color:rgba(var(--brass-rgb),.55);}
+  padding:12px 14px; transition:border-color .15s ease;}
+.quiz-item:hover{border-color:rgba(var(--brass-rgb),.55);}
+.quiz-mark{flex:none; width:22px; height:22px; margin-top:1px; border-radius:50%;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-family:'Inter',sans-serif; font-size:13px; font-weight:600; color:var(--on-accent);}
+.quiz-mark.hit{background:var(--green);}
+.quiz-mark.miss{background:var(--bad);}
+.quiz-item-body{display:flex; flex-direction:column; gap:3px; min-width:0;}
+.quiz-item-topic{font-family:'Inter',sans-serif; font-size:calc(11.5px * var(--fs, 1));
+  font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--brass);}
+.quiz-item-q{font-size:calc(14px * var(--fs, 1)); color:var(--ink-soft); line-height:1.4;}
+.quiz-item-a{font-size:calc(15px * var(--fs, 1)); font-weight:600; line-height:1.4;}
+.quiz-item-why{font-size:calc(13.5px * var(--fs, 1)); color:var(--ink-soft);
+  font-style:italic; line-height:1.45;}
 
 /* multiple choice: one truth among the lies */
 .quiz-opts{display:flex; flex-direction:column; gap:9px; margin-top:16px;}

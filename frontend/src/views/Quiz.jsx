@@ -291,10 +291,10 @@ export default function Quiz({ w }) {
 
   const qs = deck.questions;
 
-  // ── the end card: score, share strip, misses become doors ──
+  // ── the end card: score, share strip, the full rundown ─────
   if (idx >= qs.length) {
     const right = qs.filter((q) => q.correct).length;
-    const missed = qs.filter((q) => q.answered && !q.correct);
+    const anyMiss = qs.some((q) => q.answered && !q.correct);
     const verdict =
       right === qs.length
         ? ' — a clean sweep.'
@@ -325,29 +325,37 @@ export default function Quiz({ w }) {
             {copied ? 'Copied' : 'Copy result'}
           </button>
         </div>
-        {missed.length > 0 && (
-          <>
-            <p className="sub" style={{ marginTop: 18 }}>
-              The ones that got away make the best doors:
-            </p>
-            <div className="quiz-missed">
-              {missed.map((q) => (
-                <button
-                  key={q.qnum}
-                  className="quiz-door"
-                  onClick={() => openPage(q.topic, 'topic', true)}
-                >
-                  {q.topic}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {missed.length === 0 && (
-          <p className="sub" style={{ marginTop: 18 }}>
-            Nothing slipped past you today. Tomorrow deals harder.
-          </p>
-        )}
+        <p className="sub" style={{ marginTop: 18 }}>
+          {anyMiss
+            ? 'The rundown — tap any of them to wander in:'
+            : 'Nothing slipped past you today. Every door still opens:'}
+        </p>
+        {/* The full rundown: every question in strip order, the truth it
+            held, the context, and the whole row is a door. */}
+        <div className="quiz-rundown">
+          {qs.map((q) => (
+            <button
+              key={q.qnum}
+              className="quiz-item"
+              onClick={() => openPage(q.topic, 'topic', true)}
+            >
+              <span className={'quiz-mark ' + (q.correct ? 'hit' : 'miss')} aria-hidden="true">
+                {q.correct ? '✓' : '✕'}
+              </span>
+              <span className="quiz-item-body">
+                <span className="quiz-item-topic">{q.topic}</span>
+                <span className="quiz-item-q">{q.question}</span>
+                <span className="quiz-item-a">
+                  {q.options ? q.options[q.answerIndex] : q.answer}
+                </span>
+                {q.why && <span className="quiz-item-why">{q.why}</span>}
+                {q.source === 'review' && q.pageTitle && (
+                  <span className="quiz-item-why">From your page “{q.pageTitle}”.</span>
+                )}
+              </span>
+            </button>
+          ))}
+        </div>
         <div className="btnrow" style={{ marginTop: 16 }}>
           <button className="btn ghost" onClick={() => goToCrumb(-1)}>
             Back to the doors

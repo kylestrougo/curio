@@ -19,11 +19,14 @@ import { useEffect, useRef, useState } from 'react';
 // What the director may pick (mirrors prompts.MOODS server-side).
 const MOODS = ['curious', 'awed', 'amused', 'eerie', 'puzzled', 'triumphant'];
 
-// Entrance movement per mood — the acting. CSS keyframes, any frame.
+// The movement menu (mirrors prompts.MOVES). The director may pick one
+// directly; MOOD_PLAY is the fallback when he only picked a mood (or for
+// pages from before moves existed).
+const MOVES = ['settle', 'peer', 'hop', 'shiver', 'bounce', 'nod'];
 const MOOD_PLAY = {
   curious: 'settle',
   awed: 'peer',
-  amused: 'settle',
+  amused: 'bounce',
   eerie: 'shiver',
   puzzled: 'peer',
   triumphant: 'hop',
@@ -97,7 +100,7 @@ function probeFrames(onKnown) {
 // `key` — the entrance animation runs once per mount by design.
 // `still` skips the entrance (a door revisited on back-nav shouldn't make
 // him perform again) but keeps the idle breathing.
-export default function Scholar({ mood, realm, event, size = 56, still = false }) {
+export default function Scholar({ mood, move, realm, event, size = 56, still = false }) {
   // Captured at mount: whether the entrance plays is decided when he steps
   // on stage, not re-litigated by later re-renders mid-performance. A new
   // door remounts him (callers key by page), so this re-captures then.
@@ -109,7 +112,9 @@ export default function Scholar({ mood, realm, event, size = 56, still = false }
   const resolved =
     (event && EVENT_FRAME[event]) ||
     (MOODS.includes(mood) ? mood : REALM_MOOD[realm] || 'curious');
-  const play = (event && EVENT_PLAY[event]) || MOOD_PLAY[resolved] || 'settle';
+  const play =
+    (event && EVENT_PLAY[event]) ||
+    (MOVES.includes(move) ? move : MOOD_PLAY[resolved] || 'settle');
 
   // The blink: only from 'curious' (the one pose the blink frame shares),
   // a brief mask swap on a jittered timer so idling reads as alive, never
@@ -153,6 +158,7 @@ export default function Scholar({ mood, realm, event, size = 56, still = false }
       alt=""
       aria-hidden="true"
       data-mood={resolved}
+      data-move={play}
       data-event={event || undefined}
       style={{ width: size, height: size }}
     />

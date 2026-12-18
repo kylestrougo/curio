@@ -38,7 +38,7 @@ def cache_key(label: str, kind: str) -> str:
 def get_page(label: str, kind: str) -> dict | None:
     """The cached page for this tap, or None. Counts the hit, best-effort."""
     row = query(
-        "SELECT label, kind, title, blurb, buttons_json, terms_json, realm, mood "
+        "SELECT label, kind, title, blurb, buttons_json, terms_json, realm, mood, move "
         "FROM page_cache WHERE cache_key = ?",
         (cache_key(label, kind),),
         one=True,
@@ -71,6 +71,7 @@ def get_page(label: str, kind: str) -> dict | None:
         "terms": terms,
         "realm": row["realm"],
         "mood": row["mood"],
+        "move": row["move"],
     }
 
 
@@ -84,15 +85,16 @@ def store_page(
     model: str | None = None,
     realm: str | None = None,
     mood: str | None = None,
+    move: str | None = None,
 ) -> None:
     execute(
-        "INSERT INTO page_cache (cache_key, label, kind, title, blurb, buttons_json, terms_json, model, realm, mood) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+        "INSERT INTO page_cache (cache_key, label, kind, title, blurb, buttons_json, terms_json, model, realm, mood, move) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(cache_key) DO UPDATE SET "
         "title = excluded.title, blurb = excluded.blurb, "
         "buttons_json = excluded.buttons_json, terms_json = excluded.terms_json, "
         "model = excluded.model, realm = excluded.realm, mood = excluded.mood, "
-        "created_at = datetime('now')",
+        "move = excluded.move, created_at = datetime('now')",
         (
             cache_key(label, kind),
             label.strip(),
@@ -104,6 +106,7 @@ def store_page(
             model,
             realm,
             mood,
+            move,
         ),
     )
 

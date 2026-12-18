@@ -1056,3 +1056,19 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 /* Where he sits: a right-floated perch the prose wraps around. */
 .mascot-perch{float:right; margin:-2px 0 8px 12px;}
 .quiz-reveal .mascot-perch{margin:0 0 4px 10px;}
+/* Two cartoon-energy movements for the director's menu. */
+@keyframes sch-bounce-in{
+  0%{opacity:0; transform:translateY(5px) scale(.92);}
+  35%{opacity:.92; transform:translateY(-6px) scale(1.04);}
+  55%{transform:translateY(2px) scale(.98);}
+  75%{transform:translateY(-2.5px) scale(1.01);}
+  100%{opacity:.92; transform:translateY(0) scale(1);}
+}
+@keyframes sch-nod-in{
+  0%{opacity:0; transform:rotate(0);}
+  30%{opacity:.92; transform:rotate(5deg);}
+  60%{transform:rotate(-2deg);}
+  100%{opacity:.92; transform:rotate(0);}
+}
+.sch-bounce{animation:sch-bounce-in .8s cubic-bezier(.3,1.5,.5,1) both, sch-breathe 4.5s ease-in-out .8s infinite;}
+.sch-nod{animation:sch-nod-in .9s ease-out both, sch-breathe 4.5s ease-in-out .9s infinite;}

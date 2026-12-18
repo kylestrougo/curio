@@ -24,6 +24,12 @@ _REALM_CHOICES = "|".join(f'"{r}"' for r in REALMS)
 MOODS = ("curious", "awed", "amused", "eerie", "puzzled", "triumphant")
 _MOOD_CHOICES = "|".join(f'"{m}"' for m in MOODS)
 
+# The movement menu: how the mascot enters the page. Same contract as the
+# moods — the model only selects, the acting itself is fixed CSS, so an
+# adventurous pick can look odd but never be wrong.
+MOVES = ("settle", "peer", "hop", "shiver", "bounce", "nod")
+_MOVE_CHOICES = "|".join(f'"{m}"' for m in MOVES)
+
 # The ids alone are too vague to file the whole of human curiosity ("mind"?
 # "society"?), so both taggers also get each realm's scope. Built from the one
 # gloss dict in realms.py for the same no-drift reason as _REALM_CHOICES.
@@ -134,9 +140,13 @@ def page_shape(blurb_spec: str = _BLURB_SPEC) -> str:
         # extra field, never an extra call. The server validates it; anything
         # off-list is dropped and the page waits for the nightly backfill.
         f'"realm": {_REALM_CHOICES} — the realm of knowledge this page belongs to, '
-        # The mood rides in the same breath as the page, like realm: one more
-        # field, never an extra call.
-        f'"mood": {_MOOD_CHOICES} — the feeling this subject should put on a reader\'s face}}. '
+        # The mood and move ride in the same breath as the page, like realm:
+        # two more fields, never an extra call. They direct the little
+        # scholar mascot who presents each page.
+        f'"mood": {_MOOD_CHOICES} — the feeling this subject should put on a reader\'s face, '
+        f'"move": {_MOVE_CHOICES} — how the page\'s little scholar mascot should enter: '
+        'match the subject\'s energy (hop or bounce for joyful, shiver for eerie, '
+        'peer for mysterious, nod for solemn, settle for calm)}. '
         f"The realms are: {_REALM_MENU}. "
         "Return exactly 5 buttons that are a lively mix of surprising facts, provocative open questions, "
         "and adjacent topics worth wandering into — every one of them growing out of this page's own "

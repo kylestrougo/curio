@@ -355,6 +355,12 @@ export default function Page({ w }) {
           // The blurb is arriving — show it under the provisional title.
           // Buttons appear when the full page lands.
           <div className="page-skeleton">
+            {/* He reads along as the words funnel in — still (no entrance;
+                the performance waits for the landed page's directed mood),
+                breathing, blinking over the growing text. */}
+            <span className="mascot-perch">
+              <Scholar size={48} mood="curious" still />
+            </span>
             {pendingDoor && (
               <h2 className="ghost-title">
                 {pendingDoor.surprise ? 'Somewhere unexpected…' : pendingDoor.label}
@@ -395,6 +401,7 @@ export default function Page({ w }) {
                   <Scholar
                     key={scholarKey}
                     mood={current.mood}
+                    move={current.move}
                     realm={current.realm}
                     size={42}
                     still={scholarRef.current.still}
@@ -407,6 +414,7 @@ export default function Page({ w }) {
               <Scholar
                 key={scholarKey}
                 mood={current.mood}
+                move={current.move}
                 realm={current.realm}
                 size={54}
                 still={scholarRef.current.still}

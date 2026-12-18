@@ -25,11 +25,17 @@ bp = Blueprint("api", __name__, url_prefix="/api")
 
 VALID_KINDS = {"fact", "question", "topic"}
 VALID_MOODS = frozenset(prompts.MOODS)
+VALID_MOVES = frozenset(prompts.MOVES)
 
 
 def valid_mood(value) -> str | None:
     """The mascot director's pick, or None for anything off-menu."""
     return value if isinstance(value, str) and value in VALID_MOODS else None
+
+
+def valid_move(value) -> str | None:
+    """The director's entrance pick — same contract as valid_mood."""
+    return value if isinstance(value, str) and value in VALID_MOVES else None
 
 
 
@@ -394,14 +400,25 @@ def page():
     terms = _normalise_terms(parsed.get("terms"), blurb, title)
     realm = valid_realm(parsed.get("realm"))
     mood = valid_mood(parsed.get("mood"))
+    move = valid_move(parsed.get("move"))
     if not surprise:
         # Cached pages ignore the path context ("do not repeat recent steps"),
         # so a hit's buttons may point somewhere already visited. Accepted:
         # the page for a label is coherent from any approach, and keying on
         # path would gut the hit rate this exists for.
-        pagecache.store_page(label, kind, title, blurb, buttons, terms, realm=realm, mood=mood)
+        pagecache.store_page(
+            label, kind, title, blurb, buttons, terms, realm=realm, mood=mood, move=move
+        )
     return jsonify(
-        {"title": title, "blurb": blurb, "buttons": buttons, "terms": terms, "realm": realm, "mood": mood}
+        {
+            "title": title,
+            "blurb": blurb,
+            "buttons": buttons,
+            "terms": terms,
+            "realm": realm,
+            "mood": mood,
+            "move": move,
+        }
     )
 
 
@@ -792,12 +809,16 @@ def page_stream():
         terms = _normalise_terms(parsed.get("terms"), blurb, title)
         realm = valid_realm(parsed.get("realm"))
         mood = valid_mood(parsed.get("mood"))
+        move = valid_move(parsed.get("move"))
         if not surprise:
-            pagecache.store_page(label, kind, title, blurb, buttons, terms, realm=realm, mood=mood)
-        yield (
-            "event: done\n"
-            f"data: {json.dumps({'title': title, 'blurb': blurb, 'buttons': buttons, 'terms': terms, 'realm': realm, 'mood': mood})}\n\n"
-        )
+            pagecache.store_page(
+                label, kind, title, blurb, buttons, terms, realm=realm, mood=mood, move=move
+            )
+        done_payload = {
+            "title": title, "blurb": blurb, "buttons": buttons, "terms": terms,
+            "realm": realm, "mood": mood, "move": move,
+        }
+        yield f"event: done\ndata: {json.dumps(done_payload)}\n\n"
 
     return Response(
         stream_with_context(events()),

@@ -96,6 +96,12 @@ class Config:
     DAILY_CAP_ANON_IP = _int("CURIO_DAILY_CAP_ANON_IP", 40)
     SIGNUP_CAP_IP = _int("CURIO_SIGNUP_CAP_IP", 5)
 
+    # ── Door plates (free image API, separate from the OpenRouter quota) ─
+    PLATES_ENABLED = _bool("CURIO_PLATES", True)
+    # Global (not per-user) cap on new plate fetches per UTC day: the thing
+    # being protected is the free image endpoint itself, not user fairness.
+    PLATES_DAILY_CAP = _int("CURIO_PLATES_DAILY_CAP", 80)
+
     # ── Email (Gmail SMTP + app password, per handoff decision #2) ──────
     SMTP_HOST = os.environ.get("CURIO_SMTP_HOST", "smtp.gmail.com")
     SMTP_PORT = _int("CURIO_SMTP_PORT", 587)

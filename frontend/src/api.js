@@ -297,6 +297,20 @@ export function getWiki(topic) {
   return request('/api/wiki?topic=' + encodeURIComponent(topic));
 }
 
+// ── Door plates (free image API, fetched and cached server-side) ──
+
+// Ask the server to have an engraving for this title, fetching it if needed.
+// Slow by design (the free endpoint is rate-spaced), so callers fire it in
+// the background and render only on 'ok'.
+// → { key, status: 'ok'|'retry'|'failed'|'later' }
+export function requestPlate(title) {
+  return request('/api/plate', { method: 'POST', body: { title } });
+}
+
+export function plateUrl(key) {
+  return '/api/plate/' + key;
+}
+
 // ── Daily quiz (signed-in only) ──────────────────────────────
 
 // Peek: → { day, questions: [...]|null, streak, level? } — null questions

@@ -6,7 +6,8 @@ import Loading from '../components/Loading.jsx';
 import StagedLoading from '../components/StagedLoading.jsx';
 import { useReadAloud, SpeakerIcon } from '../components/ReadAloud.jsx';
 import Kebab from '../components/Kebab.jsx';
-import { getWiki } from '../api.js';
+import { getWiki, requestPlate, plateUrl } from '../api.js';
+import Scholar from '../components/Scholar.jsx';
 import { LENS_LABELS } from '../hooks/useWander.js';
 import { isDemo } from '../demo/demoMode.js';
 
@@ -28,6 +29,58 @@ function useWikiFootnote(title) {
     };
   }, [title]);
   return wiki;
+}
+
+// The door's plate: an engraving fetched lazily by the server from a free
+// image API and cached there forever. Session memory of what's settled —
+// 'no' for failed/deferred titles, the key for ready ones — so back-nav
+// renders instantly and a hopeless title isn't re-asked every visit.
+// 'retry' is deliberately not remembered: the next visit gets another go.
+const platesSettled = new Map();
+
+// Doors the Scholar has already performed his entrance on, so back-nav gets
+// the breathing idle rather than the whole act again. Session-scoped.
+const scholarSeen = new Set();
+
+function usePlate(title, enabled) {
+  const [plate, setPlate] = useState(null);
+  useEffect(() => {
+    setPlate(null);
+    if (!title || !enabled || isDemo()) return undefined;
+    const known = platesSettled.get(title);
+    if (known) {
+      if (known !== 'no') setPlate({ title, key: known });
+      return undefined;
+    }
+    let stale = false;
+    requestPlate(title)
+      .then((res) => {
+        if (!res) return;
+        if (res.status === 'ok' && res.key) {
+          platesSettled.set(title, res.key);
+          if (!stale) setPlate({ title, key: res.key });
+        } else if (res.status === 'failed' || res.status === 'later') {
+          platesSettled.set(title, 'no');
+        }
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [title, enabled]);
+  return plate;
+}
+
+// Its own component so each new plate carries its own developed flag — a
+// remount (keyed on the plate key) re-plays the ink reveal, a re-render of
+// the page around it doesn't.
+function Plate({ plateKey }) {
+  const [developed, setDeveloped] = useState(false);
+  return (
+    <figure className={'plate' + (developed ? ' developed' : '')} aria-hidden="true">
+      <img src={plateUrl(plateKey)} alt="" onLoad={() => setDeveloped(true)} />
+    </figure>
+  );
 }
 
 function ShuffleIcon() {
@@ -256,6 +309,16 @@ export default function Page({ w }) {
   } = w;
 
   const wiki = useWikiFootnote(current && !loading ? current.title : '');
+  const plate = usePlate(current && !loading ? current.title : '', signedIn);
+
+  // Whether the Scholar has already performed on this door — decided once
+  // per door (ref-guarded against re-renders) so revisits get stillness.
+  const scholarKey = current ? current.nodeId ?? current.title : null;
+  const scholarRef = useRef({ key: undefined, still: false });
+  if (scholarRef.current.key !== scholarKey) {
+    scholarRef.current = { key: scholarKey, still: scholarSeen.has(scholarKey) };
+    if (scholarKey != null) scholarSeen.add(scholarKey);
+  }
 
   const read = useReadAloud({
     title: current ? current.title : '',
@@ -307,6 +370,16 @@ export default function Page({ w }) {
         <>
           <div className="title-row">
             <h2>{current.title}</h2>
+            {/* The director's pick performs here: mood chosen by the same
+                call that wrote the page, realm as the fallback for pages
+                from before moods existed. */}
+            <Scholar
+              key={scholarKey}
+              mood={current.mood}
+              realm={current.realm}
+              size={54}
+              still={scholarRef.current.still}
+            />
             <Kebab
               buttonClass={'listen' + (read.speaking || shareState === 'copied' ? ' on' : '')}
               buttonTitle="Page actions"
@@ -337,6 +410,9 @@ export default function Page({ w }) {
               ]}
             />
           </div>
+          {plate && plate.title === current.title && (
+            <Plate key={plate.key} plateKey={plate.key} />
+          )}
           <LinkedBlurb
             text={current.blurb}
             terms={current.terms}

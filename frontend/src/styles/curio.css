@@ -953,3 +953,98 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .quiz-cell{width:26px; height:26px; border-radius:6px; background:rgba(var(--ink-rgb),.12);}
 .quiz-cell.hit{background:var(--green);}
 .quiz-cell.miss{background:var(--bad);}
+
+/* ── Door plates ─────────────────────────────────────────────────────────
+   One engraving per door, lazily fetched and cached by the server. The
+   image arrives after the text, so it doesn't pop in — it *develops*, like
+   a print pulled from the press: a left-to-right ink wipe with a brief
+   contrast bloom that settles into the page. Absence renders nothing at
+   all; a door without a plate is simply yesterday's layout. */
+.plate{margin:12px 0 16px; border-radius:12px; overflow:hidden;}
+.plate img{
+  display:block; width:100%; aspect-ratio:10/7; object-fit:cover;
+  /* Multiply melts the engraving's white paper into ours. */
+  mix-blend-mode:multiply;
+  filter:sepia(.25) contrast(1.03);
+  opacity:0;
+}
+.plate.developed img{animation:plate-develop 1.6s ease-out forwards;}
+@keyframes plate-develop{
+  0%{opacity:0; clip-path:inset(0 100% 0 0); filter:sepia(.75) contrast(1.55) brightness(1.12);}
+  55%{opacity:1; clip-path:inset(0 0 0 0);}
+  100%{opacity:1; clip-path:inset(0 0 0 0); filter:sepia(.25) contrast(1.03);}
+}
+/* Lamplight: multiply over dark paper would swallow the image, so the plate
+   sits on the page like an old print under a warm lamp instead. */
+:root[data-theme="lamplight"] .plate{border:1px solid var(--line);}
+:root[data-theme="lamplight"] .plate img{
+  mix-blend-mode:normal;
+  filter:sepia(.45) brightness(.82) contrast(1.05);
+}
+:root[data-theme="lamplight"] .plate.developed img{animation-name:plate-develop-lamp;}
+@keyframes plate-develop-lamp{
+  0%{opacity:0; clip-path:inset(0 100% 0 0); filter:sepia(.7) brightness(.95) contrast(1.4);}
+  55%{opacity:1; clip-path:inset(0 0 0 0);}
+  100%{opacity:1; clip-path:inset(0 0 0 0); filter:sepia(.45) brightness(.82) contrast(1.05);}
+}
+@media (prefers-reduced-motion: reduce){
+  .plate.developed img{animation:none; opacity:1;}
+}
+
+/* ── The Scholar ─────────────────────────────────────────────────────────
+   The mascot puppet. Frames (public/mascot/*.png) carry expression; these
+   keyframes carry all motion, so any movement plays over any frame. He is
+   drawn as a mask filled with --ink, so both themes ink him correctly.
+   Every movement settles into sch-breathe — stillness, almost: he must
+   never compete with reading. */
+.scholar{
+  display:inline-block; flex:none;
+  background:var(--ink);
+  -webkit-mask-size:contain; mask-size:contain;
+  -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+  -webkit-mask-position:center bottom; mask-position:center bottom;
+  opacity:.92;
+}
+@keyframes sch-breathe{
+  0%,100%{transform:translateY(0) scaleY(1);}
+  50%{transform:translateY(0.6px) scaleY(.985);}
+}
+@keyframes sch-settle-in{
+  from{opacity:0; transform:translateY(4px);}
+  to{opacity:.92; transform:translateY(0);}
+}
+@keyframes sch-peer-in{
+  0%{opacity:0; transform:translateX(6px) rotate(3deg);}
+  60%{opacity:.92; transform:translateX(-2px) rotate(-2.5deg);}
+  100%{opacity:.92; transform:none;}
+}
+@keyframes sch-hop-in{
+  0%{opacity:0; transform:translateY(6px);}
+  45%{opacity:.92; transform:translateY(-7px);}
+  70%{transform:translateY(1.5px);}
+  100%{opacity:.92; transform:translateY(0);}
+}
+@keyframes sch-shiver-in{
+  0%{opacity:0; transform:translateX(0);}
+  30%{opacity:.92; transform:translateX(-2.5px) rotate(-1.5deg);}
+  45%{transform:translateX(2.5px) rotate(1.5deg);}
+  60%{transform:translateX(-1.5px);}
+  75%{transform:translateX(1.5px);}
+  100%{opacity:.92; transform:none;}
+}
+@keyframes sch-nod-off{
+  0%{transform:rotate(0);}
+  100%{transform:rotate(4deg) translateY(1.5px);}
+}
+.sch-settle{animation:sch-settle-in .45s ease-out both, sch-breathe 4.5s ease-in-out .45s infinite;}
+.sch-peer{animation:sch-peer-in .7s ease-out both, sch-breathe 4.5s ease-in-out .7s infinite;}
+.sch-hop{animation:sch-hop-in .6s cubic-bezier(.3,1.4,.5,1) both, sch-breathe 4.5s ease-in-out .6s infinite;}
+.sch-shiver{animation:sch-shiver-in .8s ease-out both, sch-breathe 4.5s ease-in-out .8s infinite;}
+.sch-nod-off{animation:sch-nod-off 1.6s ease-in-out both;}
+@media (prefers-reduced-motion: reduce){
+  .scholar{animation:none !important;}
+}
+.sch-still{animation:sch-breathe 4.5s ease-in-out infinite;}
+/* Where he sits: a right-floated perch the prose wraps around. */
+.mascot-perch{float:right; margin:-2px 0 8px 12px;}
+.quiz-reveal .mascot-perch{margin:0 0 4px 10px;}

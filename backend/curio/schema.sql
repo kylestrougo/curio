@@ -180,3 +180,14 @@ CREATE TABLE IF NOT EXISTS wiki_cache (
     thumb_url  TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Door plates: one engraving per door title, fetched from a free image API
+-- (see plates.py) and kept on disk forever. The row is bookkeeping — attempts
+-- and status drive the three-strike retry policy — the .jpg file is truth.
+CREATE TABLE IF NOT EXISTS plates (
+    key        TEXT PRIMARY KEY,                -- sha1 of the normalized title
+    title      TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'pending', -- pending | ok | failed
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

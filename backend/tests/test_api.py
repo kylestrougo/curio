@@ -278,6 +278,46 @@ class TestGeneration:
         body = client.post("/api/page", json={"label": "y", "kind": "topic"}).get_json()
         assert body["terms"] == []
 
+    def test_page_mood_rides_along_and_survives_the_cache(self, client, monkeypatch):
+        """The mascot director's pick: one extra field on the same call, kept
+        by the page cache like realm."""
+        import json as _json
+        payload = {
+            "title": "Tides",
+            "blurb": "Pulled by the moon.",
+            "buttons": [{"label": f"d{i}", "type": "fact"} for i in range(5)],
+            "mood": "awed",
+        }
+        monkeypatch.setattr(llm, "_post", lambda *a, **k: _json.dumps(payload))
+        body = client.post("/api/page", json={"label": "tides", "kind": "topic"}).get_json()
+        assert body["mood"] == "awed"
+        # Break generation: the second ask must be a cache hit, mood intact.
+        monkeypatch.setattr(llm, "_post", lambda *a, **k: (_ for _ in ()).throw(AssertionError("refetched")))
+        again = client.post("/api/page", json={"label": "tides", "kind": "topic"}).get_json()
+        assert again["mood"] == "awed"
+
+    def test_page_mood_off_menu_is_dropped(self, client, monkeypatch):
+        """The director only ever selects from the menu — an invented mood
+        (or a hallucinated essay in the field) becomes None, and the client
+        falls back by realm."""
+        import json as _json
+        payload = {
+            "title": "A title",
+            "blurb": "A blurb.",
+            "buttons": [{"label": f"d{i}", "type": "fact"} for i in range(5)],
+            "mood": "smug",
+        }
+        monkeypatch.setattr(llm, "_post", lambda *a, **k: _json.dumps(payload))
+        body = client.post("/api/page", json={"label": "z", "kind": "topic"}).get_json()
+        assert body["mood"] is None
+
+    def test_page_prompt_offers_the_mood_menu(self):
+        from curio import prompts
+        system, _ = prompts.page("tides", "topic", [], False, [])
+        assert '"mood"' in system
+        for mood in prompts.MOODS:
+            assert mood in system
+
     def test_more_passes_term_markers_through_untouched(self, client, monkeypatch):
         """[[term]] markers in deeper prose are the client's contract — the
         server must never strip or mangle them."""

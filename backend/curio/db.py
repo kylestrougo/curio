@@ -75,6 +75,9 @@ def init_db() -> None:
     # The region inside a realm — the atlas's granular layer. NULL means
     # unfiled: the nightly backfill assigns it (and derives the realm).
     _ensure_column(db, "pages", "region", "TEXT")
+    # The mascot director's mood pick (see prompts.MOODS). NULL means the
+    # client falls back to a realm-derived mood; nothing backfills it.
+    _ensure_column(db, "page_cache", "mood", "TEXT")
     # One-time data migrations, each behind a claimed flag (see _once).
     if _once(db, "migrated:realms_v2"):
         # The realm vocabulary changed (universe/nature/technology/mind/

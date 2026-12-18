@@ -152,12 +152,13 @@ FRESH_QUESTIONS = [
         "answer": f"Because of mechanism {i}, in short.",
         "lies": LIES,
         "why": "A satisfying bit of context.",
+        "bonus": "A deeper story as the prize for answering right.",
     }
     for i in range(8)
 ]
 
 
-def _stub_quiz_llm(monkeypatch, review_answers=None, calls=None):
+def _stub_quiz_llm(monkeypatch, review_answers=None, review_bonus=None, calls=None):
     """Answer review prompts by echoing each page's own source text as the
     true option (so the grounding check passes or fails exactly as the test
     dictates), and fresh prompts with a canned list."""
@@ -175,9 +176,13 @@ def _stub_quiz_llm(monkeypatch, review_answers=None, calls=None):
                 if answer is None:
                     # Default: quote the source line back — always grounded.
                     answer = line.split("—", 1)[-1].strip()[:200]
+                bonus = (review_bonus or {}).get(pid)
+                if bonus is None:
+                    # Default: also quoted from the source — always grounded.
+                    bonus = line.split("—", 1)[-1].strip()[:150]
                 questions.append({
                     "id": pid, "question": f"What did page {pid} say?",
-                    "answer": answer, "lies": LIES,
+                    "answer": answer, "lies": LIES, "bonus": bonus,
                 })
             return json.dumps({"questions": questions})
         return json.dumps({"questions": FRESH_QUESTIONS})
@@ -226,6 +231,8 @@ class TestQuizEndpoints:
         assert all(len(q["options"]) == 4 for q in qs)
         assert all(q["options"][q["answerIndex"]].startswith("Because of mechanism") for q in qs)
         assert any(q["answerIndex"] != 0 for q in qs)
+        # The right-answer prize rides along on every fresh question.
+        assert all(q["bonus"] for q in qs)
         assert len(calls) == 1  # no pages, no review call
 
         # Dealt once: the second ask replays the cached deck, no generation.
@@ -257,7 +264,24 @@ class TestQuizEndpoints:
         assert review[0]["topic"] == "The Maillard reaction"
         assert len(review[0]["options"]) == 4
         assert "amino acids" in review[0]["options"][review[0]["answerIndex"]]
+        assert review[0]["bonus"]  # quoted from the source → kept
         assert len(qs) == quiz.DECK_SIZE
+
+    def test_ungrounded_review_bonus_dropped_question_kept(self, signed_in, monkeypatch):
+        w = signed_in.post("/api/wanders", json={}).get_json()["id"]
+        pid = _add_page(
+            signed_in, w, 1, "The Maillard reaction",
+            "Browning food is a cascade of reactions between amino acids and sugars above 140 °C.",
+        )
+        _stub_quiz_llm(
+            monkeypatch,
+            review_bonus={pid: "Napoleon reportedly loved browned onions at Austerlitz."},
+        )
+        qs = signed_in.post("/api/quiz/today", json={}).get_json()["questions"]
+        review = [q for q in qs if q["source"] == "review"]
+        # An invented garnish is cut; the verified question still serves.
+        assert [q["pageId"] for q in review] == [pid]
+        assert review[0]["bonus"] is None
 
     def test_grade_merge_regrade_and_streak(self, signed_in, monkeypatch):
         _stub_quiz_llm(monkeypatch)

@@ -944,6 +944,9 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   color:var(--bad); text-decoration:line-through;}
 .quiz-react{margin:0; font-size:calc(15.5px * var(--fs, 1)); font-weight:600;}
 .quiz-react + .quiz-why{margin-top:6px;}
+/* the right-answer prize: a deeper line under a hairline rule */
+.quiz-bonus{margin:9px 0 0; padding-top:8px; border-top:1px solid rgba(var(--brass-rgb),.3);
+  font-size:calc(14.5px * var(--fs, 1)); line-height:1.55;}
 
 /* the shareable strip on the end card */
 .quiz-strip{display:flex; gap:5px; margin-top:12px;}

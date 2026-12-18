@@ -349,6 +349,7 @@ export default function Quiz({ w }) {
                   {q.options ? q.options[q.answerIndex] : q.answer}
                 </span>
                 {q.why && <span className="quiz-item-why">{q.why}</span>}
+                {q.correct && q.bonus && <span className="quiz-item-why">{q.bonus}</span>}
                 {q.source === 'review' && q.pageTitle && (
                   <span className="quiz-item-why">From your page “{q.pageTitle}”.</span>
                 )}
@@ -449,11 +450,20 @@ export default function Quiz({ w }) {
       </div>
       {picked !== null && (
         <>
+          {/* The payout is asymmetric on purpose: a right answer earns the
+              context and a deeper bonus line right here; a wrong one gets
+              only Curio's reaction — the full story waits in the rundown,
+              where the topic is a door. */}
           <div className="quiz-reveal">
             <p className="quiz-react">{reaction}</p>
-            {q.why && <p className="quiz-why">{q.why}</p>}
-            {q.source === 'review' && q.pageTitle && (
-              <p className="quiz-why">From your page “{q.pageTitle}”.</p>
+            {picked === q.answerIndex && (
+              <>
+                {q.why && <p className="quiz-why">{q.why}</p>}
+                {q.bonus && <p className="quiz-bonus">{q.bonus}</p>}
+                {q.source === 'review' && q.pageTitle && (
+                  <p className="quiz-why">From your page “{q.pageTitle}”.</p>
+                )}
+              </>
             )}
           </div>
           <div className="btnrow" style={{ marginTop: 14 }}>

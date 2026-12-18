@@ -557,10 +557,12 @@ def quiz_review(items: list[tuple[int, str, str]], level: int) -> tuple[str, str
         "most memorable specific in the text: the mechanism, the person, the number, the "
         "twist — never what a page is 'about'. The three lies are yours to invent: false "
         f"by design, pitched {spec} "
+        "The bonus is a prize for answering right: one further detail lifted ONLY from the "
+        "given text — never from outside it — and never the answer restated. "
         + _JSON_RULE
         + '{"questions":[{"id": the page id given, "question": "one clear question", '
         + _MC_SHAPE
-        + "}]}"
+        + ', "bonus": "one more detail drawn only from the given text"}]}'
     )
     lines = "\n".join(f'{pid}: "{title}" — {text}' for pid, title, text in items)
     return system, f"Pages:\n{lines}\nWrite one question per page."
@@ -590,7 +592,9 @@ def quiz_fresh(realms: list[str], level: int, count: int, exclude: list[str]) ->
         + '{"questions":[{"realm": the given realm id, "topic": the subject in 2-6 plain words, '
         '"question": "one clear question", '
         + _MC_SHAPE
-        + ', "why": "one sentence of context that makes the true answer satisfying"}]}'
+        + ', "why": "one sentence of context that makes the true answer satisfying", '
+        '"bonus": "1-2 sentences that go one level deeper than the why — a story, mechanism, '
+        'or vivid detail, the prize for answering right, never a repeat"}]}'
     )
     lines = "\n".join(
         f"{i + 1}. [realm: {rid}] {REALM_GLOSS[rid]}" for i, rid in enumerate(realms)

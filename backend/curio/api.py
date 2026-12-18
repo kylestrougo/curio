@@ -943,7 +943,7 @@ def quiz_deal():
                 if pid in by_id and question and answer:
                     out.append({
                         "pid": pid, "question": question, "answer": answer,
-                        "lies": q.get("lies"),
+                        "lies": q.get("lies"), "bonus": _clean_text(q.get("bonus"), 400),
                     })
             return out
 
@@ -963,12 +963,19 @@ def quiz_deal():
                 if not mc:
                     continue
                 options, answer_index = mc
+                # The right-answer bonus holds to the same contract as the
+                # answer: it must live in the source text, or it isn't shown.
+                # A dropped bonus keeps its question — it's a garnish.
+                bonus = q["bonus"]
+                if bonus and not quiz.answer_grounded(bonus, sources[q["pid"]] + " " + page["title"]):
+                    bonus = None
                 questions.append({
                     "source": "review",
                     "question": q["question"],
                     "options": options,
                     "answerIndex": answer_index,
                     "why": None,
+                    "bonus": bonus or None,
                     "topic": page["title"],
                     "pageId": page["id"],
                     "pageTitle": page["title"],
@@ -1033,6 +1040,7 @@ def quiz_deal():
                         "options": options,
                         "answerIndex": answer_index,
                         "why": _clean_text(q.get("why"), 300) or None,
+                        "bonus": _clean_text(q.get("bonus"), 400) or None,
                         "topic": topic,
                         "pageId": None,
                         "pageTitle": None,

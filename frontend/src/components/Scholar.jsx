@@ -210,7 +210,9 @@ export default function Scholar({ mood, move, realm, event, size = 56, still = f
       <path d="M128 153 l-7 5 M138 155 l-7 5" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
       <path d="M82 112 q18 10 36 0 l-3 36 q-15 5 -30 0 z" fill={INK} />
 
-      {/* ── head: dome, wild tufts, pencil behind the ear, big lenses ── */}
+      {/* ── head: dome, wild tufts, pencil behind the ear, big lenses.
+             Grouped so it sways gently on his neck (sch-head in CSS). ── */}
+      <g className="sch-head">
       <circle cx="100" cy="64" r="54" fill={CREAM} stroke={INK} strokeWidth="4" />
       <path
         d="M50 42 q-14 -10 -22 2 q8 0 8 7 q-10 0 -8 10 q7 -3 9 3 q-9 5 -3 13 q6 -5 9 1 q-7 7 1 13 q5 -6 9 -1 l4 -8 q-8 -14 -7 -40 z"
@@ -230,21 +232,25 @@ export default function Scholar({ mood, move, realm, event, size = 56, still = f
       <circle cx="126" cy="60" r="26" fill="#FFFFFF" stroke={INK} strokeWidth="5" />
       <path d="M98 56 q2 -3 4 0" stroke={INK} strokeWidth="4" fill="none" />
 
-      {/* ── eyes: travelling pupils, or lids when shut ── */}
-      {!eyesShut &&
-        face.pupils.map(([x, y, r], i) => (
-          <circle
-            key={i}
-            cx="0"
-            cy="0"
-            r="1"
-            fill={INK}
-            style={{
-              transform: `translate(${x}px, ${y}px) scale(${r})`,
-              transition: 'transform .4s ease',
-            }}
-          />
-        ))}
+      {/* ── eyes: travelling pupils (scanning the page while curious),
+             or lids when shut ── */}
+      {!eyesShut && (
+        <g className={resolved === 'curious' ? 'sch-read' : undefined}>
+          {face.pupils.map(([x, y, r], i) => (
+            <circle
+              key={i}
+              cx="0"
+              cy="0"
+              r="1"
+              fill={INK}
+              style={{
+                transform: `translate(${x}px, ${y}px) scale(${r})`,
+                transition: 'transform .4s ease',
+              }}
+            />
+          ))}
+        </g>
+      )}
       {eyesShut && (
         <path d={lids} stroke={INK} strokeWidth="5" fill="none" strokeLinecap="round" />
       )}
@@ -266,6 +272,7 @@ export default function Scholar({ mood, move, realm, event, size = 56, still = f
           strokeLinejoin="round"
         />
       )}
+      </g>
 
       {/* ── the big green book, held up into his face ── */}
       <path d="M100 100 Q70 76 46 83 L46 93 Q72 88 100 112 Z" fill={PAGE} stroke={INK} strokeWidth="3" strokeLinejoin="round" />

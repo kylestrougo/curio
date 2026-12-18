@@ -1,6 +1,0 @@
-style-A.jpg ok 55565
-style-B.jpg failed 0
-style-C.jpg ok 49295
-style-D.jpg failed 0
-style-E.jpg ok 35554
-style-F.jpg ok 35973

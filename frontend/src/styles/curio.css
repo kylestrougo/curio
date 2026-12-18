@@ -999,20 +999,13 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 }
 
 /* ── The Scholar ─────────────────────────────────────────────────────────
-   The mascot puppet. Frames (public/mascot/*.png) carry expression; these
-   keyframes carry all motion, so any movement plays over any frame. He is
-   drawn as a mask filled with --ink, so both themes ink him correctly.
-   Every movement settles into sch-breathe — stillness, almost: he must
-   never compete with reading. */
-.scholar{
-  display:inline-block; flex:none;
-  border-radius:50%;
-  border:1.5px solid rgba(var(--brass-rgb),.5);
-  box-shadow:0 1px 4px rgba(var(--shadow-rgb,0,0,0),.18);
-  object-fit:cover;
-  opacity:.92;
-}
-:root[data-theme="lamplight"] .scholar{filter:sepia(.3) brightness(.85);}
+   The mascot puppet, drawn as inline SVG (Scholar.jsx carries the
+   geometry and per-mood faces; master: frontend/design/scholar-reference
+   .html). These keyframes carry all motion, so any movement plays over
+   any face. Every movement settles into sch-breathe — stillness, almost:
+   he must never compete with reading. */
+.scholar{display:inline-block; flex:none; overflow:visible; opacity:.92;}
+:root[data-theme="lamplight"] .scholar{filter:brightness(.92) saturate(.92);}
 @keyframes sch-breathe{
   0%,100%{transform:translateY(0) scaleY(1);}
   50%{transform:translateY(0.6px) scaleY(.985);}

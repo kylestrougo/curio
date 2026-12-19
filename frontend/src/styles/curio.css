@@ -47,10 +47,10 @@ body { margin: 0; background: #F4F2EB; }
 .curio-root *{box-sizing:border-box;}
 /* One centered column, phone-first; the fixed tab bar and ask bar reserve
    their ground with bottom padding here and per view. */
-.wrap{max-width:520px; margin:0 auto; padding:0 20px 110px;}
+.wrap{max-width:520px; margin:0 auto; padding:0 20px 96px;}
 
 /* ── app header: logo + wordmark left, round buttons right ────────────── */
-.top{padding:14px 0 10px;}
+.top{padding:7px 0 6px;}
 .brandrow{display:flex; align-items:center; justify-content:space-between; gap:10px;}
 /* The mark is the brand's little door: a rounded slab with a brass peephole. */
 .brand{display:flex; align-items:center; gap:10px; user-select:none;
@@ -72,9 +72,9 @@ body { margin: 0; background: #F4F2EB; }
 /* ── bottom tab bar: Doors · Trail · Atlas, fixed to the viewport ─────── */
 .tabbar{position:fixed; left:0; right:0; bottom:0; z-index:40;
   border-top:1px solid var(--line); background:var(--paper);
-  padding:6px 12px calc(10px + env(safe-area-inset-bottom, 12px));}
+  padding:3px 12px calc(5px + env(safe-area-inset-bottom, 8px));}
 .tabbar-inner{max-width:520px; margin:0 auto; display:flex;}
-.tab{flex:1; height:56px; display:flex; flex-direction:column; gap:4px;
+.tab{flex:1; height:50px; display:flex; flex-direction:column; gap:3px;
   align-items:center; justify-content:center; cursor:pointer;
   background:none; border:none; padding:0;
   font-family:'Inter',sans-serif; font-size:calc(13px * var(--fs, 1)); color:var(--ink-soft);}
@@ -831,9 +831,9 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .lens:disabled{opacity:.5; cursor:default;}
 
 /* ── the ask bar: fixed just above the tab bar on the door view. The tab
-   bar below it is 6px pad + 56px tabs + (10px + safe-area) pad + 1px rule. */
+   bar below it is 3px pad + 50px tabs + (5px + safe-area) pad + 1px rule. */
 .askbar{position:fixed; left:0; right:0; z-index:40;
-  bottom:calc(73px + env(safe-area-inset-bottom, 12px));
+  bottom:calc(59px + env(safe-area-inset-bottom, 8px));
   border-top:1px solid var(--line); background:var(--paper);
   padding:10px 20px 12px;}
 .askbar-inner{max-width:520px; margin:0 auto;}

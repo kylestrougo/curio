@@ -13,11 +13,19 @@ const backend = 'http://127.0.0.1:5000';
 //   (.github/workflows/pages.yml) publishes that folder to
 //   kylestrougo.github.io/curio/. (Not ../docs — that folder holds the
 //   project's actual documentation.)
+// Baked into the bundle at build time and shown at the foot of Settings, so
+// "is the phone actually running the new app?" is answerable by eye instead
+// of by archaeology.
+const buildStamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+
 export default defineConfig(({ mode }) => {
   const demo = mode === 'demo';
   return {
     base: demo ? './' : '/',
-    define: { 'import.meta.env.VITE_DEMO': JSON.stringify(demo ? '1' : '0') },
+    define: {
+      'import.meta.env.VITE_DEMO': JSON.stringify(demo ? '1' : '0'),
+      __BUILD_STAMP__: JSON.stringify(buildStamp),
+    },
     plugins: [react()],
     server: {
       port: 5173,

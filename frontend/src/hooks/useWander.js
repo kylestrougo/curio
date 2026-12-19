@@ -217,6 +217,8 @@ export function useWander(user) {
   const walkedKeysRef = useRef(null); // the same, normalised, for fast filtering
   if (walkedKeysRef.current === null)
     walkedKeysRef.current = new Set(walkedRef.current.map(labelKey));
+  const walkedHydratedRef = useRef(false); // the server's walked memory arrived this session
+  const walkedTriedAtRef = useRef(0); // throttles the return-home retry
   const refillingRef = useRef(false); // one restock call at a time
   const seedsLoadingRef = useRef(false); // one hand refresh at a time
   const handFreshAtRef = useRef(Date.now()); // when the main hand was last dealt
@@ -396,6 +398,18 @@ export function useWander(user) {
     if (topicalSeedsRef.current.length || topicalRefillingRef.current) return;
     if (Date.now() - topicalLastTryRef.current < 30000) return;
     loadTopicalSeeds();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, signedIn]);
+
+  // One failed fetch at sign-in must not mean a whole session without the
+  // server's walked memory — that call is what keeps already-opened doors
+  // away on a device whose own memory is blank. Coming back home retries,
+  // gently: at most once per half minute, never once it has succeeded.
+  useEffect(() => {
+    if (view !== 'home' || !signedIn || isDemo()) return;
+    if (walkedHydratedRef.current) return;
+    if (Date.now() - walkedTriedAtRef.current < 30000) return;
+    hydrateWalked(() => true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, signedIn]);
 
@@ -604,8 +618,10 @@ export function useWander(user) {
   // what keeps "doors I've already opened" off the screen on every device,
   // not just the one that did the opening.
   async function hydrateWalked(isLive) {
+    walkedTriedAtRef.current = Date.now();
     try {
       const j = await api.getWalked();
+      walkedHydratedRef.current = true; // the server answered — no retries needed
       if (!isLive()) return;
       let grew = false;
       for (const t of (j && j.titles) || []) {
@@ -735,19 +751,24 @@ export function useWander(user) {
     return hand;
   }
 
-  // Home's shelves and kind chips deal through this: the same pool and the
-  // same walked-first manners as the hand. They used to deal straight from
-  // the shipped list avoiding only the doors on screen — which is exactly
-  // how a door the reader had already opened kept coming back as "fresh"
-  // under "Got a minute?" and the Questions chip.
+  // Home's shelves and kind chips deal through this: unwalked doors only,
+  // never-dealt ones first. Unlike the hand — which must never go blank, so
+  // dealNovel's last resort may reach back into walked doors — a shelf that
+  // runs short simply stays short: re-offering a door the reader has walked
+  // through reads as a broken memory, while a gap just reads as a quiet
+  // day. A short deal also asks the backend for fresh doors, so the next
+  // look at home has new stock to deal from.
   function dealShelf(n, avoid, kind) {
     if (!(n > 0)) return [];
-    return dealNovel(
-      poolRef.current.filter((s) => (s.type || 'topic') === kind),
-      n,
-      avoid,
-      seenRef.current
-    );
+    const pool = poolRef.current.filter((s) => (s.type || 'topic') === kind && notWalked(s));
+    const hand = pickSeeds(n, avoid, pool.filter((s) => !dealtRef.current.has(s.label)));
+    if (hand.length < n) {
+      hand.push(...pickSeeds(n - hand.length, [...avoid, ...hand.map((s) => s.label)], pool));
+    }
+    // Deferred: this runs inside Home's render pass, and a fetch is not a
+    // render's business.
+    if (hand.length < n) setTimeout(() => maybeRefillPool(true), 0);
+    return hand;
   }
 
   function shuffleDoors() {

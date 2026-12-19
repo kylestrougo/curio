@@ -323,6 +323,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
         <TextSize />
         <h3>Doors in your inbox</h3>
         <Loading>Fetching your preferences…</Loading>
+        <p className="note">Build {__BUILD_STAMP__}</p>
       </div>
     );
   }
@@ -459,6 +460,9 @@ export default function Settings({ onDone, onPrefsSaved }) {
       <p className="fhelp">Changes save themselves — there's nothing to submit.</p>
 
       <p className="note">One-click unsubscribe in every email. No tracking of any kind.</p>
+      {/* Which app is this phone actually running? The one question every
+          "is the fix live yet?" conversation needs answered at a glance. */}
+      <p className="note">Build {__BUILD_STAMP__}</p>
     </div>
   );
 }

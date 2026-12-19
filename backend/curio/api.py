@@ -922,7 +922,9 @@ def _quiz_deck_json(user_id: int, day: str, row) -> dict:
 @login_required
 def quiz_peek():
     """Today's deck if it has been dealt, else just the streak. The quiz view
-    opens on this; peeking never spends a generation."""
+    opens on this; peeking never spends a generation. The device's zone rides
+    along (?tz=) so "today" rolls at the midnight the user is watching."""
+    email_.remember_timezone(current_user.id, request.args.get("tz"))
     day = _quiz_day(current_user.id)
     row = query(
         "SELECT * FROM quiz_decks WHERE user_id = ? AND day = ?",
@@ -1121,6 +1123,7 @@ def quiz_deal():
     """Deal today's deck — normally a no-op that returns the deck the
     deal-quizzes cron already wrote; the build path below is the fallback for
     a first-ever quiz or a Pi whose cron line isn't installed."""
+    email_.remember_timezone(current_user.id, _body().get("tz"))
     day = _quiz_day(current_user.id)
     row = query(
         "SELECT * FROM quiz_decks WHERE user_id = ? AND day = ?",

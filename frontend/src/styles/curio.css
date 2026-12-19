@@ -246,7 +246,14 @@ body { margin: 0; background: #F4F2EB; }
   border:1px dashed var(--line); border-radius:12px; padding:6px 6px 6px 15px; transition:border-color .16s;}
 .ask:focus-within{border-color:var(--ink);}
 .ask input{flex:1; border:none; background:none; font-family:'Fraunces',serif; font-size:calc(16px * var(--fs, 1)); color:var(--ink); outline:none;}
-.ask input::placeholder{color:var(--ink-soft); opacity:.75;}
+/* The placeholder must FIT — "…or start somewhere of your own" was losing
+   its tail at Large type. It sizes to the screen, not to the type dial: the
+   moment real typing replaces it, the full reading size takes over. The
+   formula is measured, not guessed: that longest placeholder sets Fraunces
+   at ~15.8px of width per px of font, and the chrome around the input
+   (gutters, padding, the widest Explore button) takes ~170px of the screen. */
+.ask input::placeholder{color:var(--ink-soft); opacity:.75;
+  font-size:clamp(11px, calc((100vw - 170px) / 15.9), 16px);}
 .ask button{font-family:'Inter',sans-serif; font-size:calc(13px * var(--fs, 1)); font-weight:500; cursor:pointer;
   border:none; background:var(--ink); color:var(--paper); border-radius:8px; padding:9px 14px; transition:opacity .15s;}
 .ask button:disabled{opacity:.4; cursor:default;}
@@ -808,8 +815,11 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .lens-head svg{width:14px; height:14px; flex:none; color:var(--brass);}
 .lens-title{font-size:calc(11px * var(--fs, 1)); letter-spacing:.16em; text-transform:uppercase;
   font-weight:600; color:var(--ink-soft);}
-.lens-row{display:flex; gap:8px;}
-.lens{position:relative; flex:1 1 0; min-width:0; height:30px; margin:7px 0;
+/* The pills share the row as equals while they fit, and a pill whose words
+   outgrow its third ("The argument" at Large type) wraps to its own line
+   whole — a lens the reader can't read isn't a lens. */
+.lens-row{display:flex; gap:8px; flex-wrap:wrap;}
+.lens{position:relative; flex:1 1 auto; height:30px; margin:7px 0;
   display:flex; align-items:center; justify-content:center;
   font-family:'Inter',sans-serif; font-size:calc(13px * var(--fs, 1)); font-weight:600;
   color:var(--ink); background:var(--card); border:1px solid var(--line2);

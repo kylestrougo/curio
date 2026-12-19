@@ -313,10 +313,21 @@ export function plateUrl(key) {
 
 // ── Daily quiz (signed-in only) ──────────────────────────────
 
+// The device's own IANA zone: the quiz's "today" must roll at the midnight
+// the user is watching, so every quiz call reports where that midnight is.
+function deviceTz() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch {
+    return '';
+  }
+}
+
 // Peek: → { day, questions: [...]|null, streak, level? } — null questions
 // means today's deck hasn't been dealt. Cheap; never generates.
 export function getQuizToday() {
-  return request('/api/quiz/today');
+  const tz = deviceTz();
+  return request('/api/quiz/today' + (tz ? '?tz=' + encodeURIComponent(tz) : ''));
 }
 
 // Deal today's deck. Normally the deal-quizzes cron already wrote it and
@@ -324,7 +335,7 @@ export function getQuizToday() {
 // quiz, cron not installed) costs up to two generations server-side. Gets
 // the standard quiet re-asks — a visible tap waits behind it.
 export function dealQuiz({ level = 3 } = {}) {
-  return generate('/api/quiz/today', { level });
+  return generate('/api/quiz/today', { level, tz: deviceTz() || undefined });
 }
 
 // Persist the challenge dial. Today's deck is already dealt by the time the

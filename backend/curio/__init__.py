@@ -50,6 +50,10 @@ def create_app(config_object=Config) -> Flask:
     def _gzip_json(response):
         if response.mimetype != "application/json" or response.direct_passthrough:
             return response
+        # API answers are live state — the quiz's "today", auth, the trail.
+        # Nothing between the Pi and the phone (Cloudflare, the browser, an
+        # iOS wake-from-sleep cache) may ever serve yesterday's copy.
+        response.headers.setdefault("Cache-Control", "no-store")
         response.vary.add("Accept-Encoding")
         if (
             response.status_code == 200

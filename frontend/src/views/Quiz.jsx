@@ -132,6 +132,9 @@ export default function Quiz({ w }) {
   // What the listeners below see — state in a closure goes stale.
   const deckRef = useRef(null);
   const dealingRef = useRef(false);
+  // Each load() takes a ticket; a newer load makes the older one stand down,
+  // so the focus and visibility events double-firing on one wake is harmless.
+  const peekSeq = useRef(0);
 
   useEffect(() => {
     liveRef.current = true;
@@ -152,23 +155,36 @@ export default function Quiz({ w }) {
   }, []);
 
   async function load(first) {
-    try {
-      const r = await api.getQuizToday();
-      if (!liveRef.current) return;
-      if (!first && deckRef.current && r.day === deckRef.current.day) return;
-      setPeek(r);
-      setStreak(r.streak || 0);
-      if (r.questions) {
-        takeDeck(r);
-      } else {
-        // Not pre-dealt (first-ever quiz, or the cron hasn't run): deal now,
-        // unasked — the button was the thing people disliked.
-        deckRef.current = null;
-        setDeck(null);
-        deal();
+    const seq = ++peekSeq.current;
+    // A phone waking from sleep often loses its first request — the radio
+    // isn't up yet. Giving up silently there was how yesterday's end card
+    // kept the screen all morning, so the re-peek now insists a little.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const r = await api.getQuizToday();
+        if (!liveRef.current || seq !== peekSeq.current) return;
+        if (!first && deckRef.current && r.day === deckRef.current.day) return;
+        setPeek(r);
+        setStreak(r.streak || 0);
+        if (r.questions) {
+          takeDeck(r);
+        } else {
+          // Not pre-dealt (first-ever quiz, or the cron hasn't run): deal now,
+          // unasked — the button was the thing people disliked.
+          deckRef.current = null;
+          setDeck(null);
+          deal();
+        }
+        return;
+      } catch (e) {
+        if (!liveRef.current || seq !== peekSeq.current) return;
+        if (first) {
+          setError(e.message);
+          return;
+        }
+        if (attempt >= 2) return;
+        await new Promise((res) => setTimeout(res, 1500 * (attempt + 1)));
       }
-    } catch (e) {
-      if (liveRef.current && first) setError(e.message);
     }
   }
 
@@ -245,8 +261,19 @@ export default function Quiz({ w }) {
     setIdx(idx + 1);
   }
 
-  async function copyShare() {
+  async function shareResult() {
     const text = shareText(deck, streak);
+    // The door share's manners: the system share sheet where there is one,
+    // the clipboard where there isn't, and a closed sheet is not an error.
+    if (navigator.share) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // user closed the sheet
+        // Share sheet unavailable after all — fall through to the clipboard.
+      }
+    }
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -353,8 +380,8 @@ export default function Quiz({ w }) {
           ))}
         </div>
         <div className="btnrow" style={{ marginTop: 10 }}>
-          <button className="btn ghost" onClick={copyShare}>
-            {copied ? 'Copied' : 'Copy result'}
+          <button className="btn ghost" onClick={shareResult}>
+            {copied ? 'Copied' : 'Share result'}
           </button>
         </div>
         <p className="sub" style={{ marginTop: 18 }}>

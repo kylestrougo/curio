@@ -145,6 +145,25 @@ def user_zone(user_id: int) -> ZoneInfo:
     return _user_tz(row if row is not None else {"timezone": ""})
 
 
+def remember_timezone(user_id: int, name) -> None:
+    """Keep a browser-reported IANA zone as the user's own.
+
+    The quiz sends the device's zone with every open: the deck must turn at
+    the midnight the user is watching, and the stored zone — which the
+    deal-quizzes cron and the email schedule also run on — follows the device
+    they actually hold, exactly as the settings save does. An invalid or
+    absent name changes nothing.
+    """
+    tz = _valid_tz(name)
+    if not tz:
+        return
+    ensure_prefs_row(user_id)
+    execute(
+        "UPDATE email_prefs SET timezone = ? WHERE user_id = ? AND timezone <> ?",
+        (tz, user_id, tz),
+    )
+
+
 # ── preferences ─────────────────────────────────────────────────────────
 
 

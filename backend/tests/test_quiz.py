@@ -373,6 +373,40 @@ class TestQuizDay:
         expected = datetime.now(timezone.utc).astimezone(ZoneInfo(tz)).strftime("%Y-%m-%d")
         assert signed_in.get("/api/quiz/today").get_json()["day"] == expected
 
+    def test_device_zone_rides_the_peek_and_sticks(self, signed_in):
+        """?tz= is the device's own clock: the day follows it immediately, and
+        it is remembered — so the overnight pre-dealer runs on the same
+        midnight the phone will ask about."""
+        from datetime import datetime, timezone
+        from zoneinfo import ZoneInfo
+
+        from curio.db import query
+
+        now = datetime.now(timezone.utc)
+        expected = now.astimezone(ZoneInfo("Pacific/Kiritimati")).strftime("%Y-%m-%d")
+        r = signed_in.get("/api/quiz/today?tz=Pacific/Kiritimati")
+        assert r.get_json()["day"] == expected
+        with signed_in.application.app_context():
+            row = query("SELECT timezone FROM email_prefs", one=True)
+            assert row["timezone"] == "Pacific/Kiritimati"
+        # The remembered zone now serves even a peek that doesn't say.
+        assert signed_in.get("/api/quiz/today").get_json()["day"] == expected
+
+    def test_invalid_device_zone_changes_nothing(self, signed_in):
+        from datetime import datetime, timezone
+        from zoneinfo import ZoneInfo
+
+        tz = signed_in.application.config["DEFAULT_TZ"]
+        expected = datetime.now(timezone.utc).astimezone(ZoneInfo(tz)).strftime("%Y-%m-%d")
+        r = signed_in.get("/api/quiz/today?tz=Definitely/Fake")
+        assert r.get_json()["day"] == expected
+
+    def test_quiz_json_is_never_cached(self, signed_in):
+        """A stale cached "today" is yesterday's quiz on this morning's phone:
+        every API JSON answer forbids storing."""
+        r = signed_in.get("/api/quiz/today")
+        assert r.headers.get("Cache-Control") == "no-store"
+
 
 class TestQuizLevelDial:
     def test_requires_login(self, client):

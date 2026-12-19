@@ -120,3 +120,9 @@ Your wanders are yours. There is no analytics, no tracking pixel in the daily em
 no click tracking on its links, and no third party gets your trail. The only outbound
 call is the generation request to OpenRouter, which sees the prompt but not your
 identity.
+
+## License
+
+Source-available for portfolio review — **all rights reserved**. You're welcome
+to read the code; using, copying, or deploying it requires written permission.
+See [LICENSE](LICENSE).

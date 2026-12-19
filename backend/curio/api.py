@@ -1329,6 +1329,32 @@ def _own_wander(wander_id: int):
     )
 
 
+# How many of the user's opened titles /walked hands back. Far bigger than
+# the shipped seed pool, so the client's filter covers everything home could
+# ever re-offer, while a years-long atlas still answers in one small payload.
+WALKED_TITLES = 300
+
+
+@bp.get("/walked")
+@login_required
+def walked():
+    """Every distinct page title this user has opened, newest first.
+
+    The client keeps a walked memory per browser, but browsers forget — a new
+    phone, a cleared cache — while the atlas remembers. Home folds these
+    titles into that memory so a door the reader has already walked through
+    stops being offered as fresh, whichever device they open today.
+    """
+    rows = query(
+        "SELECT p.title, MAX(p.id) AS latest FROM pages p "
+        "JOIN wanders w ON w.id = p.wander_id "
+        "WHERE w.user_id = ? GROUP BY lower(p.title) "
+        "ORDER BY latest DESC LIMIT ?",
+        (current_user.id, WALKED_TITLES),
+    )
+    return jsonify({"titles": [r["title"] for r in rows]})
+
+
 ATLAS_PAGES_PER_REALM = 48  # the map shows this many dots a territory, newest first
 
 

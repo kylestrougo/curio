@@ -203,6 +203,7 @@ export function useWander(user) {
   const [streamingBlurb, setStreamingBlurb] = useState(''); // page blurb arriving as the door opens
   const [streamStatus, setStreamStatus] = useState(null); // {attempt} | {fallback:true} while a door opens
   const [shareState, setShareState] = useState('idle'); // idle | busy | copied
+  const [walkedRev, setWalkedRev] = useState(0); // bumps when the server adds to the walked memory
 
   const scrollRef = useRef(null);
   const reqId = useRef(0); // ignore stale in-flight responses
@@ -374,6 +375,10 @@ export function useWander(user) {
     // topics are saved (they never travel to the client for this); an empty
     // answer just means the row stays hidden.
     loadTopicalSeeds(() => live);
+
+    // The server's walked memory joins the browser's. The demo keeps its
+    // scripted hand: its fixture backend has no atlas to listen to.
+    if (!isDemo()) hydrateWalked(() => live);
 
     return () => {
       live = false;
@@ -562,6 +567,28 @@ export function useWander(user) {
     } catch {
       /* storage blocked — the memory just lives for this session */
     }
+    // Walking through a door retires it from the screen too — coming home
+    // from the page it opened shouldn't find the same door still on offer.
+    sweepWalkedOffScreen();
+  }
+
+  // Doors that lead somewhere already walked leave the screen: the hand
+  // swaps replacements into the emptied slots (the same quiet turn-over the
+  // per-door lifespan does), the topical row simply closes the gap.
+  function sweepWalkedOffScreen() {
+    setSeeds((cur) => {
+      const keep = cur.filter(notWalked);
+      if (keep.length === cur.length) return cur;
+      const fresh = dealNovel(
+        poolRef.current,
+        cur.length - keep.length,
+        keep.map((s) => s.label),
+        seenRef.current
+      );
+      markDealt(fresh.map((s) => s.label));
+      return [...keep, ...fresh];
+    });
+    setTopicalSeeds((cur) => cur.filter(notWalked));
   }
 
   // The filter every hand goes through: a door whose label matches a walked
@@ -569,6 +596,36 @@ export function useWander(user) {
   // never reaches the screen while anything fresh is available.
   function notWalked(s) {
     return !walkedKeysRef.current.has(labelKey(s.label));
+  }
+
+  // The browser's walked memory, backed by the server's. localStorage
+  // forgets — a new phone, a cleared cache — while the atlas remembers every
+  // page this account ever opened. Folding those titles in at sign-in is
+  // what keeps "doors I've already opened" off the screen on every device,
+  // not just the one that did the opening.
+  async function hydrateWalked(isLive) {
+    try {
+      const j = await api.getWalked();
+      if (!isLive()) return;
+      let grew = false;
+      for (const t of (j && j.titles) || []) {
+        if (!t) continue;
+        const key = labelKey(t);
+        if (walkedKeysRef.current.has(key)) continue;
+        walkedKeysRef.current.add(key);
+        grew = true;
+      }
+      // Keys only: the localStorage list stays the browser's own diary, and
+      // the server already knows these titles — no need to echo them back
+      // in exclude lists.
+      if (!grew) return;
+      // The hand on screen was dealt before the server's memory arrived;
+      // swap out whatever it now rules out, keeping the clean doors put.
+      sweepWalkedOffScreen();
+      setWalkedRev((n) => n + 1); // home's shelves re-deal off this
+    } catch (e) {
+      shrug('walked history', e); // the browser memory still covers the usual case
+    }
   }
 
   async function loadSeeds() {
@@ -676,6 +733,21 @@ export function useWander(user) {
       hand.push(...pickSeeds(n - hand.length, [...taken, ...hand.map((s) => s.label)], pool));
     }
     return hand;
+  }
+
+  // Home's shelves and kind chips deal through this: the same pool and the
+  // same walked-first manners as the hand. They used to deal straight from
+  // the shipped list avoiding only the doors on screen — which is exactly
+  // how a door the reader had already opened kept coming back as "fresh"
+  // under "Got a minute?" and the Questions chip.
+  function dealShelf(n, avoid, kind) {
+    if (!(n > 0)) return [];
+    return dealNovel(
+      poolRef.current.filter((s) => (s.type || 'topic') === kind),
+      n,
+      avoid,
+      seenRef.current
+    );
   }
 
   function shuffleDoors() {
@@ -1497,10 +1569,12 @@ export function useWander(user) {
     streamingQa,
     shareState,
     signedIn,
+    walkedRev,
     // refs the views read directly
     scrollRef,
     visitedRef,
     // actions
+    dealShelf,
     shuffleDoors,
     shuffleTopicalDoors,
     shufflePageDoors,

@@ -496,3 +496,23 @@ class TestRealmPoolFallback:
         r = client.post("/api/seeds", json={"count": 4})
         assert r.status_code == 502
         assert r.get_json()["error"] == "generation_failed"
+
+
+class TestWalkedEndpoint:
+    """/walked: the atlas's memory handed back as a flat exclude list."""
+
+    def test_requires_login(self, client):
+        assert client.get("/api/walked").status_code == 401
+
+    def test_distinct_titles_newest_first(self, signed_in):
+        wid = signed_in.post("/api/wanders", json={}).get_json()["id"]
+        _add_page(signed_in, wid, "The Radium Girls", realm="history", node=1)
+        _add_page(signed_in, wid, "Cordyceps", realm="nature", node=2)
+        _add_page(signed_in, wid, "the radium girls", realm="history", node=3)  # revisit
+
+        titles = signed_in.get("/api/walked").get_json()["titles"]
+        # The revisit collapses into one entry, ranked by its newest reading.
+        assert titles == ["the radium girls", "Cordyceps"]
+
+    def test_empty_history_is_an_empty_list(self, signed_in):
+        assert signed_in.get("/api/walked").get_json() == {"titles": []}

@@ -392,6 +392,14 @@ export function getAtlas() {
   return request('/api/atlas');
 }
 
+// → { titles: [...] } — every distinct page title this user has opened,
+// newest first. The wander folds these into its walked memory, so doors to
+// pages already read stay off the home screen even when the browser's own
+// memory is gone (a new phone, a cleared cache).
+export function getWalked() {
+  return request('/api/walked');
+}
+
 export function listWanders() {
   return request('/api/wanders');
 }

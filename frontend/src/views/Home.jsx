@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import Door from '../components/Door.jsx';
 import AskBox from '../components/AskBox.jsx';
-import { pickSeeds, SEED_POOL } from '../seedPool.js';
 import { isDemo } from '../demo/demoMode.js';
 
 // ─────────────────────────────────────────────────────────────
@@ -37,6 +36,8 @@ export default function Home({ w }) {
     resumeWander,
     signedIn,
     setView,
+    dealShelf,
+    walkedRev,
   } = w;
 
   const [kind, setKind] = useState('all');
@@ -57,16 +58,18 @@ export default function Home({ w }) {
   const mosaic = hand.slice(1);
 
   // The shelves deal from the local pool (free — a page only generates when
-  // its door opens), skipping anything already in the hand. Keyed off the
-  // hand so the header's Shuffle re-deals the shelves along with it.
+  // its door opens) through the wander's dealShelf, so doors already walked
+  // through stay off them the same way they stay out of the hand. Keyed off
+  // the hand (Shuffle re-deals the shelves along with it) and off walkedRev
+  // (the server's walked memory can arrive after first paint).
   const handLabels = hand.map((s) => s.label);
   const shelves = useMemo(
     () => ({
-      minute: pickSeeds(6, handLabels, SEED_POOL.filter((s) => s.type === 'fact')),
-      rabbit: pickSeeds(6, handLabels, SEED_POOL.filter((s) => s.type === 'topic')),
+      minute: dealShelf(6, handLabels, 'fact'),
+      rabbit: dealShelf(6, handLabels, 'topic'),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [handLabels.join('\n')]
+    [handLabels.join('\n'), walkedRev]
   );
 
   // A chip narrows the whole board to one kind: matching hand doors first,
@@ -74,14 +77,10 @@ export default function Home({ w }) {
   const filtered = useMemo(() => {
     if (kind === 'all') return null;
     const fromHand = hand.filter((s) => (s.type || 'topic') === kind);
-    const fromPool = pickSeeds(
-      8 - fromHand.length,
-      handLabels,
-      SEED_POOL.filter((s) => s.type === kind)
-    );
+    const fromPool = dealShelf(8 - fromHand.length, handLabels, kind);
     return [...fromHand, ...fromPool];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, handLabels.join('\n')]);
+  }, [kind, handLabels.join('\n'), walkedRev]);
 
   return (
     <div className="home">

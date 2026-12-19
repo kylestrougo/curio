@@ -204,6 +204,10 @@ export function useWander(user) {
   const [streamStatus, setStreamStatus] = useState(null); // {attempt} | {fallback:true} while a door opens
   const [shareState, setShareState] = useState('idle'); // idle | busy | copied
   const [walkedRev, setWalkedRev] = useState(0); // bumps when the server adds to the walked memory
+  // Whether the server's opened-door history reached this browser — surfaced
+  // in Settings, because "is the filter actually fed?" must be answerable by
+  // looking at the phone, not by reasoning about it.
+  const [walkedSync, setWalkedSync] = useState(null); // null | {ok:true,count} | {ok:false,message}
 
   const scrollRef = useRef(null);
   const reqId = useRef(0); // ignore stale in-flight responses
@@ -219,6 +223,8 @@ export function useWander(user) {
     walkedKeysRef.current = new Set(walkedRef.current.map(labelKey));
   const walkedHydratedRef = useRef(false); // the server's walked memory arrived this session
   const walkedTriedAtRef = useRef(0); // throttles the return-home retry
+  const walkedAttemptsRef = useRef(0); // self-rearming retries give up after a while
+  const walkedRetryRef = useRef(null); // the pending retry timer
   const refillingRef = useRef(false); // one restock call at a time
   const seedsLoadingRef = useRef(false); // one hand refresh at a time
   const handFreshAtRef = useRef(Date.now()); // when the main hand was last dealt
@@ -331,6 +337,11 @@ export function useWander(user) {
       wanderIdRef.current = null;
       wanderPromiseRef.current = null;
       serverIdsRef.current = new Map();
+      // The next account starts its own history sync from scratch.
+      setWalkedSync(null);
+      walkedHydratedRef.current = false;
+      walkedAttemptsRef.current = 0;
+      clearTimeout(walkedRetryRef.current);
       return;
     }
 
@@ -619,12 +630,15 @@ export function useWander(user) {
   // not just the one that did the opening.
   async function hydrateWalked(isLive) {
     walkedTriedAtRef.current = Date.now();
+    walkedAttemptsRef.current += 1;
     try {
       const j = await api.getWalked();
       walkedHydratedRef.current = true; // the server answered — no retries needed
       if (!isLive()) return;
+      const titles = (j && j.titles) || [];
+      setWalkedSync({ ok: true, count: titles.length });
       let grew = false;
-      for (const t of (j && j.titles) || []) {
+      for (const t of titles) {
         if (!t) continue;
         const key = labelKey(t);
         if (walkedKeysRef.current.has(key)) continue;
@@ -641,6 +655,17 @@ export function useWander(user) {
       setWalkedRev((n) => n + 1); // home's shelves re-deal off this
     } catch (e) {
       shrug('walked history', e); // the browser memory still covers the usual case
+      if (!isLive()) return;
+      setWalkedSync({ ok: false, message: e && e.message ? e.message : String(e) });
+      // Failing silently once was how a whole session could run with no
+      // server memory. Re-arm quietly — the backend may be mid-restart or
+      // the radio mid-wake — and stop insisting after ten tries.
+      if (walkedAttemptsRef.current < 10) {
+        clearTimeout(walkedRetryRef.current);
+        walkedRetryRef.current = setTimeout(() => {
+          if (!walkedHydratedRef.current) hydrateWalked(isLive);
+        }, 30000);
+      }
     }
   }
 
@@ -1591,6 +1616,7 @@ export function useWander(user) {
     shareState,
     signedIn,
     walkedRev,
+    walkedSync,
     // refs the views read directly
     scrollRef,
     visitedRef,

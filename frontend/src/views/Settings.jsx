@@ -187,7 +187,25 @@ function bodyFor(prefs, topics) {
 
 const AUTOSAVE_DELAY = 1000;
 
-export default function Settings({ onDone, onPrefsSaved }) {
+// One plain sentence on whether the server's opened-door history reached
+// this browser — the filter that keeps already-read doors off home. Shown
+// under the build stamp so a screenshot of Settings answers both "which
+// app?" and "is the memory fed?". Null (still fetching, demo, signed out)
+// shows nothing.
+function historyLine(walkedSync) {
+  if (!walkedSync) return null;
+  return (
+    <p className="note">
+      {walkedSync.ok
+        ? `Door history synced — ${walkedSync.count} opened ${
+            walkedSync.count === 1 ? 'door' : 'doors'
+          } on file.`
+        : 'Door history unreachable — opened doors may repeat. Was the backend restarted after the last update?'}
+    </p>
+  );
+}
+
+export default function Settings({ onDone, onPrefsSaved, walkedSync }) {
   const [prefs, setPrefs] = useState(null);
   const [draft, setDraft] = useState(''); // the tag being typed
   const [status, setStatus] = useState(null); // {kind:'bad'|'good', text}
@@ -324,6 +342,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
         <h3>Doors in your inbox</h3>
         <Loading>Fetching your preferences…</Loading>
         <p className="note">Build {__BUILD_STAMP__}</p>
+        {historyLine(walkedSync)}
       </div>
     );
   }
@@ -463,6 +482,7 @@ export default function Settings({ onDone, onPrefsSaved }) {
       {/* Which app is this phone actually running? The one question every
           "is the fix live yet?" conversation needs answered at a glance. */}
       <p className="note">Build {__BUILD_STAMP__}</p>
+      {historyLine(walkedSync)}
     </div>
   );
 }

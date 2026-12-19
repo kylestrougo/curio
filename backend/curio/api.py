@@ -1329,10 +1329,12 @@ def _own_wander(wander_id: int):
     )
 
 
-# How many of the user's opened titles /walked hands back. Far bigger than
-# the shipped seed pool, so the client's filter covers everything home could
-# ever re-offer, while a years-long atlas still answers in one small payload.
-WALKED_TITLES = 300
+# How many of the user's opened titles /walked hands back. The filter is
+# only honest if it covers the WHOLE atlas — a real reader passed 300 within
+# weeks and watched their oldest doors come back as "fresh". This is a
+# guard against pathology, not a working limit: thousands of short titles
+# still gzip down to a few dozen kilobytes.
+WALKED_TITLES = 5000
 
 
 @bp.get("/walked")

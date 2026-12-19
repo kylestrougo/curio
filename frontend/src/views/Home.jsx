@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import Door from '../components/Door.jsx';
 import AskBox from '../components/AskBox.jsx';
+import { TrailIcon } from '../components/TabBar.jsx';
 import { isDemo } from '../demo/demoMode.js';
 
 // ─────────────────────────────────────────────────────────────
@@ -14,6 +15,59 @@ import { isDemo } from '../demo/demoMode.js';
 function topicWord(s) {
   const d = s && s.domain;
   return d ? d[0].toUpperCase() + d.slice(1) : undefined;
+}
+
+function ForwardIcon() {
+  return (
+    <svg
+      className="tc-go"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 12h13.5" />
+      <path d="M12.5 5.5 19 12l-6.5 6.5" />
+    </svg>
+  );
+}
+
+// The trail card: one tap back into the open wander. An eyebrow, the door
+// you left off at, and a decorative dotted trail — pale dots for the stops
+// behind you (the last 4 at most), the solid gold one where you stand, and
+// a dashed circle for the door not yet opened. No counts anywhere.
+function TrailCard({ wander, onResume }) {
+  const stops = Math.min(4, Math.max(1, wander.pageCount || 1));
+  const past = [];
+  for (let i = 0; i < stops - 1; i++) {
+    past.push(<span key={`d${i}`} className="td-past" />);
+    past.push(<span key={`c${i}`} className="td-conn" />);
+  }
+  return (
+    <button
+      className="trailcard"
+      aria-label={`Continue your trail: ${wander.lastTitle}`}
+      onClick={() => onResume(wander.id)}
+    >
+      <span className="tc-left">
+        <span className="tc-ey">
+          <TrailIcon />
+          Continue your trail
+        </span>
+        <span className="tc-title">{wander.lastTitle}</span>
+        <span className="tc-dots" aria-hidden="true">
+          {past}
+          <span className="td-now" />
+          <span className="td-conn dash" />
+          <span className="td-next" />
+        </span>
+      </span>
+      <ForwardIcon />
+    </button>
+  );
 }
 
 // The chip row filters by door kind — the one field every door carries.
@@ -97,10 +151,7 @@ export default function Home({ w }) {
       )}
 
       {resumeHint && resumeHint.wander && resumeHint.wander.lastTitle && (
-        <button className="trailcard" onClick={() => resumeWander(resumeHint.wander.id)}>
-          <span className="tc-label">Pick up your trail</span>
-          <span className="tc-sub">You left off at {resumeHint.wander.lastTitle}</span>
-        </button>
+        <TrailCard wander={resumeHint.wander} onResume={resumeWander} />
       )}
 
       {/* The daily quiz: signed-in only (the review half reads your trail),

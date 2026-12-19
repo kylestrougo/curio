@@ -12,7 +12,8 @@ function DoorIcon() {
   );
 }
 
-function TrailIcon() {
+// Exported: the Doors-home trail card wears the same icon in its eyebrow.
+export function TrailIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
       <path d="M5 20c7 0 1.5-7.5 8.5-7.5S18 5 19 4" strokeDasharray="3.2 3" />

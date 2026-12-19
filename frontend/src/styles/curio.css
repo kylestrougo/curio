@@ -231,14 +231,34 @@ body { margin: 0; background: #F4F2EB; }
   font-family:'Inter',sans-serif; font-size:calc(14px * var(--fs, 1)); transition:all .15s;}
 .fchip.on{background:var(--brass); border-color:var(--brass); color:var(--on-accent); font-weight:600;}
 
-/* the trail card: pick up where you left off */
-.trailcard{display:flex; flex-direction:column; gap:4px; width:100%; text-align:left; cursor:pointer;
-  padding:14px 16px; border-radius:18px; background:var(--card); border:1px solid var(--line);
+/* the trail card: continue your trail. Eyebrow (the Trail tab icon, dressed
+   like the hero's "Door of the day"), the door you left off at, a decorative
+   dotted trail in the hero's gold tint, and a forward arrow. */
+.trailcard{display:flex; align-items:center; justify-content:space-between; gap:14px;
+  width:100%; text-align:left; cursor:pointer;
+  padding:16px 16px 16px 18px; border-radius:20px;
+  background:var(--card); border:1px solid var(--line);
   color:var(--ink); font-family:'Inter',sans-serif; transition:border-color .15s;}
 .trailcard:hover{border-color:var(--brass);}
-.trailcard .tc-label{font-size:calc(14px * var(--fs, 1)); font-weight:500;}
-.trailcard .tc-sub{font-size:calc(13px * var(--fs, 1)); color:var(--ink-soft);
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.trailcard .tc-left{display:flex; flex-direction:column; gap:8px; min-width:0;}
+.trailcard .tc-ey{display:flex; align-items:center; gap:7px;
+  font-size:calc(11px * var(--fs, 1)); font-weight:600; letter-spacing:.16em;
+  text-transform:uppercase; color:var(--tg-tx);}
+.trailcard .tc-ey svg{width:14px; height:14px; flex:none;}
+.trailcard .tc-title{font-size:calc(16px * var(--fs, 1)); line-height:1.31; font-weight:500;
+  color:var(--ink); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden;}
+.trailcard .tc-dots{display:flex; align-items:center; gap:5px; padding-top:2px;}
+.trailcard .tc-dots span{flex:none;}
+.trailcard .td-past{width:8px; height:8px; border-radius:4px; background:var(--tg-bd);}
+.trailcard .td-conn{width:18px; height:2px; background:var(--tg-bd); opacity:.6;}
+.trailcard .td-conn.dash{opacity:1; background:linear-gradient(to right, var(--tg-bd) 50%, transparent 50%);
+  background-size:6px 2px; background-repeat:repeat-x;}
+.trailcard .td-now{width:12px; height:12px; border-radius:6px; background:var(--brass);
+  box-shadow:0 0 0 4px var(--tg-bg);}
+.trailcard .td-next{width:8px; height:8px; border-radius:4px;
+  border:1.5px dashed rgba(var(--brass-rgb),.55);}
+.trailcard .tc-go{flex:none; width:22px; height:22px; color:var(--tg-tx);}
 
 /* ask box */
 .ask{margin-top:16px; display:flex; gap:8px; align-items:center;

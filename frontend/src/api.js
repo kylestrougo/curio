@@ -319,11 +319,18 @@ export function getQuizToday() {
   return request('/api/quiz/today');
 }
 
-// Deal today's deck (up to two generations server-side; cached all day, so
-// re-asking is free). Gets the standard quiet re-asks — a visible tap waits
-// behind it.
+// Deal today's deck. Normally the deal-quizzes cron already wrote it and
+// this returns the cached deck instantly; building on demand (first-ever
+// quiz, cron not installed) costs up to two generations server-side. Gets
+// the standard quiet re-asks — a visible tap waits behind it.
 export function dealQuiz({ level = 3 } = {}) {
   return generate('/api/quiz/today', { level });
+}
+
+// Persist the challenge dial. Today's deck is already dealt by the time the
+// dial moves, so this sets how tomorrow's pre-dealt deck is written.
+export function setQuizLevel(level) {
+  return request('/api/quiz/level', { method: 'POST', body: { level } });
 }
 
 // Self-grade one question. → { streak }

@@ -12,7 +12,7 @@ What is deployed, where it lives, and what to do when something looks wrong.
 | Database | `/home/io/curio/curio.db` | SQLite, WAL |
 | Public access | Tailscale Funnel → `127.0.0.1:5000` | permanent hostname, TLS at the edge |
 | Email | Gmail SMTP, app password, port 465 | hourly cron decides who is due |
-| Scheduled jobs | user crontab, see `deploy/crontab.example` | email, housekeeping, backup, chain tuning |
+| Scheduled jobs | user crontab, see `deploy/crontab.example` | email, quiz pre-deal, housekeeping, backup, chain tuning |
 | Backups | `/home/io/curio/backups/`, 14 days | nightly, gzipped, online-backup API |
 
 Config lives in `backend/.env` (mode 600) and nowhere else. It beats the

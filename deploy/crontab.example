@@ -14,6 +14,13 @@ FLASK=/home/io/curio/backend/.venv/bin/flask
 # CURIO_DEFAULT_TZ from .env.
 0 * * * * cd $CURIO && $FLASK send-due-emails >> /home/io/curio/logs/email.log 2>&1
 
+# Pre-deal the daily quiz, so a fresh deck is already waiting when each user's
+# own midnight passes — no "deal" tap, no multi-second wait. Hourly like the
+# email: the command finds users whose local day has no deck yet (recent
+# quizzers only) and deals theirs. Costs at most two OpenRouter free-tier
+# calls per active quizzer per day (never user quota).
+25 * * * * cd $CURIO && $FLASK deal-quizzes >> /home/io/curio/logs/quiz.log 2>&1
+
 # Nightly tidy: prune rate-limit counters, old model stats, spent door tokens.
 17 3 * * * cd $CURIO && $FLASK housekeeping >> /home/io/curio/logs/housekeeping.log 2>&1
 

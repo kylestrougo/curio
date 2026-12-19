@@ -330,3 +330,146 @@ class TestQuizEndpoints:
         with signed_in.application.app_context():
             rows = query("SELECT page_id FROM quiz_answers WHERE page_id IS NOT NULL")
             assert {r["page_id"] for r in rows} == {first}
+
+
+class TestQuizDay:
+    """The deck turns at the *user's* midnight, not UTC's."""
+
+    def test_deck_size_is_five(self):
+        assert quiz.DECK_SIZE == 5
+
+    def test_day_runs_on_the_users_saved_zone(self, signed_in, monkeypatch):
+        from datetime import datetime, timezone
+        from zoneinfo import ZoneInfo
+
+        from curio.db import execute, query
+
+        _stub_quiz_llm(monkeypatch)
+        # Kiritimati (UTC+14) and American Samoa (UTC-11) are 25 hours apart:
+        # whatever the wall clock says, at least one of them disagrees with
+        # UTC about the date — so this test bites at any hour it runs.
+        with signed_in.application.app_context():
+            uid = query("SELECT id FROM users", one=True)["id"]
+            execute(
+                "INSERT INTO email_prefs (user_id, enabled, send_hour, timezone, unsub_token) "
+                "VALUES (?, 0, 20, 'Pacific/Kiritimati', 'tok') "
+                "ON CONFLICT(user_id) DO UPDATE SET timezone = 'Pacific/Kiritimati'",
+                (uid,),
+            )
+        now = datetime.now(timezone.utc)
+        expected = now.astimezone(ZoneInfo("Pacific/Kiritimati")).strftime("%Y-%m-%d")
+        assert signed_in.get("/api/quiz/today").get_json()["day"] == expected
+
+        with signed_in.application.app_context():
+            execute("UPDATE email_prefs SET timezone = 'Pacific/Pago_Pago'")
+        expected = now.astimezone(ZoneInfo("Pacific/Pago_Pago")).strftime("%Y-%m-%d")
+        assert signed_in.get("/api/quiz/today").get_json()["day"] == expected
+
+    def test_no_prefs_row_falls_to_default_tz(self, signed_in):
+        from datetime import datetime, timezone
+        from zoneinfo import ZoneInfo
+
+        tz = signed_in.application.config["DEFAULT_TZ"]
+        expected = datetime.now(timezone.utc).astimezone(ZoneInfo(tz)).strftime("%Y-%m-%d")
+        assert signed_in.get("/api/quiz/today").get_json()["day"] == expected
+
+
+class TestQuizLevelDial:
+    def test_requires_login(self, client):
+        assert client.post("/api/quiz/level", json={"level": 3}).status_code == 401
+
+    def test_rejects_off_dial_values(self, signed_in):
+        assert signed_in.post("/api/quiz/level", json={"level": 9}).status_code == 400
+        assert signed_in.post("/api/quiz/level", json={"level": "4"}).status_code == 400
+
+    def test_dial_persists_for_the_pre_dealer(self, signed_in):
+        from curio.db import query
+
+        assert signed_in.post("/api/quiz/level", json={"level": 5}).status_code == 200
+        with signed_in.application.app_context():
+            assert query("SELECT quiz_level FROM users", one=True)["quiz_level"] == 5
+
+    def test_manual_deal_also_records_the_dial(self, signed_in, monkeypatch):
+        from curio.db import query
+
+        _stub_quiz_llm(monkeypatch)
+        signed_in.post("/api/quiz/today", json={"level": 4})
+        with signed_in.application.app_context():
+            assert query("SELECT quiz_level FROM users", one=True)["quiz_level"] == 4
+
+
+class TestDealQuizzesCron:
+    """The pre-dealer: a fresh deck waiting before the user wakes."""
+
+    def _make_recent_quizzer(self, app, uid):
+        """A recent deck row marks the user an active quizzer with a hole
+        where today's deck should be. Dated three days back: a local "today"
+        is never more than one calendar day from UTC's, so this can't collide
+        with the day the pre-dealer is about to fill, at any hour."""
+        from curio.db import execute
+
+        with app.app_context():
+            execute(
+                "INSERT INTO quiz_decks (user_id, day, level, deck_json) "
+                "VALUES (?, date('now', '-3 day'), 3, '{\"questions\": []}')",
+                (uid,),
+            )
+
+    def test_pre_deals_for_recent_quizzers(self, signed_in, monkeypatch):
+        from curio.db import query
+
+        app = signed_in.application
+        with app.app_context():
+            uid = query("SELECT id FROM users", one=True)["id"]
+        self._make_recent_quizzer(app, uid)
+        _stub_quiz_llm(monkeypatch)
+
+        out = app.test_cli_runner().invoke(args=["deal-quizzes"]).output
+        assert "dealt=1" in out and "failed=0" in out
+
+        body = signed_in.get("/api/quiz/today").get_json()
+        assert body["questions"] is not None
+        assert len(body["questions"]) == quiz.DECK_SIZE
+        # The cron used the stored/last level and charged no user quota.
+        assert body["level"] == 3
+        with app.app_context():
+            assert not query("SELECT * FROM usage_counters WHERE subject LIKE 'user:%'")
+
+    def test_skips_dealt_dormant_and_respects_the_dial(self, signed_in, monkeypatch):
+        from curio.db import query
+
+        app = signed_in.application
+        with app.app_context():
+            uid = query("SELECT id FROM users", one=True)["id"]
+        self._make_recent_quizzer(app, uid)
+        signed_in.post("/api/quiz/level", json={"level": 5})
+        _stub_quiz_llm(monkeypatch)
+
+        runner = app.test_cli_runner()
+        assert "dealt=1" in runner.invoke(args=["deal-quizzes"]).output
+        assert signed_in.get("/api/quiz/today").get_json()["level"] == 5
+        # Second run the same day: the deck is there, nothing is re-dealt.
+        assert "dealt=0 skipped=1" in runner.invoke(args=["deal-quizzes"]).output
+
+    def test_never_quizzed_users_are_not_dealt_for(self, signed_in, monkeypatch):
+        _stub_quiz_llm(monkeypatch)
+        out = signed_in.application.test_cli_runner().invoke(args=["deal-quizzes"]).output
+        assert "dealt=0 skipped=0 failed=0" in out
+        assert signed_in.get("/api/quiz/today").get_json()["questions"] is None
+
+    def test_generation_failure_is_counted_not_fatal(self, signed_in, monkeypatch):
+        from curio.db import query
+        from curio import llm as _llm
+
+        app = signed_in.application
+        with app.app_context():
+            uid = query("SELECT id FROM users", one=True)["id"]
+        self._make_recent_quizzer(app, uid)
+
+        def dead_post(*a, **k):
+            raise _llm.LLMError("every model is down")
+
+        monkeypatch.setattr(_llm, "_post", dead_post)
+        out = app.test_cli_runner().invoke(args=["deal-quizzes"]).output
+        assert "failed=1" in out
+        assert signed_in.get("/api/quiz/today").get_json()["questions"] is None

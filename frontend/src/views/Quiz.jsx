@@ -3,12 +3,18 @@ import * as api from '../api.js';
 import Scholar from '../components/Scholar.jsx';
 
 // ─────────────────────────────────────────────────────────────
-// The daily quiz. Six multiple-choice questions: up to two recalled from
+// The daily quiz. Five multiple-choice questions: up to two recalled from
 // pages you actually wandered, the rest fresh — one true answer hiding
 // among three invented lies (the lies are where the model gets to be
 // creative; a wrong option is *supposed* to be false). Tap to answer,
 // Curio reacts, every miss becomes a door, and the end card deals a
 // Wordle-style share strip.
+//
+// There is no "deal" button: the server pre-deals each day's deck overnight
+// (deal-quizzes cron, on the user's own clock), so opening the quiz lands
+// straight on question one. If the deck isn't there — first-ever quiz, cron
+// not installed — it deals itself on open. A tab left open across midnight
+// re-peeks on wake and swaps in the new day's deck.
 // ─────────────────────────────────────────────────────────────
 
 const LEVELS = [
@@ -123,25 +129,51 @@ export default function Quiz({ w }) {
   const [streak, setStreak] = useState(0);
   const [copied, setCopied] = useState(false);
   const liveRef = useRef(true);
+  // What the listeners below see — state in a closure goes stale.
+  const deckRef = useRef(null);
+  const dealingRef = useRef(false);
 
   useEffect(() => {
     liveRef.current = true;
-    api
-      .getQuizToday()
-      .then((r) => {
-        if (!liveRef.current) return;
-        setPeek(r);
-        setStreak(r.streak || 0);
-        if (r.questions) takeDeck(r);
-      })
-      .catch((e) => liveRef.current && setError(e.message));
+    load(true);
+    // A phone left on the quiz across midnight: on wake, re-peek. Same day →
+    // nothing moves; new day → the pre-dealt deck swaps in.
+    const wake = () => {
+      if (document.visibilityState === 'visible') load(false);
+    };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('focus', wake);
     return () => {
       liveRef.current = false;
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('focus', wake);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  async function load(first) {
+    try {
+      const r = await api.getQuizToday();
+      if (!liveRef.current) return;
+      if (!first && deckRef.current && r.day === deckRef.current.day) return;
+      setPeek(r);
+      setStreak(r.streak || 0);
+      if (r.questions) {
+        takeDeck(r);
+      } else {
+        // Not pre-dealt (first-ever quiz, or the cron hasn't run): deal now,
+        // unasked — the button was the thing people disliked.
+        deckRef.current = null;
+        setDeck(null);
+        deal();
+      }
+    } catch (e) {
+      if (liveRef.current && first) setError(e.message);
+    }
+  }
+
   function takeDeck(d) {
+    deckRef.current = d;
     setDeck(d);
     setStreak(d.streak || 0);
     // Resume where the day left off: the first unanswered question.
@@ -149,6 +181,8 @@ export default function Quiz({ w }) {
     setIdx(first === -1 ? d.questions.length : first);
     setPicked(null);
     setRevealed(false);
+    setRunStreak(0);
+    setReaction('');
   }
 
   function pickLevel(n) {
@@ -158,9 +192,13 @@ export default function Quiz({ w }) {
     } catch {
       /* a forgotten dial is cosmetic */
     }
+    // Today's deck is already dealt; the dial shapes tomorrow's pre-deal.
+    api.setQuizLevel(n).catch(() => {});
   }
 
   async function deal() {
+    if (dealingRef.current) return;
+    dealingRef.current = true;
     setDealing(true);
     setError(null);
     try {
@@ -169,6 +207,7 @@ export default function Quiz({ w }) {
     } catch (e) {
       if (liveRef.current) setError(e.message);
     } finally {
+      dealingRef.current = false;
       if (liveRef.current) setDealing(false);
     }
   }
@@ -234,7 +273,10 @@ export default function Quiz({ w }) {
         <div className="ey">Daily quiz</div>
         <p className="sub">{error}</p>
         <div className="btnrow">
-          <button className="btn ghost" onClick={() => goToCrumb(-1)}>
+          <button className="btn" onClick={deal} disabled={dealing}>
+            {dealing ? 'Dealing…' : 'Try again'}
+          </button>
+          <button className="btn ghost" onClick={() => goToCrumb(-1)} disabled={dealing}>
             Back
           </button>
         </div>
@@ -250,7 +292,9 @@ export default function Quiz({ w }) {
     );
   }
 
-  // ── the intro: dial + deal ─────────────────────────────────
+  // ── dealing on demand ──────────────────────────────────────
+  // Normally the deck was pre-dealt overnight and this card never shows —
+  // only a first-ever quiz (or a Pi without the cron line) builds one here.
   if (!deck) {
     return (
       <div className="panel quiz">
@@ -260,35 +304,16 @@ export default function Quiz({ w }) {
         <span className="mascot-perch">
           <Scholar size={62} mood="curious" />
         </span>
-        <h2>Six questions. One truth apiece.</h2>
+        <h2>Shuffling today’s deck…</h2>
         <p className="sub">
-          Each question hides the real answer among three inventions — some recalled from
-          your own wanders, the rest fresh. Tap what you believe.
+          Five questions, one truth apiece hiding among the lies — some recalled from your
+          own wanders. Writing your questions takes a few seconds.
         </p>
-        <div className="quiz-levels" role="radiogroup" aria-label="Challenge">
-          {LEVELS.map((l) => (
-            <button
-              key={l.n}
-              className={'rchip' + (level === l.n ? ' on' : '')}
-              role="radio"
-              aria-checked={level === l.n}
-              onClick={() => pickLevel(l.n)}
-            >
-              {l.name}
-            </button>
-          ))}
-        </div>
-        <p className="fhelp">The dial sets how tempting the wrong answers are.</p>
         <div className="btnrow" style={{ marginTop: 14 }}>
-          <button className="btn" onClick={deal} disabled={dealing}>
-            {dealing ? 'Dealing…' : "Deal today's quiz"}
-          </button>
-          <button className="btn ghost" onClick={() => goToCrumb(-1)} disabled={dealing}>
+          <button className="btn ghost" onClick={() => goToCrumb(-1)}>
             Not today
           </button>
         </div>
-        {dealing && <p className="fhelp">Writing your questions — a few seconds.</p>}
-        {error && <p className="formnote bad">{error}</p>}
       </div>
     );
   }
@@ -364,6 +389,26 @@ export default function Quiz({ w }) {
             </button>
           ))}
         </div>
+        {/* The challenge dial lives here now: today's deck is already dealt
+            (and played), so the dial can only mean tomorrow — which the
+            server pre-deals overnight at whatever this says. */}
+        <p className="sub" style={{ marginTop: 18 }}>
+          Tomorrow’s challenge:
+        </p>
+        <div className="quiz-levels" role="radiogroup" aria-label="Tomorrow's challenge">
+          {LEVELS.map((l) => (
+            <button
+              key={l.n}
+              className={'rchip' + (level === l.n ? ' on' : '')}
+              role="radio"
+              aria-checked={level === l.n}
+              onClick={() => pickLevel(l.n)}
+            >
+              {l.name}
+            </button>
+          ))}
+        </div>
+        <p className="fhelp">The dial sets how tempting tomorrow’s wrong answers are.</p>
         <div className="btnrow" style={{ marginTop: 16 }}>
           <button className="btn ghost" onClick={() => goToCrumb(-1)}>
             Back to the doors
@@ -457,10 +502,9 @@ export default function Quiz({ w }) {
       </div>
       {picked !== null && (
         <>
-          {/* The payout is asymmetric on purpose: a right answer earns the
-              context and a deeper bonus line right here; a wrong one gets
-              only Curio's reaction — the full story waits in the rundown,
-              where the topic is a door. */}
+          {/* Right or wrong, the true answer gets its short story here —
+              a miss used to defer it to the rundown, but the moment you
+              learn something is the moment you just got it wrong. */}
           <div className="quiz-reveal">
             {/* He reacts with you — keyed per answer so each tap replays
                 the act; the event frames are never the LLM's to pick. */}
@@ -474,14 +518,10 @@ export default function Quiz({ w }) {
               />
             </span>
             <p className="quiz-react">{reaction}</p>
-            {picked === q.answerIndex && (
-              <>
-                {q.why && <p className="quiz-why">{q.why}</p>}
-                {q.bonus && <p className="quiz-bonus">{q.bonus}</p>}
-                {q.source === 'review' && q.pageTitle && (
-                  <p className="quiz-why">From your page “{q.pageTitle}”.</p>
-                )}
-              </>
+            {q.why && <p className="quiz-why">{q.why}</p>}
+            {q.bonus && <p className="quiz-bonus">{q.bonus}</p>}
+            {q.source === 'review' && q.pageTitle && (
+              <p className="quiz-why">From your page “{q.pageTitle}”.</p>
             )}
           </div>
           <div className="btnrow" style={{ marginTop: 14 }}>

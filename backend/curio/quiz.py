@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from .prompts import label_key
 from .realms import REALMS
 
-DECK_SIZE = 6
+DECK_SIZE = 5
 REVIEW_MAX = 2
 
 # Review sources shorter than this can't carry a question worth asking.

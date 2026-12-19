@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, Response, current_app, jsonify, request, send_file, stream_with_context
 from flask_login import current_user, login_required
 
-from . import pagecache, plates, prompts, quiz, seedpool, wiki
+from . import email_, pagecache, plates, prompts, quiz, seedpool, wiki
 from .realms import REALMS, REALM_DOMAINS, REGION_REALM, valid_realm, valid_region
 from .db import execute, get_db, query
 from .llm import LLMError, generate, generate_stream, generate_stream_events
@@ -861,7 +861,7 @@ def wiki_footnote():
 
 # ── the daily quiz ──────────────────────────────────────────────────────
 #
-# Six multiple-choice questions a day: up to two *review* questions recalled
+# Five multiple-choice questions a day: up to two *review* questions recalled
 # from pages the user actually wandered (the true option verified against the
 # stored text before serving — the model cannot test them on an invention),
 # the rest *fresh* questions on widely known subjects, spread across the
@@ -869,12 +869,25 @@ def wiki_footnote():
 # guarded truth among three invented lies, and a lie is supposed to be false,
 # so the model's creativity lands where it can't hallucinate. The server
 # shuffles the options (models put the truth first with suspicious
-# regularity). One deck per day, dealt once and cached in quiz_decks, so
-# reopening the quiz is free.
+# regularity). One deck per user per day — the day on the *user's* clock —
+# dealt once and cached in quiz_decks, so reopening the quiz is free. The
+# deal-quizzes cron normally writes the deck overnight (see cli.py); the POST
+# here is the fallback that builds one on demand.
 
 
-def _quiz_day() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+def _quiz_day(user_id: int) -> str:
+    """Today on the user's own clock (their saved zone, else CURIO_DEFAULT_TZ).
+
+    This used to be the UTC date, which rolls over at 7pm New York time: an
+    evening quiz was recorded against "tomorrow", and the next morning the
+    deck looked already played — the daily reset appeared to lag. The deck
+    now turns at the user's own midnight.
+    """
+    return (
+        datetime.now(timezone.utc)
+        .astimezone(email_.user_zone(user_id))
+        .strftime("%Y-%m-%d")
+    )
 
 
 def _quiz_streak(user_id: int, today: str) -> int:
@@ -909,8 +922,8 @@ def _quiz_deck_json(user_id: int, day: str, row) -> dict:
 @login_required
 def quiz_peek():
     """Today's deck if it has been dealt, else just the streak. The quiz view
-    opens on this; only the explicit "deal" tap spends generations."""
-    day = _quiz_day()
+    opens on this; peeking never spends a generation."""
+    day = _quiz_day(current_user.id)
     row = query(
         "SELECT * FROM quiz_decks WHERE user_id = ? AND day = ?",
         (current_user.id, day),
@@ -921,21 +934,17 @@ def quiz_peek():
     return jsonify({"day": day, "questions": None, "streak": _quiz_streak(current_user.id, day)})
 
 
-@bp.post("/quiz/today")
-@login_required
-def quiz_deal():
-    day = _quiz_day()
-    row = query(
-        "SELECT * FROM quiz_decks WHERE user_id = ? AND day = ?",
-        (current_user.id, day),
-        one=True,
-    )
-    if row:
-        # Already dealt — the dial, if it moved, applies to tomorrow's deck.
-        return jsonify(_quiz_deck_json(current_user.id, day, row))
+def build_quiz_questions(user_id: int, level: int, gen, gate=None):
+    """The deck itself: the review half recalled from the user's own trail,
+    the fresh half spread across their least-quizzed realms.
 
-    level = _body().get("level")
-    level = level if isinstance(level, int) and 1 <= level <= 5 else 3
+    Shared between the /quiz/today route (gen=_generate, gate=_gate — user
+    quota charged per LLM call) and the deal-quizzes cron pre-dealer
+    (gate=None — the shared OpenRouter budget, never user quota; gen returns
+    its error as a string). Returns (questions, abort): abort non-None means
+    give it to the caller and store nothing; otherwise questions may still be
+    a review-only half-deck, or empty when every question was dropped.
+    """
     questions: list[dict] = []
 
     # The review half: recall questions from the user's own trail.
@@ -943,20 +952,20 @@ def quiz_deal():
         "SELECT p.id, p.title, p.blurb, p.more_json, p.qa_json, p.realm "
         "FROM pages p JOIN wanders w ON w.id = p.wander_id "
         "WHERE w.user_id = ? ORDER BY p.id ASC",
-        (current_user.id,),
+        (user_id,),
     )
     quizzed = {
         r["page_id"]
         for r in query(
             "SELECT DISTINCT page_id FROM quiz_answers "
             "WHERE user_id = ? AND page_id IS NOT NULL",
-            (current_user.id,),
+            (user_id,),
         )
     }
     picks = quiz.pick_review_pages(rows, quizzed)
     if picks:
-        if (blocked := _gate()):
-            return blocked
+        if gate and (blocked := gate()):
+            return None, blocked
         by_id = {p["id"]: p for p in picks}
         sources = {p["id"]: quiz.review_source_text(p) for p in picks}
         system, user = prompts.quiz_review(
@@ -981,7 +990,7 @@ def quiz_deal():
                     })
             return out
 
-        parsed, error = _generate(system, user, "quiz_review", validate=_usable_review)
+        parsed, error = gen(system, user, "quiz_review", validate=_usable_review)
         if not error:
             for q in _usable_review(parsed):
                 page = by_id[q["pid"]]
@@ -1019,9 +1028,9 @@ def quiz_deal():
 
     fresh_count = quiz.DECK_SIZE - len(questions)
     if fresh_count > 0:
-        if (blocked := _gate()):
+        if gate and (blocked := gate()):
             if not questions:
-                return blocked
+                return None, blocked
             # Quota died between the two calls: serve the review-only half-deck.
         else:
             counts = {
@@ -1029,14 +1038,14 @@ def quiz_deal():
                 for r in query(
                     "SELECT realm, COUNT(*) AS n FROM quiz_answers "
                     "WHERE user_id = ? AND realm IS NOT NULL GROUP BY realm",
-                    (current_user.id,),
+                    (user_id,),
                 )
             }
             realms = quiz.balance_realms(counts, fresh_count, random)
             deck_rows = query(
                 "SELECT deck_json FROM quiz_decks WHERE user_id = ? "
                 "ORDER BY day DESC LIMIT 14",
-                (current_user.id,),
+                (user_id,),
             )
             exclude = quiz.past_fresh_topics(deck_rows)
             system, user = prompts.quiz_fresh(realms, level, fresh_count, exclude)
@@ -1082,27 +1091,73 @@ def quiz_deal():
                     })
                 return out
 
-            parsed, error = _generate(system, user, "quiz_fresh", validate=_usable_fresh)
+            parsed, error = gen(system, user, "quiz_fresh", validate=_usable_fresh)
             if error and not questions:
-                return error
+                return None, error
             if not error:
                 questions.extend(_usable_fresh(parsed)[:fresh_count])
 
-    if not questions:
-        return _err("generation_failed", "The quiz wouldn't deal. Try again in a moment.", 502)
+    return questions, None
 
+
+def store_quiz_deck(user_id: int, day: str, level: int, questions: list[dict]):
+    """Number the questions and write the deck; returns the stored row."""
     for i, q in enumerate(questions):
         q["qnum"] = i
     execute(
         "INSERT OR REPLACE INTO quiz_decks (user_id, day, level, deck_json) VALUES (?, ?, ?, ?)",
-        (current_user.id, day, level, json.dumps({"questions": questions})),
+        (user_id, day, level, json.dumps({"questions": questions})),
     )
+    return query(
+        "SELECT * FROM quiz_decks WHERE user_id = ? AND day = ?",
+        (user_id, day),
+        one=True,
+    )
+
+
+@bp.post("/quiz/today")
+@login_required
+def quiz_deal():
+    """Deal today's deck — normally a no-op that returns the deck the
+    deal-quizzes cron already wrote; the build path below is the fallback for
+    a first-ever quiz or a Pi whose cron line isn't installed."""
+    day = _quiz_day(current_user.id)
     row = query(
         "SELECT * FROM quiz_decks WHERE user_id = ? AND day = ?",
         (current_user.id, day),
         one=True,
     )
+    if row:
+        # Already dealt — the dial, if it moved, applies to tomorrow's deck.
+        return jsonify(_quiz_deck_json(current_user.id, day, row))
+
+    level = _body().get("level")
+    level = level if isinstance(level, int) and 1 <= level <= 5 else 3
+    # Remember the dial server-side: the pre-dealer writes tomorrow's deck
+    # before the client is awake to send a level with it.
+    execute("UPDATE users SET quiz_level = ? WHERE id = ?", (level, current_user.id))
+
+    questions, abort = build_quiz_questions(current_user.id, level, _generate, gate=_gate)
+    if abort is not None:
+        return abort
+    if not questions:
+        return _err("generation_failed", "The quiz wouldn't deal. Try again in a moment.", 502)
+
+    row = store_quiz_deck(current_user.id, day, level, questions)
     return jsonify(_quiz_deck_json(current_user.id, day, row))
+
+
+@bp.post("/quiz/level")
+@login_required
+def quiz_level():
+    """The challenge dial, persisted. Today's deck is already dealt by the
+    time anyone touches the dial, so it sets how *tomorrow's* pre-dealt deck
+    is written."""
+    level = _body().get("level")
+    if not (isinstance(level, int) and 1 <= level <= 5):
+        return _err("bad_request", "level 1-5, please.", 400)
+    execute("UPDATE users SET quiz_level = ? WHERE id = ?", (level, current_user.id))
+    return jsonify({"level": level})
 
 
 @bp.post("/quiz/answer")
@@ -1141,7 +1196,7 @@ def quiz_answer():
             1 if correct else 0,
         ),
     )
-    return jsonify({"streak": _quiz_streak(current_user.id, _quiz_day())})
+    return jsonify({"streak": _quiz_streak(current_user.id, _quiz_day(current_user.id))})
 
 
 # ── door plates ──────────────────────────────────────────────────────────

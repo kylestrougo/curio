@@ -143,7 +143,7 @@ export default function Home({ w }) {
             Daily quiz
           </span>
           <span className="quiz-card-text">
-            Six questions, one truth apiece hiding among the lies — some dealt from your
+            Five questions, one truth apiece hiding among the lies — some dealt from your
             own trail. Every miss becomes a door.
           </span>
         </button>

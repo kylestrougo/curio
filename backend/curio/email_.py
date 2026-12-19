@@ -131,6 +131,20 @@ def _local_now(prefs, now: datetime) -> datetime:
     return now.astimezone(_user_tz(prefs))
 
 
+def user_zone(user_id: int) -> ZoneInfo:
+    """The zone a user's calendar day runs on, by user id.
+
+    The quiz borrows the email system's timezone capture: its deck must turn
+    at the user's own midnight, not UTC's — a New York evening is already
+    tomorrow in UTC. Users who never saved email settings have no prefs row
+    and fall to CURIO_DEFAULT_TZ, same as the email schedule does.
+    """
+    row = query(
+        "SELECT timezone FROM email_prefs WHERE user_id = ?", (user_id,), one=True
+    )
+    return _user_tz(row if row is not None else {"timezone": ""})
+
+
 # ── preferences ─────────────────────────────────────────────────────────
 
 

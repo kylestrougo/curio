@@ -114,7 +114,10 @@ crontab -e   # paste from deploy/crontab.example
 
 The email job runs hourly and decides for itself who is due — a user who picked
 07:00 gets it at 07:00 **on their own clock** (the browser reports a timezone
-when settings are saved), and nobody receives two in a day. Rows saved before
+when settings are saved), and nobody receives two in a day. The quiz pre-dealer
+(`flask deal-quizzes`, also hourly) works the same way: the quiz "day" runs on
+each user's own clock, and the first run after a user's midnight writes their
+fresh deck so it's waiting before they wake. Rows saved before
 timezones existed fall back to `CURIO_DEFAULT_TZ` — set it in `.env`
 (`America/New_York` on the original Pi) or those users stay on UTC hours.
 

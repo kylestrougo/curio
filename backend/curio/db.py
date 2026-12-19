@@ -79,6 +79,9 @@ def init_db() -> None:
     # client falls back to a realm-derived mood; nothing backfills it.
     _ensure_column(db, "page_cache", "mood", "TEXT")
     _ensure_column(db, "page_cache", "move", "TEXT")
+    # The quiz challenge dial, persisted so the deal-quizzes cron knows how
+    # hard to write tomorrow's deck. NULL falls back to the last deck's level.
+    _ensure_column(db, "users", "quiz_level", "INTEGER")
     # When a plate fetch last ran, gating the six-hour fresh look for
     # struck-out titles (added after the first plates deploy).
     _ensure_column(db, "plates", "last_try", "TEXT")

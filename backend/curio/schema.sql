@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS users (
     email         TEXT    NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT    NOT NULL,
     role          TEXT    NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
-    created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+    created_at    TEXT    NOT NULL DEFAULT (datetime('now')),
+    quiz_level    INTEGER                          -- challenge dial 1-5; NULL = never set
 );
 
 CREATE TABLE IF NOT EXISTS wanders (
@@ -136,14 +137,14 @@ CREATE TABLE IF NOT EXISTS page_cache (
     created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- The daily quiz: one deck per user per day, dealt once and replayed from
--- here on every visit, so a second tap on the quiz never costs a second
--- generation. deck_json holds the full question list, reveal answers and
--- all — the quiz is self-graded, so the client holding the answers cheats
--- nobody but the holder.
+-- The daily quiz: one deck per user per day, dealt once (normally by the
+-- deal-quizzes cron, overnight) and replayed from here on every visit, so a
+-- second tap on the quiz never costs a second generation. deck_json holds
+-- the full question list, reveal answers and all — the quiz is self-graded,
+-- so the client holding the answers cheats nobody but the holder.
 CREATE TABLE IF NOT EXISTS quiz_decks (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    day        TEXT    NOT NULL,                 -- YYYY-MM-DD (UTC)
+    day        TEXT    NOT NULL,                 -- YYYY-MM-DD on the user's own clock
     level      INTEGER NOT NULL DEFAULT 3,       -- the challenge dial, 1-5
     deck_json  TEXT    NOT NULL,
     created_at TEXT    NOT NULL DEFAULT (datetime('now')),

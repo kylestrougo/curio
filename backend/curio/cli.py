@@ -47,6 +47,71 @@ def housekeeping_command():
     )
 
 
+@click.command("deal-quizzes")
+@click.option("--user-id", type=int, default=None, help="Deal for one user now (if not already dealt).")
+@with_appcontext
+def deal_quizzes_command(user_id):
+    """Pre-deal today's quiz for recent quizzers whose local day has none yet.
+
+    Hourly cron. "Today" is each user's own calendar day (their saved zone,
+    else CURIO_DEFAULT_TZ), so the first run after a user's midnight finds the
+    hole and writes the fresh deck — it is waiting before they wake, never a
+    "deal" tap and a multi-second wait. Only users who actually quizzed in the
+    last 14 days are dealt for: a dormant account's deck would be two wasted
+    generations a day, and their first visit back builds one on demand.
+
+    Runs off cron, so like warm-cache it bypasses the per-user quota — the
+    only budget spent is the shared OpenRouter key's: at most two calls per
+    active quizzer per day.
+    """
+    from .api import build_quiz_questions, _quiz_day, store_quiz_deck
+    from .llm import LLMError, generate
+
+    def gen(system, user, intent, validate=None):
+        try:
+            return generate(system, user, intent=intent, validate=validate), None
+        except LLMError as exc:
+            return None, f"{intent}: {exc}"
+
+    if user_id is not None:
+        targets = [user_id]
+    else:
+        targets = [
+            r["user_id"]
+            for r in query(
+                "SELECT DISTINCT user_id FROM quiz_decks WHERE day >= date('now', '-14 days') "
+                "UNION SELECT DISTINCT user_id FROM quiz_answers WHERE day >= date('now', '-14 days')"
+            )
+        ]
+
+    dealt = skipped = failed = 0
+    for uid in targets:
+        day = _quiz_day(uid)
+        if query(
+            "SELECT 1 FROM quiz_decks WHERE user_id = ? AND day = ?", (uid, day), one=True
+        ):
+            skipped += 1
+            continue
+        row = query(
+            "SELECT COALESCE(quiz_level, (SELECT level FROM quiz_decks "
+            "WHERE user_id = users.id ORDER BY day DESC LIMIT 1), 2) AS level "
+            "FROM users WHERE id = ?",
+            (uid,),
+            one=True,
+        )
+        if row is None:  # deleted account still in the 14-day window
+            skipped += 1
+            continue
+        questions, abort = build_quiz_questions(uid, row["level"], gen)
+        if questions:
+            store_quiz_deck(uid, day, row["level"], questions)
+            dealt += 1
+        else:
+            failed += 1
+            click.echo(f"user {uid}: {abort or 'every question was dropped'}")
+    click.echo(f"dealt={dealt} skipped={skipped} failed={failed}")
+
+
 @click.command("make-admin")
 @click.argument("email")
 @with_appcontext
@@ -1135,6 +1200,7 @@ def judge_prompts_command(run_path, judge_model, pace, yes):
 
 def init_app(app) -> None:
     app.cli.add_command(send_due_emails_command)
+    app.cli.add_command(deal_quizzes_command)
     app.cli.add_command(housekeeping_command)
     app.cli.add_command(make_admin_command)
     app.cli.add_command(model_status_command)

@@ -111,25 +111,21 @@ const FACES = {
   },
   eerie: {
     // One brow up, one clamped down; pupils shrunk to wary points, both
-    // glancing the same way; the whisper grown into a visible cold wisp.
+    // glancing the same way. The face alone carries it — no props.
     brows: 'M58 17 q13 -9 27 -4 M116 30 q13 -1 24 5',
     pupils: [
       [59, 65, 4.5],
       [111, 65, 4.5],
     ],
-    // Top-left, like drowsy's Zs — the right side is solid tuft ink, where
-    // an ink-coloured wisp simply vanishes (the old tiny whisper's fate).
-    whisper: 'M20 8 q8 6 0 14 q-8 8 0 14',
   },
   puzzled: {
-    // The question mark floats where drowsy hangs his Zs — the one prop
-    // that reads instantly at 50px, where split pupils alone don't.
+    // Split pupils and mismatched brows carry it; the free hand grips
+    // the page as if re-reading the line.
     brows: 'M58 17 q13 -10 27 -5 M116 30 q13 -2 24 4',
     pupils: [
       [84, 47, 7],
       [136, 51, 7],
     ],
-    qmark: 'M14 16 q0 -12 13 -12 q13 0 13 11 q0 8 -9 11 l-2 7 M27 40 l0 2',
     oneHand: true,
     pageGrip: [130, 88],
   },
@@ -271,19 +267,6 @@ export default function Scholar({ mood, move, realm, event, size = 56, still = f
       {/* ── mood props drawn on the head layer ── */}
       {face.ticks && !blinking && (
         <path d={face.ticks} stroke={INK} strokeWidth="4" strokeLinecap="round" />
-      )}
-      {face.whisper && !blinking && (
-        <path d={face.whisper} stroke={INK} strokeWidth="3.5" fill="none" strokeLinecap="round" opacity=".7" />
-      )}
-      {face.qmark && !blinking && (
-        <path
-          d={face.qmark}
-          stroke={INK}
-          strokeWidth="4"
-          fill="none"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
       )}
       {face.zs && (
         <path

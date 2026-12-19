@@ -55,12 +55,14 @@ export const FONT_SIZES = [
   ['largest', 'Largest', 1.3],
 ];
 
+// Large is the house default: readers who never touched the setting get it;
+// Regular stays available as an explicit pick (stored like any other).
 export function getFontSizeChoice() {
   try {
     const s = localStorage.getItem(SIZE_KEY);
-    return FONT_SIZES.some(([id]) => id === s) ? s : 'regular';
+    return FONT_SIZES.some(([id]) => id === s) ? s : 'large';
   } catch {
-    return 'regular';
+    return 'large';
   }
 }
 

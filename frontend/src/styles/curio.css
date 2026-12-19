@@ -61,13 +61,8 @@ body { margin: 0; background: #F4F2EB; }
 .saved-btn:hover{border-color:var(--brass); background:rgba(var(--brass-rgb),.06);}
 .saved-btn b{color:var(--brass); font-weight:600;}
 
-.trail{display:flex; gap:4px; align-items:center; overflow-x:auto; margin-top:12px;
-  font-family:'Inter',sans-serif; font-size:calc(14px * var(--fs, 1)); scrollbar-width:none; padding-bottom:2px;}
-.trail::-webkit-scrollbar{display:none;}
-.crumb{flex:none; white-space:nowrap; color:var(--ink-soft); background:none; border:none; cursor:pointer;
-  padding:2px 2px; font:inherit; transition:color .15s;}
-.crumb:hover{color:var(--ink);}
-.crumb.here{color:var(--ink); font-weight:600;}
+/* (The breadcrumb trail row is gone — the Trail map is the way back.
+   .sep survives: Saved and the recap email preview still join titles.) */
 .sep{flex:none; color:var(--line); font-size:calc(12.5px * var(--fs, 1));}
 
 /* home */
@@ -782,12 +777,10 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 /* The Scholar's seat: right of the title, above the prose. Negative
    bottom margin lets him stand tall without stretching the title row. */
 .title-scholar{flex:none; margin:-6px -2px -24px 6px;}
-/* The page's dots ride up onto the trail line — their own corner, clear
-   of the title and the mascot alike. */
-.page-actions{position:relative; height:0; z-index:6;}
-.page-actions .menu-root{position:absolute; right:0; top:-70px;}
-.page-actions .listen{margin-top:0; background:var(--paper);}
-.trail{padding-right:46px;}
+/* The page's dots: a slim right-aligned row of their own, just above
+   the door content's top right corner. */
+.page-actions{display:flex; justify-content:flex-end; margin:2px 0 6px;}
+.page-actions .listen{margin-top:0;}
 .listen{flex:none; width:36px; height:36px; margin-top:4px; border-radius:50%;
   display:grid; place-items:center; cursor:pointer; background:none;
   border:1px solid var(--line); color:var(--ink-soft); transition:all .16s;}
@@ -1042,20 +1035,24 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   77%{transform:translate(-2.5px,1px);}
   86%{transform:translate(0,0);}
 }
-/* And every few seconds he flips a page — the fan riffles while his
-   right hand ducks out of sight to do the turning. */
+/* And every few seconds he turns a page — two quick riffles back to
+   back (he always flips two), his right hand ducking out of sight to
+   do the turning. */
 .scholar .sch-pages{transform-box:view-box; transform-origin:100px 110px; animation:sch-flip 5.5s ease-in-out 2s infinite;}
 @keyframes sch-flip{
-  0%,76%,100%{transform:scaleY(1);}
-  80%{transform:scaleY(.72);}
-  85%{transform:scaleY(1.1);}
-  90%{transform:scaleY(1);}
+  0%,70%,100%{transform:scaleY(1);}
+  73%{transform:scaleY(.72);}
+  76%{transform:scaleY(1.08);}
+  79%{transform:scaleY(1);}
+  82%{transform:scaleY(.72);}
+  85%{transform:scaleY(1.08);}
+  88%{transform:scaleY(1);}
 }
 .scholar .sch-turnhand{animation:sch-turnhand 5.5s linear 2s infinite;}
 @keyframes sch-turnhand{
-  0%,77%{opacity:1;}
-  79%,88%{opacity:0;}
-  91%,100%{opacity:1;}
+  0%,70%{opacity:1;}
+  72%,86%{opacity:0;}
+  89%,100%{opacity:1;}
 }
 
 /* The idle loops: he stands firm — no hover, no float — and each move's
@@ -1066,12 +1063,6 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   0%,48%,78%,100%{transform:none;}
   56%{transform:translateX(5.5px) rotate(4.2deg) scale(1.08);}
   68%{transform:translateX(5.5px) rotate(4.2deg) scale(1.08);}
-}
-@keyframes sch-idle-hop{
-  0%,60%,90%,100%{transform:translateY(0);}
-  67%{transform:translateY(-12px);}
-  76%{transform:translateY(2.5px) scaleY(.92);}
-  83%{transform:translateY(-5.5px);}
 }
 @keyframes sch-idle-shiver{
   0%,58%,90%,100%{transform:translateX(0);}
@@ -1103,12 +1094,6 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   60%{opacity:.92; transform:translateX(-3px) rotate(-3.5deg);}
   100%{opacity:.92; transform:none;}
 }
-@keyframes sch-hop-in{
-  0%{opacity:0; transform:translateY(9px);}
-  45%{opacity:.92; transform:translateY(-12px);}
-  70%{transform:translateY(2.5px) scaleY(.95);}
-  100%{opacity:.92; transform:translateY(0) scaleY(1);}
-}
 @keyframes sch-shiver-in{
   0%{opacity:0; transform:translateX(0);}
   30%{opacity:.92; transform:translateX(-4px) rotate(-2.4deg);}
@@ -1137,7 +1122,6 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 
 .sch-settle{animation:sch-settle-in .5s ease-out both;}
 .sch-peer{animation:sch-peer-in .7s ease-out both, sch-idle-peer 4.2s ease-in-out .9s infinite;}
-.sch-hop{animation:sch-hop-in .6s cubic-bezier(.3,1.4,.5,1) both, sch-idle-hop 4.2s ease-in-out .8s infinite;}
 .sch-shiver{animation:sch-shiver-in .8s ease-out both, sch-idle-shiver 4.5s ease-in-out 1s infinite;}
 .sch-bounce{animation:sch-bounce-in .8s cubic-bezier(.3,1.5,.5,1) both, sch-idle-bounce 3.6s ease-in-out 1s infinite;}
 .sch-nod{animation:sch-nod-in .9s ease-out both, sch-idle-nod 4.2s ease-in-out 1s infinite;}

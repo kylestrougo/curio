@@ -148,12 +148,12 @@ export const TOUR_STEPS = [
   {
     id: 'fork',
     eyebrow: 'Doubling back',
-    text: '**Double back** anytime. Nothing is lost — the **trail forks**.',
-    target: { sel: '.trail' },
+    text: '**Double back** anytime from the Trail map. Nothing is lost — the **trail forks**.',
+    target: { sel: '.page p.blurb' },
     async before(ctx) {
-      // Double back to ELIZA on the trail and open a different door — the
-      // map scene inherits a real fork.
-      await ctx.click('.trail .crumb', 'chatbot that fooled');
+      // Double back to ELIZA (the first stop) and open a different door —
+      // the map scene inherits a real fork.
+      ctx.w().goToCrumb(0);
       await ctx.waitFor('.page p.blurb', { text: 'pattern matching', timeout: 8000 });
       await ctx.pause(700);
       await ctx.click('.page .doors .door', 'winter that froze');

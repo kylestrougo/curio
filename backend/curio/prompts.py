@@ -27,7 +27,7 @@ _MOOD_CHOICES = "|".join(f'"{m}"' for m in MOODS)
 # The movement menu: how the mascot enters the page. Same contract as the
 # moods — the model only selects, the acting itself is fixed CSS, so an
 # adventurous pick can look odd but never be wrong.
-MOVES = ("settle", "peer", "hop", "shiver", "bounce", "nod")
+MOVES = ("settle", "peer", "shiver", "bounce", "nod")
 _MOVE_CHOICES = "|".join(f'"{m}"' for m in MOVES)
 
 # The ids alone are too vague to file the whole of human curiosity ("mind"?
@@ -145,7 +145,7 @@ def page_shape(blurb_spec: str = _BLURB_SPEC) -> str:
         # scholar mascot who presents each page.
         f'"mood": {_MOOD_CHOICES} — the feeling this subject should put on a reader\'s face, '
         f'"move": {_MOVE_CHOICES} — how the page\'s little scholar mascot should enter: '
-        'match the subject\'s energy (hop or bounce for joyful, shiver for eerie, '
+        'match the subject\'s energy (bounce for joyful, shiver for eerie, '
         'peer for mysterious, nod for solemn, settle for calm)}. '
         f"The realms are: {_REALM_MENU}. "
         "Return exactly 5 buttons that are a lively mix of surprising facts, provocative open questions, "

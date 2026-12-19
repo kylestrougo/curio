@@ -24,20 +24,20 @@ const MOODS = ['curious', 'awed', 'amused', 'eerie', 'puzzled', 'triumphant'];
 // The movement menu (mirrors prompts.MOVES). The director may pick one
 // directly; MOOD_PLAY is the fallback when he only picked a mood (or for
 // pages from before moves existed).
-const MOVES = ['settle', 'peer', 'hop', 'shiver', 'bounce', 'nod'];
+const MOVES = ['settle', 'peer', 'shiver', 'bounce', 'nod'];
 const MOOD_PLAY = {
   curious: 'settle',
   awed: 'peer',
   amused: 'bounce',
   eerie: 'shiver',
   puzzled: 'peer',
-  triumphant: 'hop',
+  triumphant: 'bounce',
 };
 
 // Event reactions are deliberately not LLM-addressable — the event itself
 // is the signal (a right answer needs no taste to celebrate).
 const EVENT_FACE = { right: 'triumphant', wrong: 'puzzled', streak: 'triumphant', sleep: 'drowsy' };
-const EVENT_PLAY = { right: 'hop', wrong: 'settle', streak: 'hop', sleep: 'nod-off' };
+const EVENT_PLAY = { right: 'bounce', wrong: 'settle', streak: 'bounce', sleep: 'nod-off' };
 
 // Old pages and legacy cache rows have no mood; the realm stands in.
 const REALM_MOOD = {

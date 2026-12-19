@@ -1,4 +1,3 @@
-import React, { useEffect, useRef } from 'react';
 import Kebab from './Kebab.jsx';
 
 // Little widget icons for the header buttons — same hand-rolled 24-box style
@@ -50,16 +49,8 @@ function PersonIcon() {
 }
 
 export default function Header({ w, user, onSignOut }) {
-  const { view, trail, visitedRef, goToCrumb, setView } = w;
+  const { visitedRef, goToCrumb, setView } = w;
   const signedIn = !!(user && user.id != null);
-
-  // A long trail overflows to the right; keep the newest crumb — where the
-  // reader actually stands — in view. The older stops are a swipe away.
-  const trailRef = useRef(null);
-  useEffect(() => {
-    const el = trailRef.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, [trail.length, view]);
 
   return (
     <div className="top">
@@ -124,24 +115,6 @@ export default function Header({ w, user, onSignOut }) {
         </div>
       </div>
 
-      {view === 'page' && (
-        <div className="trail" ref={trailRef}>
-          <button className="crumb" onClick={() => goToCrumb(-1)}>
-            Home
-          </button>
-          {trail.map((p, i) => (
-            <React.Fragment key={i}>
-              <span className="sep">›</span>
-              <button
-                className={'crumb' + (i === trail.length - 1 ? ' here' : '')}
-                onClick={() => goToCrumb(i)}
-              >
-                {p.title}
-              </button>
-            </React.Fragment>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

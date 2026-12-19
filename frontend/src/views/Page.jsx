@@ -355,17 +355,20 @@ export default function Page({ w }) {
           // The blurb is arriving — show it under the provisional title.
           // Buttons appear when the full page lands.
           <div className="page-skeleton">
-            {/* He reads along as the words funnel in — still (no entrance;
-                the performance waits for the landed page's directed mood),
-                breathing, blinking over the growing text. */}
-            <span className="mascot-perch">
-              <Scholar size={48} mood="curious" still />
-            </span>
-            {pendingDoor && (
-              <h2 className="ghost-title">
-                {pendingDoor.surprise ? 'Somewhere unexpected…' : pendingDoor.label}
-              </h2>
-            )}
+            {/* The same title-row the landed page uses, Scholar in the
+                same seat at the same size — so when the real page arrives
+                nothing jumps, nothing shoves. He reads along, still (no
+                entrance; the performance waits for the directed mood). */}
+            <div className="title-row">
+              {pendingDoor && (
+                <h2 className="ghost-title">
+                  {pendingDoor.surprise ? 'Somewhere unexpected…' : pendingDoor.label}
+                </h2>
+              )}
+              <span className="title-scholar">
+                <Scholar size={84} mood="curious" still />
+              </span>
+            </div>
             <p className="blurb streaming">{streamingBlurb}</p>
           </div>
         ) : (
@@ -386,8 +389,9 @@ export default function Page({ w }) {
         </div>
       ) : current ? (
         <>
-          {/* The page's dots sit up on the trail line, in their own
-              corner — the title row belongs to the title and the Scholar. */}
+          {/* The page's dots: a slim row of their own above the door
+              content — the title row belongs to the title and the
+              Scholar. */}
           <div className="page-actions">
             <Kebab
               buttonClass={'listen' + (read.speaking || shareState === 'copied' ? ' on' : '')}

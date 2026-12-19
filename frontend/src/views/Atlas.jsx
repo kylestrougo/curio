@@ -374,14 +374,11 @@ export default function Atlas({ w }) {
 
   return (
     <div className="atlas">
-      <div className="atlas-head">
-        <div className="ey">Your atlas</div>
-        {toggle}
-      </div>
       <h2>
         The shape of your <i>curiosity</i>.
       </h2>
       <p className="lede">Every door you’ve opened, settled into its territory.</p>
+      {toggle}
       {totalDoors > 0 && (
         <div className="atlas-search">
           <input

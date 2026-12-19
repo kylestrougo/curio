@@ -25,7 +25,9 @@ export const TOUR_STEPS = [
     async before(ctx) {
       ctx.w().goToCrumb(-1);
       // Let the scripted hand swap in before the spotlight lands on it.
-      await ctx.waitFor('[data-tour="doors"] .door', { text: 'fooled its users', timeout: 9000 }).catch(() => {});
+      // (The ELIZA door leads the hand, so it sits in the hero card above
+      // this mosaic — any door here means the deal has landed.)
+      await ctx.waitFor('[data-tour="doors"] .door', { timeout: 9000 }).catch(() => {});
     },
   },
   {
@@ -100,8 +102,8 @@ export const TOUR_STEPS = [
     text: 'The page **takes questions** — answers stay pinned where you asked them.',
     target: { sel: '.qa-list' },
     async before(ctx) {
-      await ctx.setInput('.lens-ask .ask input', 'Did ELIZA actually understand anything?');
-      await ctx.click('.lens-ask .ask button');
+      await ctx.setInput('.askbar .ask input', 'Did ELIZA actually understand anything?');
+      await ctx.click('.askbar .ask button');
       await ctx.waitUntil(
         () =>
           document.querySelector('.qa-list .qa .a') &&
@@ -118,9 +120,9 @@ export const TOUR_STEPS = [
       'right here. **No match, no card.**',
     target: { sel: '.wiki-card' },
     async before(ctx) {
-      await ctx.waitFor('.wiki-card', { timeout: 10000 });
-      if (!document.querySelector('.wiki-drop')) await ctx.click('.wiki-toggle');
-      await ctx.waitFor('.wiki-drop', { timeout: 4000 }).catch(() => {});
+      await ctx.waitFor('.wiki-toggle', { timeout: 10000 });
+      if (!document.querySelector('.wiki-fold.open')) await ctx.click('.wiki-toggle');
+      await ctx.waitFor('.wiki-fold.open .wiki-drop', { timeout: 4000 }).catch(() => {});
     },
   },
   {

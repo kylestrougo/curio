@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Newsreader:ital,opsz@0,6..72;1,6..72&family=Inter:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&display=swap');
 
 /* ─────────────────────────────────────────────────────────────
    Host page. The prototype lived inside an artifact frame; here the
@@ -23,71 +23,75 @@ body { margin: 0; background: #F4F2EB; }
   --shadow-rgb:28,43,58;
   --on-accent:#FBFAF6; --bad:#8C3A2B;
   --line:rgba(var(--ink-rgb),0.13);
+  /* The redesign's second rail of tokens. --line is the subtle border
+     (dividers, icon-button outlines); --line2 the card/pill/input outline;
+     --ink-read the long-form reading colour. The four topic tints dress the
+     door cards — each a surface / border / label-text triple, assigned per
+     card by a stable hash so a topic always wears the same colour. */
+  --line2:rgba(var(--ink-rgb),0.22);
+  --ink-read:#2B3D50;
+  --tg-bg:#F0E6CB; --tg-bd:#D9C796; --tg-tx:#8A6418;
+  --tb-bg:#E2EAF1; --tb-bd:#C2D1DD; --tb-tx:#3E5C76;
+  --ts-bg:#E6ECDF; --ts-bd:#C7D2BB; --ts-tx:#55704E;
+  --tc-bg:#F2E4D9; --tc-bd:#DFC5B1; --tc-tx:#9A552E;
   /* Every font-size below is written calc(<px> * var(--fs, 1)). --fs is the
      reader's text-size choice from settings, set on <html> by theme.js (and
      inline in index.html before first paint) — deliberately NOT declared
      here, where it would shadow that. Type scales; layout holds still. New
      font-size rules should follow the same pattern. */
   background:var(--paper); color:var(--ink);
-  font-family:'Newsreader',Georgia,serif;
+  font-family:'Fraunces',Georgia,serif;
   min-height:100vh; width:100%;
   -webkit-font-smoothing:antialiased;
 }
 .curio-root *{box-sizing:border-box;}
-.wrap{max-width:640px; margin:0 auto; padding:0 20px 96px;}
+/* One centered column, phone-first; the fixed tab bar and ask bar reserve
+   their ground with bottom padding here and per view. */
+.wrap{max-width:520px; margin:0 auto; padding:0 20px 110px;}
 
-/* header + trail */
-.top{position:sticky; top:0; z-index:5; background:linear-gradient(var(--paper) 78%, rgba(var(--paper-rgb),0));
-  padding:12px 0 8px; margin:0 -20px; padding-left:20px; padding-right:20px;}
-.brandrow{display:flex; align-items:center; justify-content:space-between; gap:9px;}
-/* The wordmark is not a button: plain type, transparent, nothing to tap —
-   the Doors tile beside it is the way home. The mark is the brand's little
-   door: a rounded slab with a brass peephole. */
-.brand{display:flex; align-items:center; gap:8px; user-select:none;
+/* ── app header: logo + wordmark left, round buttons right ────────────── */
+.top{padding:14px 0 10px;}
+.brandrow{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+/* The mark is the brand's little door: a rounded slab with a brass peephole. */
+.brand{display:flex; align-items:center; gap:10px; user-select:none;
   background:none; border:none; padding:0; cursor:pointer; color:inherit; font:inherit; text-align:left;}
-.brand .brand-name{font-family:'Fraunces',serif; font-weight:600; font-size:calc(20px * var(--fs, 1)); letter-spacing:.2px; margin:0;}
-.mark{width:16px; height:22px; border:1.5px solid var(--ink); border-radius:2px 8px 8px 2px; position:relative;}
-.mark::after{content:""; position:absolute; right:3px; top:9px; width:3px; height:3px; border-radius:50%; background:var(--brass);}
-/* Lens-chip tiles: brass icon stacked above a bold word on a small card —
-   the same shape as the "Another angle" chips on the page view. They flex to
-   equal widths, sharing whatever the row has (capped so desktop doesn't
-   stretch them into slabs), so no tile ever crowds its own word. */
-.saved-btn{font-family:'Inter',sans-serif; font-size:calc(12px * var(--fs, 1)); font-weight:600; letter-spacing:.2px;
-  display:flex; flex-direction:column; align-items:center; gap:4px; white-space:nowrap;
-  flex:1 1 0; min-width:0; max-width:92px;
-  color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:12px;
-  padding:8px 4px; cursor:pointer; transition:all .15s;}
-.saved-btn svg{width:16px; height:16px; flex:none; color:var(--brass);}
-.saved-btn:hover{border-color:var(--brass); background:rgba(var(--brass-rgb),.06);}
-.saved-btn b{color:var(--brass); font-weight:600;}
+.brand .brand-name{font-family:'Fraunces',serif; font-weight:500; font-size:calc(26px * var(--fs, 1)); letter-spacing:.2px; margin:0;}
+.mark{width:19px; height:26px; border:1.5px solid var(--ink); border-radius:2px 9px 9px 2px; position:relative;}
+.mark::after{content:""; position:absolute; right:4px; top:11px; width:3.5px; height:3.5px; border-radius:50%; background:var(--brass);}
+.brand-actions{display:flex; gap:10px; align-items:center;}
+/* Round icon buttons: 44px circles with the subtle outline. */
+.hbtn{flex:none; width:44px; height:44px; border-radius:22px; border:1px solid var(--line);
+  background:transparent; color:var(--ink); display:flex; align-items:center; justify-content:center;
+  cursor:pointer; padding:0; transition:border-color .15s;}
+.hbtn svg{width:18px; height:18px;}
+.hbtn:hover{border-color:var(--brass);}
 
-/* (The breadcrumb trail row is gone — the Trail map is the way back.
-   .sep survives: Saved and the recap email preview still join titles.) */
+/* (.sep survives: Saved and the recap email preview still join titles.) */
 .sep{flex:none; color:var(--line); font-size:calc(12.5px * var(--fs, 1));}
 
+/* ── bottom tab bar: Doors · Trail · Atlas, fixed to the viewport ─────── */
+.tabbar{position:fixed; left:0; right:0; bottom:0; z-index:40;
+  border-top:1px solid var(--line); background:var(--paper);
+  padding:6px 12px calc(10px + env(safe-area-inset-bottom, 12px));}
+.tabbar-inner{max-width:520px; margin:0 auto; display:flex;}
+.tab{flex:1; height:56px; display:flex; flex-direction:column; gap:4px;
+  align-items:center; justify-content:center; cursor:pointer;
+  background:none; border:none; padding:0;
+  font-family:'Inter',sans-serif; font-size:calc(13px * var(--fs, 1)); color:var(--ink-soft);}
+.tab svg{width:22px; height:22px;}
+.tab.on{color:var(--brass); font-weight:600;}
+.tab b{font-weight:inherit;}
+
 /* home */
-.home{padding-top:34px; animation:fade .4s ease both;}
+.home{padding-top:2px; animation:fade .4s ease both; display:flex; flex-direction:column; gap:14px;}
 .home .ey{font-family:'Inter',sans-serif; font-size:calc(11.5px * var(--fs, 1)); letter-spacing:2px; text-transform:uppercase; color:var(--brass); font-weight:600;}
-/* Big enough to carry the page. On narrow phones the line is allowed to
-   wrap (balanced where the browser can) rather than shrink to fit. */
-.home h2{font-family:'Fraunces',serif; font-weight:400; font-size:calc(clamp(23px, 7.6vw, 42px) * var(--fs, 1));
-  line-height:1.14; margin:12px 0 10px; text-wrap:balance;}
-.home h2 i{font-style:italic;}
-.doors-label{font-family:'Inter',sans-serif; font-size:calc(11.5px * var(--fs, 1)); letter-spacing:1.5px; text-transform:uppercase; color:var(--ink-soft); margin:0 0 12px;}
-.doors-row{display:flex; align-items:center; justify-content:space-between; margin:0 0 12px;}
-.shuffle{font-family:'Inter',sans-serif; font-size:calc(12.5px * var(--fs, 1)); font-weight:500; letter-spacing:.3px;
-  display:inline-flex; align-items:center; gap:6px; color:var(--ink-soft);
-  background:none; border:1px solid var(--line); border-radius:999px; padding:5px 12px;
-  cursor:pointer; transition:all .15s;}
-.shuffle:hover{border-color:var(--brass); color:var(--ink);}
-.shuffle svg{width:13px; height:13px;}
 
 /* page */
 /* The old breadcrumb row's space, reclaimed: the title starts just
    under the header. */
-.page{padding-top:10px; animation:fade .35s ease both;}
-.page h2{font-family:'Fraunces',serif; font-weight:600; font-size:calc(30px * var(--fs, 1)); line-height:1.15; margin:0 0 14px; letter-spacing:.1px;}
-.blurb{font-size:calc(18.5px * var(--fs, 1)); line-height:1.6; margin:0 0 22px;}
+.page{padding-top:0; padding-bottom:84px; animation:fade .35s ease both;}
+.page h2{font-family:'Fraunces',serif; font-weight:400; font-size:calc(30px * var(--fs, 1)); line-height:1.2; margin:0; letter-spacing:.1px;}
+.blurb{font-size:calc(18px * var(--fs, 1)); line-height:1.61; color:var(--ink-read); margin:0 0 22px;}
 .blurb.deeper{margin-top:-6px; animation:fade .35s ease both;}
 
 /* the lens paragraph's nameplate ("THE PERSON") — set like the doors' kind
@@ -99,7 +103,7 @@ body { margin: 0; background: #F4F2EB; }
    from the prose so only the brass underline gives them away. */
 .termlink{display:inline; font:inherit; color:inherit; background:none; border:none; padding:0;
   cursor:pointer; text-decoration:underline; text-decoration-color:var(--brass);
-  text-decoration-thickness:1.5px; text-underline-offset:3px; transition:color .15s;}
+  text-decoration-thickness:1.5px; text-underline-offset:4px; transition:color .15s;}
 .termlink:hover{color:var(--brass);}
 
 /* follow-up Q&A */
@@ -117,62 +121,131 @@ body { margin: 0; background: #F4F2EB; }
 .save.on{background:var(--brass); border-color:var(--brass); color:var(--on-accent);}
 .save svg{width:14px; height:14px;}
 
-/* the quiet way deeper: a link that ends the prose mid-line */
-.more-inline{display:inline; font-family:'Newsreader',serif; font-style:italic;
-  font-size:calc(16px * var(--fs, 1)); color:var(--ink-soft); background:none; border:none; padding:0;
-  margin-left:8px; cursor:pointer; white-space:nowrap;
-  text-decoration:underline dotted; text-decoration-color:rgba(var(--brass-rgb),.65);
-  text-decoration-thickness:1.5px; text-underline-offset:3px; transition:color .15s;}
-.more-inline:hover:not(:disabled){color:var(--brass);}
-.more-inline:disabled{cursor:default; opacity:.7;}
+/* ── the action row: thin pills under the prose ──────────────────────────
+   30px tall on purpose, to save vertical space; the ::before overlay pads
+   the tap target back out to ~44px without costing layout. */
+.pillrow{display:flex; gap:10px; flex-wrap:wrap; clear:both; margin:0 0 14px;}
+.tpill{position:relative; height:30px; padding:0 14px; margin:7px 0;
+  border-radius:15px; border:1px solid var(--line2); background:var(--card); color:var(--ink);
+  font-family:'Inter',sans-serif; font-size:calc(14px * var(--fs, 1)); font-weight:600;
+  display:inline-flex; align-items:center; gap:8px; cursor:pointer; white-space:nowrap;
+  transition:border-color .15s, background .15s;}
+.tpill::before{content:""; position:absolute; inset:-7px 0;}
+.tpill svg{width:16px; height:16px; flex:none;}
+.tpill .bicon{color:var(--brass);}
+.tpill .chev{display:flex;}
+.tpill .chev svg{transition:transform .18s ease;}
+.tpill.open .chev svg{transform:rotate(180deg);}
+.tpill.gold{border-color:var(--brass); color:var(--brass); background:transparent;}
+.tpill.open{border-color:var(--brass); background:var(--tg-bg);}
+.tpill:disabled{opacity:.55; cursor:default;}
+@media (prefers-reduced-motion:reduce){ .tpill .chev svg{transition:none;} }
 
-/* the Wikipedia footnote: one collapsed line that unfolds on tap */
-.wiki-card{margin:0 0 20px; background:var(--card); border:1px solid var(--line);
-  border-radius:10px; animation:fade .4s ease both;}
-.wiki-toggle{display:flex; width:100%; align-items:center; gap:9px; cursor:pointer;
-  background:none; border:none; padding:9px 12px; text-align:left; color:inherit;}
-.wiki-line{font-family:'Inter',sans-serif; font-size:calc(13.5px * var(--fs, 1)); color:var(--ink-soft);
-  flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden;}
-.wiki-line strong{font-family:'Newsreader',serif; font-size:1.1em; font-weight:600;
-  color:var(--ink);}
-.wiki-chev{flex:0 0 auto; color:var(--ink-soft); display:flex;}
-.wiki-chev svg{width:15px; height:15px; transition:transform .18s ease;}
-.wiki-card.open .wiki-chev svg{transform:rotate(180deg);}
-.wiki-drop{display:flex; gap:12px; align-items:flex-start;
-  padding:0 12px 11px; animation:fade .25s ease both;}
-.wiki-thumb{width:48px; height:48px; object-fit:cover; border-radius:7px;
-  border:1px solid var(--line); flex:0 0 auto; order:2;}
-.wiki-extract{font-size:calc(14px * var(--fs, 1)); line-height:1.5; color:var(--ink-soft);
-  margin:0; overflow-wrap:anywhere;}
+/* ── the Wikipedia panel: unfolds in place under the action row ────────── */
+.wiki-fold{display:grid; grid-template-rows:0fr; transition:grid-template-rows .3s ease;}
+.wiki-fold.open{grid-template-rows:1fr;}
+.wiki-fold-in{overflow:hidden; min-height:0;}
+.wiki-fold:not(.open) .wiki-card{visibility:hidden;}
+.wiki-card{margin:2px 0 16px; background:var(--card); border:1px solid var(--line2);
+  border-radius:18px; padding:16px;}
+.wiki-drop{display:flex; flex-direction:column; gap:10px;}
+.wiki-ey{font-family:'Inter',sans-serif; font-size:calc(11px * var(--fs, 1));
+  letter-spacing:.16em; text-transform:uppercase; font-weight:600; color:var(--ink-soft);}
+.wiki-title{margin:0; font-family:'Fraunces',serif; font-weight:400;
+  font-size:calc(21px * var(--fs, 1)); line-height:1.24;}
+.wiki-extract{font-family:'Inter',sans-serif; font-size:calc(14px * var(--fs, 1)); line-height:1.58;
+  color:var(--ink-read); opacity:.92; margin:0; overflow-wrap:anywhere;}
+.wiki-link{align-self:flex-start; display:inline-flex; align-items:center; gap:6px;
+  font-family:'Inter',sans-serif; font-size:calc(13.5px * var(--fs, 1)); font-weight:600;
+  color:var(--brass); text-decoration:none;}
+.wiki-link svg{width:14px; height:14px;}
+.wiki-link:hover{text-decoration:underline; text-underline-offset:3px;}
+@media (prefers-reduced-motion:reduce){ .wiki-fold{transition:none;} }
 
 .next-label{font-family:'Inter',sans-serif; font-size:calc(11.5px * var(--fs, 1)); letter-spacing:1.5px; text-transform:uppercase; color:var(--ink-soft); margin:0 0 13px;}
 
-/* buttons */
-.doors{display:flex; flex-direction:column; gap:10px; animation:fade .4s ease both;}
+/* ── door cards ──────────────────────────────────────────────────────────
+   One component, size variants (Door.jsx). Every card is a single tap into
+   the door; contents are an optional topic word and the title — no kind
+   labels, no counts. Each card wears one of four topic tints, assigned by
+   a stable hash so the same topic always comes back in the same colour. */
+.doors{display:flex; flex-direction:column; gap:12px; animation:fade .4s ease both;}
 /* Doors are keyed by label: a retired door's replacement remounts alone and
    fades in by itself, while the rest of the hand holds still. */
 .doors .door{animation:fade .35s ease both;}
-.door{position:relative; text-align:left; width:100%; cursor:pointer;
-  background:var(--card); border:1px solid var(--line); border-radius:12px;
-  padding:15px 16px 15px 18px; transition:transform .14s ease, border-color .16s, box-shadow .16s;
-  display:flex; flex-direction:column; gap:5px; overflow:hidden;}
-.door::before{content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--slate);}
-.door.fact::before{background:var(--slate);}
-.door.question::before{background:var(--brass);}
-.door.topic::before{background:var(--green);}
-.door:hover{transform:translateY(-1px); border-color:var(--ink); box-shadow:0 6px 18px -12px rgba(var(--shadow-rgb),.4);}
+.door{--dr-bg:var(--card); --dr-bd:var(--line2); --dr-tx:var(--brass);
+  position:relative; text-align:left; width:100%; cursor:pointer; font-family:inherit;
+  background:var(--dr-bg); border:1px solid var(--dr-bd); border-radius:18px;
+  padding:14px; transition:transform .14s ease, box-shadow .16s;
+  display:flex; flex-direction:column; justify-content:space-between; gap:10px;
+  color:var(--ink); overflow:hidden;}
+.door.t-gold{--dr-bg:var(--tg-bg); --dr-bd:var(--tg-bd); --dr-tx:var(--tg-tx);}
+.door.t-blue{--dr-bg:var(--tb-bg); --dr-bd:var(--tb-bd); --dr-tx:var(--tb-tx);}
+.door.t-sage{--dr-bg:var(--ts-bg); --dr-bd:var(--ts-bd); --dr-tx:var(--ts-tx);}
+.door.t-clay{--dr-bg:var(--tc-bg); --dr-bd:var(--tc-bd); --dr-tx:var(--tc-tx);}
+.door:hover{transform:translateY(-1px); box-shadow:0 6px 18px -12px rgba(var(--shadow-rgb),.4);}
 .door:focus-visible{outline:2px solid var(--ink); outline-offset:2px;}
-.door .kind{font-family:'Inter',sans-serif; font-size:calc(10.5px * var(--fs, 1)); letter-spacing:1.4px; text-transform:uppercase; font-weight:600;}
-.door.fact .kind{color:var(--slate);}
-.door.question .kind{color:var(--brass);}
-.door.topic .kind{color:var(--green);}
-.door .lbl{font-size:calc(17.5px * var(--fs, 1)); line-height:1.35; color:var(--ink);}
+.door .dr-head{display:flex; flex-direction:column; gap:8px;}
+.door .topic{font-family:'Inter',sans-serif; font-size:calc(12px * var(--fs, 1)); font-weight:600; color:var(--dr-tx);}
+.door .lbl{font-family:'Inter',sans-serif; font-size:calc(14px * var(--fs, 1)); line-height:1.36; font-weight:500; color:var(--ink);}
+
+/* variants */
+.door.small{min-height:calc(133px * var(--fs, 1));}
+.door.tall{border-radius:22px; padding:16px;}
+.door.tall .lbl{font-family:'Fraunces',serif; font-size:calc(20px * var(--fs, 1)); line-height:1.25; font-weight:400;}
+.door.compact{min-height:calc(84px * var(--fs, 1)); justify-content:center;}
+.door.compact .lbl{font-size:calc(15px * var(--fs, 1)); line-height:1.34;}
+.door.shelf-s{flex:0 0 150px; min-height:calc(136px * var(--fs, 1));}
+.door.shelf-l{flex:0 0 250px; min-height:calc(160px * var(--fs, 1)); border-radius:20px; padding:18px;}
+.door.shelf-l .lbl{font-family:'Fraunces',serif; font-size:calc(21px * var(--fs, 1)); line-height:1.24; font-weight:400;}
+.door.hero{border-radius:22px; padding:22px; gap:10px; justify-content:flex-start;}
+.door.hero .ey-door{font-family:'Inter',sans-serif; font-size:calc(11px * var(--fs, 1));
+  letter-spacing:.16em; text-transform:uppercase; font-weight:600; color:var(--dr-tx);}
+.door.hero .lbl{font-family:'Fraunces',serif; font-weight:400; font-size:calc(27px * var(--fs, 1)); line-height:1.19;}
+.door.hero .open-btn{margin-top:6px; align-self:flex-start; height:44px; padding:0 20px;
+  border-radius:22px; background:var(--brass); color:var(--on-accent);
+  font-family:'Inter',sans-serif; font-weight:600; font-size:calc(14px * var(--fs, 1));
+  display:flex; align-items:center;}
+/* the "natural next step" highlight on a page */
+.door.next-hero{border-radius:22px; padding:18px; justify-content:flex-start;}
+.door.next-hero .lbl{font-family:'Fraunces',serif; font-weight:400; font-size:calc(22px * var(--fs, 1)); line-height:1.23;}
+
+/* the home mosaic: two columns, one tall card spanning two rows */
+.mosaic{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; animation:fade .4s ease both;}
+.mosaic .door{animation:fade .35s ease both;}
+.mosaic .door.tall{grid-row:span 2;}
+.mosaic .door.wide, .next-grid .door.wide{grid-column:span 2;}
+
+/* shelves: horizontally scrolling rows that bleed past the right edge */
+.shelf{display:flex; flex-direction:column; gap:10px; margin-top:2px;}
+.shelf h3{margin:0; font-family:'Fraunces',serif; font-weight:400; font-size:calc(20px * var(--fs, 1));}
+.shelf-row{display:flex; gap:12px; margin-right:-20px; padding-right:20px;
+  overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:none;}
+.shelf-row::-webkit-scrollbar{display:none;}
+.shelf-row .door{scroll-snap-align:start;}
+
+/* filter chips over the mosaic */
+.fchips{display:flex; gap:8px; margin-top:2px; overflow-x:auto; scrollbar-width:none;}
+.fchips::-webkit-scrollbar{display:none;}
+.fchip{flex:none; height:44px; padding:0 16px; border-radius:22px; cursor:pointer;
+  border:1px solid var(--line2); background:transparent; color:var(--ink);
+  font-family:'Inter',sans-serif; font-size:calc(14px * var(--fs, 1)); transition:all .15s;}
+.fchip.on{background:var(--brass); border-color:var(--brass); color:var(--on-accent); font-weight:600;}
+
+/* the trail card: pick up where you left off */
+.trailcard{display:flex; flex-direction:column; gap:4px; width:100%; text-align:left; cursor:pointer;
+  padding:14px 16px; border-radius:18px; background:var(--card); border:1px solid var(--line);
+  color:var(--ink); font-family:'Inter',sans-serif; transition:border-color .15s;}
+.trailcard:hover{border-color:var(--brass);}
+.trailcard .tc-label{font-size:calc(14px * var(--fs, 1)); font-weight:500;}
+.trailcard .tc-sub{font-size:calc(13px * var(--fs, 1)); color:var(--ink-soft);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 
 /* ask box */
 .ask{margin-top:16px; display:flex; gap:8px; align-items:center;
   border:1px dashed var(--line); border-radius:12px; padding:6px 6px 6px 15px; transition:border-color .16s;}
 .ask:focus-within{border-color:var(--ink);}
-.ask input{flex:1; border:none; background:none; font-family:'Newsreader',serif; font-size:calc(16px * var(--fs, 1)); color:var(--ink); outline:none;}
+.ask input{flex:1; border:none; background:none; font-family:'Fraunces',serif; font-size:calc(16px * var(--fs, 1)); color:var(--ink); outline:none;}
 .ask input::placeholder{color:var(--ink-soft); opacity:.75;}
 .ask button{font-family:'Inter',sans-serif; font-size:calc(13px * var(--fs, 1)); font-weight:500; cursor:pointer;
   border:none; background:var(--ink); color:var(--paper); border-radius:8px; padding:9px 14px; transition:opacity .15s;}
@@ -228,8 +301,8 @@ body { margin: 0; background: #F4F2EB; }
    provisional) and the wrapper adds no geometry of its own, so when the real
    page lands the streamed words don't move — the reader keeps their spot. */
 .page-skeleton{animation:fade .3s both;}
-.ghost-title{font-family:'Fraunces',serif; font-weight:600; font-size:calc(30px * var(--fs, 1)); line-height:1.15;
-  letter-spacing:.1px; margin:0 0 14px; color:var(--ink); opacity:.55;}
+.ghost-title{font-family:'Fraunces',serif; font-weight:400; font-size:calc(30px * var(--fs, 1)); line-height:1.2;
+  letter-spacing:.1px; margin:0; color:var(--ink); opacity:.55;}
 .ghost-line{height:14px; border-radius:7px; margin:0 0 10px; max-width:520px;
   background:linear-gradient(90deg, var(--line) 25%, var(--paper-deep, var(--line)) 50%, var(--line) 75%);
   background-size:200% 100%; animation:shimmer 1.4s linear infinite; opacity:.7;}
@@ -246,10 +319,8 @@ body { margin: 0; background: #F4F2EB; }
 /* wildcard door; on a page it's the way back out, so it faces the other
    way — text against the right edge, arrow leading it left. The home
    hand's "Surprise me" wildcard stays left-aligned with its row. */
-.door.wild{border-style:dashed;}
-.page .doors .door.wild{text-align:right;}
-.door.wild::before{background:linear-gradient(var(--brass), var(--green));}
-.door.wild .kind{color:var(--brass);}
+.door.wild{border-style:dashed; --dr-bg:transparent; --dr-bd:var(--line2); --dr-tx:var(--brass);}
+.page .doors .door.wild{text-align:right; align-items:flex-end;}
 
 /* closing the wander */
 .close-row{text-align:center; margin-top:40px;}
@@ -274,7 +345,7 @@ body { margin: 0; background: #F4F2EB; }
 .wtrail.fork{stroke:rgba(var(--slate-rgb),.42);}
 .wnode{position:absolute; display:flex; align-items:center; gap:9px; max-width:48%;
   transform:translate(-13px,-50%); background:none; border:none; padding:3px 4px;
-  cursor:pointer; text-align:left; font-family:'Newsreader',serif; font-size:calc(15.5px * var(--fs, 1));
+  cursor:pointer; text-align:left; font-family:'Fraunces',serif; font-size:calc(15.5px * var(--fs, 1));
   line-height:1.3; color:var(--ink-soft); transition:color .15s;}
 /* positioned by `right` (see WindingTrail), so the dot at the row's end
    lands on the trail point with a mirror of the base rule's -13px */
@@ -303,7 +374,7 @@ body { margin: 0; background: #F4F2EB; }
 .recap-synth{font-family:'Fraunces',serif; font-size:calc(22px * var(--fs, 1)); line-height:1.45; margin:0 0 26px;}
 .recap-thread{border-top:1px solid var(--line); padding-top:18px; margin-bottom:30px;}
 .recap-thread .tlabel{display:block; font-family:'Inter',sans-serif; font-size:calc(11px * var(--fs, 1)); letter-spacing:1.5px; text-transform:uppercase; color:var(--ink-soft); margin-bottom:8px;}
-.thread-q{font-family:'Newsreader',serif; font-style:italic; font-size:calc(18px * var(--fs, 1)); line-height:1.4; color:var(--ink);
+.thread-q{font-family:'Fraunces',serif; font-style:italic; font-size:calc(18px * var(--fs, 1)); line-height:1.4; color:var(--ink);
   background:none; border:none; padding:0; cursor:pointer; text-align:left; text-decoration:underline;
   text-decoration-color:var(--brass); text-underline-offset:4px; transition:opacity .15s;}
 .thread-q:hover{opacity:.75;}
@@ -328,14 +399,13 @@ body { margin: 0; background: #F4F2EB; }
 /* The wrapper melts out of the layout so brand, tiles and account circle
    are all direct flex items of the brandrow: space-between then spreads
    them evenly across the width — never crammed, never gappy. */
-.brand-actions{display:contents;}
 
 /* the account circle: one letter, everything personal behind it */
-.avatar-btn{flex:none; width:30px; height:30px; padding:0; border-radius:50%; cursor:pointer;
-  display:grid; place-items:center; font-family:'Inter',sans-serif; font-size:calc(13px * var(--fs, 1)); font-weight:600;
-  color:var(--ink); border:1px solid var(--brass); background:rgba(var(--brass-rgb),.1);
+.avatar-btn{flex:none; width:44px; height:44px; padding:0; border-radius:50%; cursor:pointer;
+  display:grid; place-items:center; font-family:'Inter',sans-serif; font-size:calc(15px * var(--fs, 1)); font-weight:600;
+  color:var(--ink); border:1.5px solid var(--brass); background:transparent;
   transition:all .15s;}
-.avatar-btn:hover{background:rgba(var(--brass-rgb),.22);}
+.avatar-btn:hover{background:rgba(var(--brass-rgb),.12);}
 
 /* dropdowns (Kebab.jsx): the header menu and the page's ⋯ share one skin */
 .menu-root{position:relative; display:inline-flex;}
@@ -355,30 +425,10 @@ body { margin: 0; background: #F4F2EB; }
 .menu-item:disabled{opacity:.45; cursor:default;}
 .menu-item svg{width:14px; height:14px; flex:none; color:var(--ink-soft);}
 
-/* phones: the whole row — brand, Doors, Trail, Atlas, circle — stays one line */
-@media (max-width:480px){
-  .brandrow{gap:7px;}
-  .saved-btn{padding:7px 2px; font-size:calc(11.5px * var(--fs, 1)); letter-spacing:.1px; gap:3px;}
-  .saved-btn svg{width:14px; height:14px;}
-  .avatar-btn{width:28px; height:28px; font-size:calc(12px * var(--fs, 1));}
-}
 @media (max-width:360px){
   .brandrow{gap:6px;}
-  .brand .brand-name{font-size:calc(18px * var(--fs, 1));}
-  .saved-btn{padding:6px 2px; font-size:calc(11px * var(--fs, 1));}
-  .saved-btn svg{width:13px; height:13px;}
+  .brand .brand-name{font-size:calc(22px * var(--fs, 1));}
 }
-
-/* the return hook — shown once, quietly */
-.resume{border-left:2px solid var(--brass); padding:2px 0 2px 14px; margin:0 0 26px;
-  animation:fade .4s ease both;}
-.resume .rlabel{font-family:'Inter',sans-serif; font-size:calc(11px * var(--fs, 1)); letter-spacing:1.5px;
-  text-transform:uppercase; color:var(--ink-soft); margin:0 0 6px;}
-.resume .rtitle{font-family:'Newsreader',serif; font-size:calc(17.5px * var(--fs, 1)); line-height:1.4; color:var(--ink);
-  background:none; border:none; padding:0; cursor:pointer; text-align:left;
-  text-decoration:underline; text-decoration-color:var(--brass); text-underline-offset:4px;
-  transition:opacity .15s;}
-.resume .rtitle:hover{opacity:.75;}
 
 /* generic panel — auth, settings, admin */
 .panel{padding-top:30px; animation:fade .35s ease both;}
@@ -393,7 +443,7 @@ body { margin: 0; background: #F4F2EB; }
   text-transform:uppercase; color:var(--ink-soft); font-weight:600; margin:0 0 7px;}
 .fhelp{font-family:'Inter',sans-serif; font-size:calc(12px * var(--fs, 1)); line-height:1.6; color:var(--ink-soft);
   margin:6px 0 0; opacity:.9;}
-.finput{width:100%; font-family:'Newsreader',serif; font-size:calc(16px * var(--fs, 1)); color:var(--ink);
+.finput{width:100%; font-family:'Fraunces',serif; font-size:calc(16px * var(--fs, 1)); color:var(--ink);
   background:var(--card); border:1px solid var(--line); border-radius:10px;
   padding:11px 13px; outline:none; transition:border-color .16s;}
 .finput:focus{border-color:var(--ink);}
@@ -505,7 +555,7 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .wait-card + .wait-card{margin-top:12px;}
 .wait-card .wc-eyebrow{font-family:'Inter',sans-serif; font-size:calc(11px * var(--fs, 1)); letter-spacing:1.5px;
   text-transform:uppercase; color:var(--brass); font-weight:600; margin:0 0 8px;}
-.wait-card .wc-text{font-family:'Newsreader',serif; font-size:calc(16.5px * var(--fs, 1)); line-height:1.5;
+.wait-card .wc-text{font-family:'Fraunces',serif; font-size:calc(16.5px * var(--fs, 1)); line-height:1.5;
   margin:0; color:var(--ink-soft);}
 .wait-card .wc-blank{display:inline-block; min-width:64px; border-bottom:2px solid var(--brass);}
 .wait-card.live .wc-blank{background:rgba(var(--brass-rgb),.1); border-radius:4px 4px 0 0;}
@@ -525,8 +575,10 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 }
 
 /* ── the atlas: eight territories, fog over the unvisited ─────────────── */
-.atlas{animation:fade .35s ease both;}
-.atlas-map{display:block; width:100%; height:auto; margin-top:14px;}
+.atlas{animation:fade .35s ease both; padding-top:2px;}
+/* The map runs the full width of the screen: it steps out of the page
+   padding and keeps its own aspect from the viewBox. */
+.atlas-map{display:block; width:calc(100% + 40px); height:auto; margin:10px -20px 0;}
 .isle{cursor:pointer; outline:none;}
 .isle-land{fill:rgba(var(--brass-rgb),.07); stroke:rgba(var(--brass-rgb),.55); stroke-width:1.6;
   transition:fill .15s ease, stroke .15s ease;}
@@ -536,7 +588,7 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
   stroke-dasharray:5 6;}
 .isle.fog:hover .isle-land, .isle.fog:focus .isle-land{fill:rgba(var(--slate-rgb),.06);
   stroke:rgba(var(--slate-rgb),.55);}
-.isle-name{font-family:'Newsreader',serif; font-size:calc(15px * var(--fs, 1)); fill:var(--ink);
+.isle-name{font-family:'Fraunces',serif; font-size:calc(15px * var(--fs, 1)); fill:var(--ink);
   text-anchor:middle; pointer-events:none;
   paint-order:stroke; stroke:var(--paper); stroke-width:3px; stroke-linejoin:round;}
 .isle.fog .isle-name{fill:var(--ink-soft); font-style:italic; opacity:.8;}
@@ -568,17 +620,18 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .atlas-stats{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px;}
 .astat{background:var(--card); border:1px solid rgba(var(--brass-rgb),.22);
   border-radius:10px; padding:10px 12px; min-width:0;}
-.astat-v{display:block; font-family:'Newsreader',serif; font-size:calc(17px * var(--fs, 1)); color:var(--ink);
+.astat-v{display:block; font-family:'Fraunces',serif; font-size:calc(17px * var(--fs, 1)); color:var(--ink);
   line-height:1.25; overflow-wrap:anywhere;}
 .astat-l{display:block; font-family:'Inter',sans-serif; font-size:calc(10.5px * var(--fs, 1));
   letter-spacing:.5px; text-transform:uppercase; color:var(--ink-soft); margin-top:3px;}
 
 /* panorama search — a filter over the doors already on the map */
-.atlas-search{display:flex; gap:8px; align-items:center; margin:14px 0 4px;
-  border:1px dashed var(--line); border-radius:12px; padding:8px 8px 8px 15px; transition:border-color .16s;}
+.atlas-search{display:flex; gap:8px; align-items:center; margin:0 0 4px; min-height:48px;
+  border:1px dashed var(--line2); border-radius:14px; padding:2px 8px 2px 17px;
+  background:transparent; transition:border-color .16s;}
 .atlas-search:focus-within{border-color:var(--ink);}
-.atlas-search input{flex:1; border:none; background:none; font-family:'Newsreader',serif;
-  font-size:calc(16px * var(--fs, 1)); color:var(--ink); outline:none; min-width:0;}
+.atlas-search input{flex:1; border:none; background:none; font-family:'Fraunces',serif;
+  font-size:calc(17px * var(--fs, 1)); color:var(--ink); outline:none; min-width:0;}
 .atlas-search input::placeholder{color:var(--ink-soft); opacity:.75;}
 .atlas-search input::-webkit-search-cancel-button{display:none;}
 .srch-clear{border:none; background:none; cursor:pointer; color:var(--ink-soft);
@@ -594,22 +647,28 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .srch-realm{font-family:'Inter',sans-serif; font-size:calc(10.5px * var(--fs, 1)); color:var(--ink-soft);
   flex:none; white-space:nowrap;}
 
+/* ── the atlas chrome: headline, segmented control, search ────────────── */
+.atlas h2{font-family:'Fraunces',serif; font-weight:400; font-size:calc(26px * var(--fs, 1));
+  line-height:1.23; margin:6px 0 4px;}
+.atlas h2 i{font-style:italic;}
+.atlas .lede{font-family:'Inter',sans-serif; font-size:calc(14px * var(--fs, 1)); line-height:1.43;
+  color:var(--ink-soft); margin:0 0 14px;}
+/* Panorama / Roam: one full-width track, two equal halves; the active side
+   wears the gold. (Floating on Roam it shrinks back to its own width.) */
+.atlas-toggle{display:flex; gap:4px; width:100%; background:var(--card);
+  border:1px solid var(--line); border-radius:22px; padding:4px; margin:0 0 14px;}
+.atlas-toggle button{flex:1 1 0; min-width:0; height:36px; display:inline-flex;
+  align-items:center; justify-content:center; gap:8px;
+  border:none; background:transparent; cursor:pointer;
+  font-family:'Inter',sans-serif; font-size:calc(14px * var(--fs, 1)); font-weight:500; letter-spacing:.2px;
+  color:var(--ink); border-radius:18px; transition:all .15s;}
+.atlas-toggle button svg{width:17px; height:17px; flex:none; color:var(--brass);}
+.atlas-toggle button.on{background:var(--brass); color:var(--on-accent); font-weight:600;}
+.atlas-toggle button.on svg{color:var(--on-accent);}
+
 /* ── roam: the same world at walking pace, panned by finger ───────────── */
-/* Pinned under the sticky header (same offset and paper fade as .terr-back)
-   so the Panorama/Roam choice is always in reach while scrolling. */
-.atlas-head{display:flex; align-items:center; justify-content:space-between; gap:10px;
-  position:sticky; top:60px; z-index:4; margin:0 -20px; padding:2px 20px 10px;
-  background:linear-gradient(var(--paper) 72%, rgba(var(--paper-rgb),0));}
-.atlas-toggle{display:flex; gap:3px; background:rgba(var(--ink-rgb),.05);
-  border:1px solid rgba(var(--brass-rgb),.3); border-radius:999px; padding:3px;}
-.atlas-toggle button{display:inline-flex; align-items:center; gap:7px;
-  border:1px solid transparent; background:transparent; cursor:pointer;
-  font-family:'Inter',sans-serif; font-size:calc(13px * var(--fs, 1)); font-weight:500; letter-spacing:.3px;
-  color:var(--ink-soft); padding:7px 14px; border-radius:999px; transition:all .15s;}
-.atlas-toggle button svg{width:15px; height:15px; flex:none;}
-.atlas-toggle button.on{background:var(--card); color:var(--ink);
-  border-color:rgba(var(--brass-rgb),.5); box-shadow:0 1px 4px rgba(0,0,0,.16);}
-.atlas-toggle button.on svg{color:var(--brass);}
+.roam-top .atlas-toggle{width:auto; margin:0;}
+.roam-top .atlas-toggle button{flex:none; padding:0 14px;}
 
 /* Roam mode: the map runs from right under the header's buttons to the
    bottom of the screen, and the Panorama/Roam toggle floats on the sky.
@@ -680,7 +739,7 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
    (top band) and the north compass chips (at 60), clear of both. */
 .roam-where{position:absolute; left:50%; top:96px; transform:translateX(-50%);
   pointer-events:none; z-index:1; white-space:nowrap;
-  font-family:'Newsreader',serif; font-style:italic; font-size:calc(30px * var(--fs, 1));
+  font-family:'Fraunces',serif; font-style:italic; font-size:calc(30px * var(--fs, 1));
   color:var(--ink); opacity:.32; letter-spacing:.5px;
   text-shadow:0 0 6px var(--paper), 0 0 12px var(--paper);}
 
@@ -715,10 +774,10 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 
 /* one territory, entered */
 .territory{animation:fade .35s ease both; padding-top:4px;}
-/* the way home stays pinned just under the sticky site header while the
-   trail scrolls; z 4 keeps it beneath the header (5) but over the trail */
-.terr-back{position:sticky; top:60px; z-index:4; margin:0 -20px;
-  padding:2px 20px 9px; background:linear-gradient(var(--paper) 72%, rgba(var(--paper-rgb),0));}
+/* the way home stays pinned at the top of the viewport while the trail
+   scrolls (the app header scrolls away; z 4 keeps this over the trail) */
+.terr-back{position:sticky; top:0; z-index:4; margin:0 -20px;
+  padding:8px 20px 9px; background:linear-gradient(var(--paper) 72%, rgba(var(--paper-rgb),0));}
 .terr-name{margin:10px 0 2px;}
 .terr-deal{margin:14px 0 16px;}
 
@@ -730,60 +789,69 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .rchip:hover{border-color:var(--brass); color:var(--ink);}
 .rchip.on{border-color:var(--brass); color:var(--ink); background:rgba(var(--brass-rgb),.08); font-weight:600;}
 
-/* ── the lenses: the same page, turned ───────────────────────────────────
-   One labeled instrument, visually apart from the action pills above it:
-   a dashed enclosure, a header that says what turning means, and chips
-   that each explain themselves. */
-.lens-group{margin:2px 0 30px; padding:12px 14px 13px;
-  border:1px dashed var(--line); border-radius:14px;}
-.lens-head{display:flex; align-items:baseline; gap:7px; margin:0 0 10px;
-  font-family:'Inter',sans-serif;}
-.lens-head svg{width:13px; height:13px; flex:none; color:var(--brass); align-self:center;}
-.lens-title{font-size:calc(11.5px * var(--fs, 1)); letter-spacing:1px; text-transform:uppercase;
-  font-weight:600; color:var(--ink-soft);}
-.lens-row{display:flex; align-items:stretch; flex-wrap:wrap; gap:8px;}
-.lens{font-family:'Inter',sans-serif; cursor:pointer; text-align:left;
-  display:flex; flex-direction:column; gap:2px;
-  color:var(--ink-soft); background:none; border:1px solid var(--line);
-  border-radius:11px; padding:8px 13px; transition:all .16s; white-space:nowrap;}
-.lens-top{display:inline-flex; align-items:center; gap:6px;
-  font-size:calc(12.5px * var(--fs, 1)); font-weight:600; color:var(--ink);}
-.lens-top svg{width:13px; height:13px; flex:none; color:var(--brass);}
-.lens-hint{font-size:calc(11px * var(--fs, 1)); color:var(--ink-soft);}
-.lens:hover:not(:disabled){border-color:var(--brass); background:rgba(var(--brass-rgb),.06);}
-.lens:disabled{opacity:.45; cursor:default;}
-/* the group's last move: your own question. The box sheds its border —
-   the group already draws one — and sits under a quiet dashed rule. */
-.lens-ask{margin-top:11px; padding-top:5px; border-top:1px dashed rgba(var(--ink-rgb),.11);
-  transition:border-color .16s;}
-.lens-ask:focus-within{border-top-color:var(--ink-soft);}
-.lens-ask .ask{margin-top:0; border:none; border-radius:0; padding:2px 0 0 2px;}
-.lens-ask .ask button{padding:7px 13px; font-size:calc(12.5px * var(--fs, 1)); border-radius:7px;}
+/* ── the door view's own top bar: back · Trail/Atlas pills · dots ─────── */
+.pagebar{display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:14px 0 10px;}
+.pagebar nav{display:flex; gap:8px; min-width:0;}
+.pbtn{flex:none; width:44px; height:44px; border-radius:22px; border:1px solid var(--line);
+  background:transparent; color:var(--ink); display:flex; align-items:center; justify-content:center;
+  cursor:pointer; padding:0; transition:border-color .15s;}
+.pbtn svg{width:18px; height:18px;}
+.pbtn:hover{border-color:var(--brass);}
+.ppill{height:44px; padding:0 16px; min-width:0; border-radius:22px; border:1px solid var(--line);
+  background:transparent; color:var(--ink); display:flex; align-items:center; gap:7px;
+  font-family:'Inter',sans-serif; font-size:calc(13px * var(--fs, 1)); font-weight:600;
+  cursor:pointer; white-space:nowrap; transition:border-color .15s;}
+.ppill svg{width:16px; height:16px; flex:none; color:var(--brass);}
+.ppill:hover{border-color:var(--brass);}
+.ppill b{font-weight:600;}
 
-/* phones: hints fold away (title attr remains) and each chip turns into a
-   little column — icon above, word beneath — so all three share one row,
-   no wrapping, no sideways scroll */
-@media (max-width:480px){
-  .lens-group{padding:10px 10px 11px;}
-  .lens-hint{display:none;}
-  .lens-row{flex-wrap:nowrap; gap:6px;}
-  .lens{flex:1 1 0; min-width:0; align-items:center; padding:8px 4px;}
-  .lens-top{flex-direction:column; gap:4px; font-size:calc(11.5px * var(--fs, 1)); max-width:100%;}
-  .lens-top svg{width:16px; height:16px;}
-  .lens-word{max-width:100%; overflow:hidden; text-overflow:ellipsis;}
-}
+/* ── the lenses: the same page, turned. A divider, an eyebrow with the
+   turn icon, then three equal thin pills. ─────────────────────────────── */
+.lens-group{margin:2px 0 24px; padding:16px 0 0; border-top:1px solid var(--line);}
+.lens-head{display:flex; align-items:center; gap:8px; margin:0 0 4px;
+  font-family:'Inter',sans-serif;}
+.lens-head svg{width:14px; height:14px; flex:none; color:var(--brass);}
+.lens-title{font-size:calc(11px * var(--fs, 1)); letter-spacing:.16em; text-transform:uppercase;
+  font-weight:600; color:var(--ink-soft);}
+.lens-row{display:flex; gap:8px;}
+.lens{position:relative; flex:1 1 0; min-width:0; height:30px; margin:7px 0;
+  display:flex; align-items:center; justify-content:center;
+  font-family:'Inter',sans-serif; font-size:calc(13px * var(--fs, 1)); font-weight:600;
+  color:var(--ink); background:var(--card); border:1px solid var(--line2);
+  border-radius:15px; padding:0 6px; cursor:pointer; white-space:nowrap;
+  transition:border-color .15s, background .15s;}
+.lens::before{content:""; position:absolute; inset:-7px 0;}
+.lens .lens-word{max-width:100%; overflow:hidden; text-overflow:ellipsis;}
+.lens:hover:not(:disabled){border-color:var(--brass);}
+.lens:disabled{opacity:.5; cursor:default;}
+
+/* ── the ask bar: fixed to the bottom of the door view ────────────────── */
+.askbar{position:fixed; left:0; right:0; bottom:0; z-index:40;
+  border-top:1px solid var(--line); background:var(--paper);
+  padding:12px 20px calc(14px + env(safe-area-inset-bottom, 12px));}
+.askbar-inner{max-width:520px; margin:0 auto;}
+.askbar .ask{margin:0; border:none; border-radius:0; padding:0; gap:10px;}
+.askbar .ask input{height:48px; flex:1; min-width:0; border:1px solid var(--line2);
+  background:var(--card); border-radius:24px; padding:0 18px;
+  font-family:'Inter',sans-serif; font-size:calc(15px * var(--fs, 1));}
+.askbar .ask button{flex:0 0 48px; height:48px; border-radius:24px; padding:0;
+  background:var(--brass); color:var(--on-accent);
+  display:flex; align-items:center; justify-content:center;}
+.askbar .ask button svg{width:20px; height:20px;}
+
+/* ── where to next: heading + shuffle, highlight card, compact tiles ──── */
+.next-head{display:flex; align-items:center; justify-content:space-between; margin:0 0 12px;}
+.next-head h3{margin:0; font-family:'Fraunces',serif; font-weight:400; font-size:calc(22px * var(--fs, 1));}
+.next-grid{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px;}
+.next-grid .door{animation:fade .35s ease both;}
 
 /* ── read-aloud: the page, spoken by the device ──────────────────────── */
-.title-row{display:flex; align-items:flex-start; gap:12px;}
+.title-row{display:flex; align-items:flex-end; gap:14px; margin:4px 0 16px;}
 .title-row h2{flex:1; min-width:0;}
-/* The Scholar's seat: right of the title, above the prose. Negative
-   bottom margin lets him stand tall without stretching the title row. */
-.title-scholar{flex:none; margin:-6px -2px -24px 6px;}
-/* The page's dots: tucked at the bottom right of the prose, where the
-   reading ends. clear:both drops it under the floated plate when the
-   blurb runs short. */
-.page-actions{display:flex; justify-content:flex-end; clear:both; margin:-4px 0 2px;}
-.page-actions .listen{margin-top:0;}
+/* The Scholar's seat: right of the title, above the prose, feet on the
+   title row's baseline. */
+.title-scholar{flex:none; margin:0 -2px -8px 4px;}
 .listen{flex:none; width:36px; height:36px; margin-top:4px; border-radius:50%;
   display:grid; place-items:center; cursor:pointer; background:none;
   border:1px solid var(--line); color:var(--ink-soft); transition:all .16s;}
@@ -802,16 +870,21 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
    ink turns to cream, and the brass stays lit. Everything else in
    this file reads the tokens, so this block is the entire theme.
    ───────────────────────────────────────────────────────────── */
-:root[data-theme="lamplight"] body{background:#201B12;}
+:root[data-theme="lamplight"] body{background:#1C1914;}
 :root[data-theme="lamplight"] .curio-root{
-  --paper:#201B12; --card:#2A2418; --ink:#EDE3CE; --ink-soft:#B4A88D;
-  --brass:#D2A64B; --slate:#8FAEC9; --green:#9DB58F;
-  --paper-rgb:32,27,18; --ink-rgb:237,227,206;
-  --brass-rgb:210,166,75; --brass-deep-rgb:224,186,106;
-  --slate-rgb:143,174,201; --moss-rgb:157,181,143;
+  --paper:#1C1914; --card:#262119; --ink:#F2E8D5; --ink-soft:#B3A68E;
+  --brass:#D9AB4A; --slate:#9CC0E6; --green:#A9C294;
+  --paper-rgb:28,25,20; --ink-rgb:242,232,213;
+  --brass-rgb:217,171,74; --brass-deep-rgb:228,189,104;
+  --slate-rgb:156,192,230; --moss-rgb:169,194,148;
   --shadow-rgb:0,0,0;
-  --on-accent:#201B12; --bad:#E08A70;
-  --line:rgba(var(--ink-rgb),0.16);
+  --on-accent:#1C1914; --bad:#E08A70;
+  --line:#3D3628; --line2:#4A3F28;
+  --ink-read:#E9DEC9;
+  --tg-bg:#332A17; --tg-bd:#504223; --tg-tx:#D9AB4A;
+  --tb-bg:#222B36; --tb-bd:#34424F; --tb-tx:#9CC0E6;
+  --ts-bg:#252E22; --ts-bd:#3A4734; --ts-tx:#A9C294;
+  --tc-bg:#35271F; --tc-bd:#4E3A2E; --tc-tx:#E0A585;
 }
 
 /* ── Demo mode: the landing page, the tour overlay, the exit banner ──────
@@ -880,14 +953,21 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 /* ── the daily quiz ─────────────────────────────────────────── */
 /* The Home entry: a quiet full-width card below the ask box, styled like a
    door but speaking in prose — it sells the habit, not a topic. */
-.quiz-card{display:block; width:100%; text-align:left; cursor:pointer; margin-top:22px;
-  background:var(--card); border:1px solid var(--line); border-radius:12px;
+.quiz-card{display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; text-align:left; cursor:pointer;
+  background:var(--tb-bg); border:1px solid var(--tb-bd); border-radius:18px;
   padding:14px 16px; font-family:inherit; color:var(--ink);
   transition:border-color .15s ease, transform .15s ease;}
-.quiz-card:hover{border-color:rgba(var(--brass-rgb),.55); transform:translateY(-1px);}
-.quiz-card .ey{display:block;}
-.quiz-card-text{display:block; margin-top:5px; font-size:calc(14.5px * var(--fs, 1));
-  color:var(--ink-soft); line-height:1.45;}
+.quiz-card:hover{transform:translateY(-1px);}
+.quiz-card .qc-body{display:flex; flex-direction:column; gap:5px; min-width:0;}
+.quiz-card .ey{display:block; font-family:'Inter',sans-serif; font-size:calc(11px * var(--fs, 1));
+  letter-spacing:.16em; text-transform:uppercase; font-weight:600; color:var(--tb-tx);}
+.quiz-card-text{display:block; font-family:'Inter',sans-serif; font-size:calc(14.5px * var(--fs, 1));
+  font-weight:500; color:var(--ink); line-height:1.4;}
+.quiz-play{flex:0 0 auto; height:36px; padding:0 16px; border-radius:18px;
+  background:var(--tb-tx); color:var(--paper);
+  font-family:'Inter',sans-serif; font-size:calc(14px * var(--fs, 1)); font-weight:600;
+  display:flex; align-items:center;}
 
 .quiz .ey{display:flex; align-items:center; gap:10px;}
 .quiz-streak{font-family:'Inter',sans-serif; font-size:calc(11.5px * var(--fs, 1));

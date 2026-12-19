@@ -6,7 +6,7 @@
 // and follows the device across its own evening while the choice is 'auto'.
 
 const KEY = 'curio-theme';
-const PAPER = { light: '#F4F2EB', lamplight: '#201B12' };
+const PAPER = { light: '#F4F2EB', lamplight: '#1C1914' };
 
 export function getThemeChoice() {
   try {

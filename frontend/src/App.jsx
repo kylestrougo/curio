@@ -5,6 +5,7 @@ import { clearAtlas, prefetchAtlas } from './atlasCache.js';
 import { applyTheme, watchSystemTheme } from './theme.js';
 import { useWander } from './hooks/useWander.js';
 import Header from './components/Header.jsx';
+import TabBar from './components/TabBar.jsx';
 import Home from './views/Home.jsx';
 import Page from './views/Page.jsx';
 import Saved from './views/Saved.jsx';
@@ -110,12 +111,16 @@ export default function App() {
     );
   }
 
+  // The door view draws its own top bar and ask bar; every other screen
+  // gets the app header above and the tab bar below.
+  const chromeless = resolved === 'page';
+
   return (
     <div className="curio-root" ref={w.scrollRef} style={{ overflowY: 'auto', height: '100%' }}>
       {isDemo() && !isDemoBuild && <DemoBanner />}
       {touring && <Tour w={w} onDone={() => setTouring(false)} />}
       <div className="wrap">
-        <Header w={w} user={user} onSignOut={signOut} />
+        {!chromeless && <Header w={w} user={user} onSignOut={signOut} />}
 
         {resolved === 'home' && <Home w={w} />}
         {resolved === 'page' && <Page w={w} />}
@@ -150,6 +155,7 @@ export default function App() {
           ))}
         {resolved === 'admin' && <Admin onDone={() => goToCrumb(-1)} />}
       </div>
+      {!chromeless && <TabBar w={w} signedIn={!!(user && user.id != null)} />}
     </div>
   );
 }

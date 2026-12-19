@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Door from '../components/Door.jsx';
 import AskBox from '../components/AskBox.jsx';
 import LinkedBlurb, { MarkedProse } from '../components/LinkedBlurb.jsx';
@@ -11,8 +11,17 @@ import Scholar from '../components/Scholar.jsx';
 import { LENS_LABELS } from '../hooks/useWander.js';
 import { isDemo } from '../demo/demoMode.js';
 
+// ─────────────────────────────────────────────────────────────
+// The door view. Its own chrome: a top bar (back · Trail/Atlas pills ·
+// the dots menu) instead of the app header, and a fixed ask bar along the
+// bottom instead of the tab bar. Between them: title row with the Scholar,
+// the prose, thin action pills (Tell me more · Wiki), the Wikipedia panel
+// unfolding in place, the lenses, pinned Q&A, and Where to next with the
+// first suggestion highlighted as the natural next step.
+// ─────────────────────────────────────────────────────────────
+
 // The Wikipedia footnote: fetched after the page lands, shown only when an
-// article genuinely matches. Silence is the failure mode — no card, no error.
+// article genuinely matches. Silence is the failure mode — no pill, no error.
 function useWikiFootnote(title) {
   const [wiki, setWiki] = useState(null);
   useEffect(() => {
@@ -112,6 +121,14 @@ function ShuffleIcon() {
   );
 }
 
+function BackIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M15 5l-7 7 7 7" />
+    </svg>
+  );
+}
+
 function ChevronIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -120,66 +137,38 @@ function ChevronIcon() {
   );
 }
 
-// Collapsed to one quiet line by default; the extract unfolds on tap. The
-// link out to the article is deliberately not rendered for now (the payload
-// still carries `url` so it can come back).
-function WikiCard({ wiki }) {
-  const [open, setOpen] = useState(false);
-  const lineRef = useRef(null);
-
-  // The row must stay on one line without truncation, whatever the title's
-  // length: shrink the font until the text fits (CSS can't size to content).
-  // Re-measured when the web fonts finish loading (the swap changes the
-  // text's width — measuring only at mount is how titles got clipped) and
-  // whenever the row's width changes. If even 8px can't hold it, wrapping
-  // beats clipping.
-  useLayoutEffect(() => {
-    const el = lineRef.current;
-    if (!el) return undefined;
-    const fit = () => {
-      el.style.fontSize = '';
-      el.style.whiteSpace = '';
-      if (el.scrollWidth <= el.clientWidth) return;
-      const base = parseFloat(getComputedStyle(el).fontSize);
-      const size = (base * el.clientWidth) / el.scrollWidth - 0.3;
-      if (size >= 8) {
-        el.style.fontSize = size.toFixed(2) + 'px';
-      } else {
-        el.style.fontSize = '11px';
-        el.style.whiteSpace = 'normal';
-      }
-    };
-    fit();
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(fit).catch(() => {});
-    }
-    let ro;
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(fit);
-      ro.observe(el.parentElement || el);
-    }
-    return () => {
-      if (ro) ro.disconnect();
-    };
-  }, [wiki.title]);
-
+function BookIcon() {
   return (
-    <div className={'wiki-card' + (open ? ' open' : '')}>
-      <button className="wiki-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <span className="wiki-line" ref={lineRef}>
-          Similar article from Wikipedia: <strong>{wiki.title}</strong>
-        </span>
-        <span className="wiki-chev">
-          <ChevronIcon />
-        </span>
-      </button>
-      {open && (
-        <div className="wiki-drop">
-          {wiki.thumb && <img className="wiki-thumb" src={wiki.thumb} alt="" loading="lazy" />}
-          <p className="wiki-extract">{wiki.extract}</p>
-        </div>
-      )}
-    </div>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 21a2 2 0 0 0 2 2h14v-4" />
+    </svg>
+  );
+}
+
+function OutIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 17 17 7M9 7h8v8" />
+    </svg>
+  );
+}
+
+function TrailIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="M5 20c7 0 1.5-7.5 8.5-7.5S18 5 19 4" strokeDasharray="3.2 3" />
+      <circle cx="5" cy="20" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="4" r="1.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function MapIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" />
+      <path d="M9 4v14M15 6v14" />
+    </svg>
   );
 }
 
@@ -218,37 +207,9 @@ function CheckIcon() {
 
 function TurnIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1" />
       <path d="M20.5 2.5v4h-4" />
-    </svg>
-  );
-}
-
-function ScalesIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M12 4v16M8 20h8M5 7h14" />
-      <path d="M5 7l-2.6 5.5a2.9 2.9 0 0 0 5.2 0z" />
-      <path d="M19 7l-2.6 5.5a2.9 2.9 0 0 0 5.2 0z" />
-    </svg>
-  );
-}
-
-function PersonIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <circle cx="12" cy="7.5" r="3.5" />
-      <path d="M5 20.5a7 7 0 0 1 14 0" />
-    </svg>
-  );
-}
-
-function ZoomOutIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="M8.5 11h5M16 16l4.5 4.5" />
     </svg>
   );
 }
@@ -256,27 +217,9 @@ function ZoomOutIcon() {
 // The lenses: the same page, turned. Ids are the API contract; this wording
 // is the product's.
 const LENSES = [
-  {
-    id: 'argument',
-    label: 'The argument',
-    hint: 'who disagrees, and why',
-    icon: <ScalesIcon />,
-    busy: 'Finding the dispute…',
-  },
-  {
-    id: 'person',
-    label: 'The person',
-    hint: 'whose story this is',
-    icon: <PersonIcon />,
-    busy: 'Finding the person…',
-  },
-  {
-    id: 'zoom',
-    label: 'Zoom out',
-    hint: 'the bigger picture',
-    icon: <ZoomOutIcon />,
-    busy: 'Zooming out…',
-  },
+  { id: 'argument', label: 'The argument', hint: 'who disagrees, and why', busy: 'Finding the dispute…' },
+  { id: 'person', label: 'The person', hint: 'whose story this is', busy: 'Finding the person…' },
+  { id: 'zoom', label: 'Zoom out', hint: 'the bigger picture', busy: 'Zooming out…' },
 ];
 
 function BookmarkIcon({ filled }) {
@@ -290,6 +233,7 @@ function BookmarkIcon({ filled }) {
 export default function Page({ w }) {
   const {
     current,
+    trail,
     loading,
     error,
     isSaved,
@@ -316,9 +260,16 @@ export default function Page({ w }) {
     doorsLoading,
     doorsError,
     shufflePageDoors,
+    setView,
+    goToCrumb,
   } = w;
 
   const wiki = useWikiFootnote(current && !loading ? current.title : '');
+  const [wikiOpen, setWikiOpen] = useState(false);
+  // A new door folds the panel back up.
+  const pageTitle = current ? current.title : '';
+  useEffect(() => setWikiOpen(false), [pageTitle]);
+
   // The admin switch: off means no slot, no requests, nothing else changed.
   const platesOn = platesEnabled();
   const plate = usePlate(current && !loading ? current.title : '', signedIn && platesOn);
@@ -337,19 +288,71 @@ export default function Page({ w }) {
     texts: current ? [current.blurb, ...(current.more || [])] : [],
   });
 
-  // The quiet way deeper: a link that ends the prose, not a button below it.
-  // Hidden while a deeper paragraph is streaming in — it reappears at the end
-  // of the new last paragraph when the stream settles.
   const more = (current && current.more) || [];
-  const moreTail =
-    streamingMore !== null ? null : (
-      <button className="more-inline" disabled={moreLoading} onClick={() => tellMore()}>
-        {moreLoading && activeLens === 'more' ? 'going deeper…' : 'Tell me more'}
+  const buttons = (current && current.buttons) || [];
+  const trailCount = visitedRef.current.length;
+
+  // The top bar rides every state of the view — while a page streams in,
+  // the way back is already there.
+  const topbar = (
+    <div className="pagebar">
+      <button
+        className="pbtn"
+        aria-label="Back"
+        title="Back"
+        onClick={() => goToCrumb(trail.length - 2)}
+      >
+        <BackIcon />
       </button>
-    );
+      <nav aria-label="Sections">
+        <button className="ppill" onClick={() => setView('map')}>
+          <TrailIcon />
+          Trail{trailCount ? <> · <b>{trailCount}</b></> : ''}
+        </button>
+        <button className="ppill" onClick={() => (signedIn ? setView('atlas') : setView('auth'))}>
+          <MapIcon />
+          Atlas
+        </button>
+      </nav>
+      {current && !loading ? (
+        <Kebab
+          buttonClass="pbtn"
+          buttonTitle="Page actions"
+          buttonContent={shareState === 'copied' ? <CheckIcon /> : <DotsIcon />}
+          items={[
+            {
+              key: 'save',
+              icon: <BookmarkIcon filled={isSaved} />,
+              label: isSaved ? 'Remove from saved' : 'Save this page',
+              onClick: toggleSave,
+            },
+            read.supported && {
+              key: 'listen',
+              icon: <SpeakerIcon />,
+              label: read.speaking ? 'Stop reading' : 'Read aloud',
+              onClick: read.toggle,
+            },
+            // A demo share would mint a link to nowhere; the item hides
+            // rather than failing politely.
+            signedIn &&
+            !isDemo() && {
+              key: 'share',
+              icon: <ShareIcon />,
+              label: shareState === 'busy' ? 'Sharing…' : 'Share a link',
+              disabled: shareState !== 'idle',
+              onClick: sharePage,
+            },
+          ]}
+        />
+      ) : (
+        <span className="pbtn" style={{ visibility: 'hidden' }} aria-hidden="true" />
+      )}
+    </div>
+  );
 
   return (
     <div className="page">
+      {topbar}
       {loading ? (
         streamingBlurb ? (
           // The blurb is arriving — show it under the provisional title.
@@ -366,7 +369,7 @@ export default function Page({ w }) {
                 </h2>
               )}
               <span className="title-scholar">
-                <Scholar size={84} mood="curious" still />
+                <Scholar size={88} mood="curious" still />
               </span>
             </div>
             <p className="blurb streaming">{streamingBlurb}</p>
@@ -399,7 +402,7 @@ export default function Page({ w }) {
                 mood={current.mood}
                 move={current.move}
                 realm={current.realm}
-                size={84}
+                size={88}
                 still={scholarRef.current.still}
               />
             </span>
@@ -415,12 +418,7 @@ export default function Page({ w }) {
               )}
             </span>
           )}
-          <LinkedBlurb
-            text={current.blurb}
-            terms={current.terms}
-            onOpen={(t) => openPage(t, 'topic')}
-            tail={more.length === 0 ? moreTail : null}
-          />
+          <LinkedBlurb text={current.blurb} terms={current.terms} onOpen={(t) => openPage(t, 'topic')} />
           {more.map((m, i) => {
             // A lens paragraph is stored with its angle's name as a first
             // line ("The person:\n…"); drawn here as a small label over the
@@ -433,7 +431,6 @@ export default function Page({ w }) {
                 lead={led ? led[1] : null}
                 text={led ? m.slice(led[0].length) : m}
                 onOpen={(t) => openPage(t, 'topic')}
-                tail={i === more.length - 1 ? moreTail : null}
               />
             );
           })}
@@ -445,43 +442,64 @@ export default function Page({ w }) {
               onOpen={(t) => openPage(t, 'topic')}
             />
           )}
-          {/* The page's dots: tucked at the bottom right of the prose,
-              where the reading ends. */}
-          <div className="page-actions">
-            <Kebab
-              buttonClass={'listen' + (read.speaking || shareState === 'copied' ? ' on' : '')}
-              buttonTitle="Page actions"
-              buttonContent={shareState === 'copied' ? <CheckIcon /> : <DotsIcon />}
-              items={[
-                {
-                  key: 'save',
-                  icon: <BookmarkIcon filled={isSaved} />,
-                  label: isSaved ? 'Remove from saved' : 'Save this page',
-                  onClick: toggleSave,
-                },
-                read.supported && {
-                  key: 'listen',
-                  icon: <SpeakerIcon />,
-                  label: read.speaking ? 'Stop reading' : 'Read aloud',
-                  onClick: read.toggle,
-                },
-                // A demo share would mint a link to nowhere; the item hides
-                // rather than failing politely.
-                signedIn &&
-                !isDemo() && {
-                  key: 'share',
-                  icon: <ShareIcon />,
-                  label: shareState === 'busy' ? 'Sharing…' : 'Share a link',
-                  disabled: shareState !== 'idle',
-                  onClick: sharePage,
-                },
-              ]}
-            />
+
+          {/* The action row: going deeper and the grounding check, as thin
+              pills. The Wiki pill only exists when an article matched. */}
+          <div className="pillrow">
+            <button
+              className="tpill gold more-inline"
+              disabled={moreLoading || streamingMore !== null}
+              onClick={() => tellMore()}
+            >
+              {moreLoading && activeLens === 'more' ? 'going deeper…' : 'Tell me more'}
+              <span className="chev">
+                <ChevronIcon />
+              </span>
+            </button>
+            {wiki && (
+              <button
+                className={'tpill wiki-toggle' + (wikiOpen ? ' open' : '')}
+                aria-expanded={wikiOpen}
+                onClick={() => setWikiOpen((o) => !o)}
+              >
+                <span className="bicon">
+                  <BookIcon />
+                </span>
+                Wiki
+                <span className="chev">
+                  <ChevronIcon />
+                </span>
+              </button>
+            )}
           </div>
+          {/* The Wikipedia panel unfolds in place; content below slides
+              down. The fold animates its height (reduced motion: it just
+              opens), and the collapsed panel goes invisible so nothing in
+              it can take focus. */}
+          {wiki && (
+            <div className={'wiki-fold' + (wikiOpen ? ' open' : '')}>
+              <div className="wiki-fold-in">
+                <section className="wiki-card">
+                  <div className="wiki-drop">
+                    <div className="wiki-ey">From Wikipedia</div>
+                    <h3 className="wiki-title">{wiki.title}</h3>
+                    <p className="wiki-extract">{wiki.extract}</p>
+                    {wiki.url && (
+                      <a className="wiki-link" href={wiki.url} target="_blank" rel="noopener noreferrer">
+                        Read the full article
+                        <OutIcon />
+                      </a>
+                    )}
+                  </div>
+                </section>
+              </div>
+            </div>
+          )}
+
           <div className="lens-group">
             <div className="lens-head">
               <TurnIcon />
-              <span className="lens-title">Another angle</span>
+              <span className="lens-title">See it another way</span>
             </div>
             <div className="lens-row">
               {LENSES.map((l) => (
@@ -493,25 +511,11 @@ export default function Page({ w }) {
                   title={l.hint}
                   onClick={() => tellMore(l.id)}
                 >
-                  <span className="lens-top">
-                    {l.icon}
-                    <span className="lens-word">
-                      {moreLoading && activeLens === l.id ? l.busy : l.label}
-                    </span>
+                  <span className="lens-word">
+                    {moreLoading && activeLens === l.id ? l.busy : l.label}
                   </span>
-                  <span className="lens-hint">{l.hint}</span>
                 </button>
               ))}
-            </div>
-            <div className="lens-ask">
-              <AskBox
-                value={followQ}
-                onChange={setFollowQ}
-                onSubmit={askFollowUp}
-                placeholder="…or ask your own question"
-                action="Ask"
-                disabled={qaLoading}
-              />
             </div>
           </div>
 
@@ -539,22 +543,20 @@ export default function Page({ w }) {
               )}
             </div>
           )}
-          {wiki && <WikiCard key={wiki.title} wiki={wiki} />}
-          {/* The same shuffle the home hand has, scoped to this page: one
-              generation swaps these doors for fresh ones grown from the same
-              subject. The wildcard "fresh start" door below never shuffles. */}
-          <div className="doors-row">
-            <div className="next-label" style={{ margin: 0 }}>
-              Where to next?
-            </div>
+
+          {/* Where to next: the first suggestion highlighted as the natural
+              next step, the rest as compact tiles. The same shuffle the home
+              hand has, scoped to this page. */}
+          <div className="next-head">
+            <h3>Where to next?</h3>
             <button
-              className="shuffle"
+              className="pbtn"
               disabled={doorsLoading}
               onClick={shufflePageDoors}
+              aria-label="Shuffle next doors"
               title="Deal different doors for this page"
             >
               <ShuffleIcon />
-              {doorsLoading ? 'Dealing…' : 'Shuffle'}
             </button>
           </div>
           {doorsError && (
@@ -562,18 +564,29 @@ export default function Page({ w }) {
               {doorsError}
             </div>
           )}
-          <div className="doors">
+          <div className="doors next-grid">
             {/* Keyed by label so a shuffled-in hand fades in door by door
                 while the fresh-start card below holds still. */}
-            {(current.buttons || []).map((b) => (
-              <Door key={b.label} label={b.label} type={b.type} onClick={() => openPage(b.label, b.type)} />
+            {buttons.map((b, i) => (
+              <Door
+                key={b.label}
+                label={b.label}
+                type={b.type}
+                variant={i === 0 ? 'next-hero wide' : i >= 3 ? 'compact wide' : 'compact'}
+                tint={i === 0 ? 't-gold' : undefined}
+                eyebrow={i === 0 ? 'The natural next step' : undefined}
+                onClick={() => openPage(b.label, b.type)}
+              />
             ))}
             {/* The quick way out, dealt as the hand's last card: drop this
-                thread entirely and go home to a brand-new set of doors.
-                Unlike "Close the wander" below, no recap — a fresh start.
-                Set apart from the doors above it: a back-out, right-aligned
-                with its arrow pointing the way. */}
-            <Door wild kindLabel="Fresh start" label="← Start a fresh wander" onClick={startFresh} />
+                thread entirely and go home to a brand-new set of doors. */}
+            <Door
+              wild
+              variant="compact wide"
+              topic="Fresh start"
+              label="← Start a fresh wander"
+              onClick={startFresh}
+            />
           </div>
           {visitedRef.current.length >= 3 ? (
             <div className="close-row">
@@ -587,6 +600,21 @@ export default function Page({ w }) {
           ) : (
             <div className="foot">Generated live</div>
           )}
+
+          {/* The ask bar: fixed along the bottom, always in reach. */}
+          <div className="askbar">
+            <div className="askbar-inner">
+              <AskBox
+                round
+                value={followQ}
+                onChange={setFollowQ}
+                onSubmit={askFollowUp}
+                placeholder="Ask your own question"
+                action="Ask"
+                disabled={qaLoading}
+              />
+            </div>
+          </div>
         </>
       ) : null}
     </div>

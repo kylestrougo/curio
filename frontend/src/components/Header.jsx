@@ -1,47 +1,24 @@
 import Kebab from './Kebab.jsx';
 
-// Little widget icons for the header buttons — same hand-rolled 24-box style
-// as the page-action icons, inked by the button's own text colour.
-function TrailIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <path d="M5 20c7 0 1.5-7.5 8.5-7.5S18 5 19 4" strokeDasharray="3.2 3" />
-      <circle cx="5" cy="20" r="1.6" fill="currentColor" stroke="none" />
-      <circle cx="19" cy="4" r="1.6" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
+// The app header: the nameplate on the left, round buttons on the right —
+// Shuffle (home only) and the account circle. Navigation lives in the
+// bottom tab bar now (TabBar.jsx); the door view draws its own top bar.
 
-function DoorIcon() {
+function ShuffleIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-      <path d="M6 21V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v16" />
-      <path d="M3.5 21h17" strokeLinecap="round" />
-      <circle cx="14.5" cy="13" r="1" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-function BookmarkIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-      <path d="M6 3h12a1 1 0 0 1 1 1v16l-7-4-7 4V4a1 1 0 0 1 1-1z" />
-    </svg>
-  );
-}
-
-function MapIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-      <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" />
-      <path d="M9 4v14M15 6v14" />
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M16 3h5v5" />
+      <path d="M4 20 21 3" />
+      <path d="M21 16v5h-5" />
+      <path d="m15 15 6 6" />
+      <path d="M4 4l5 5" />
     </svg>
   );
 }
 
 function PersonIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="7.5" r="3.5" />
       <path d="M5 20.5a7 7 0 0 1 14 0" />
     </svg>
@@ -49,43 +26,30 @@ function PersonIcon() {
 }
 
 export default function Header({ w, user, onSignOut }) {
-  const { visitedRef, goToCrumb, setView } = w;
+  const { view, goToCrumb, setView, shuffleDoors, shuffleTopicalDoors, topicalSeeds } = w;
   const signedIn = !!(user && user.id != null);
 
   return (
     <div className="top">
       <div className="brandrow">
-        {/* The nameplate is a second way home — same move as the Doors tile,
-            just without the card dress. A span, not an h1: headings can't
+        {/* The nameplate is a way home. A span, not an h1: headings can't
             live inside a button. */}
         <button className="brand" onClick={() => goToCrumb(-1)} aria-label="Home" title="Back to the doors">
           <span className="mark" />
           <span className="brand-name">Curio</span>
         </button>
         <div className="brand-actions">
-          {/* Each label is one span: the tile is a flex column, and a bare
-              text node + <b> would stack as two rows instead of one word. */}
-          <button className="saved-btn" onClick={() => goToCrumb(-1)}>
-            <DoorIcon />
-            <span>Doors</span>
-          </button>
-          <button className="saved-btn" onClick={() => setView('map')}>
-            <TrailIcon />
-            <span>
-              Trail{visitedRef.current.length ? <> · <b>{visitedRef.current.length}</b></> : ''}
-            </span>
-          </button>
-          {/* Signed out there is no account menu, so Saved keeps its tile. */}
-          {!signedIn && (
-            <button className="saved-btn" onClick={() => setView('saved')}>
-              <BookmarkIcon />
-              <span>Saved</span>
-            </button>
-          )}
-          {signedIn && (
-            <button className="saved-btn" onClick={() => setView('atlas')}>
-              <MapIcon />
-              <span>Atlas</span>
+          {view === 'home' && (
+            <button
+              className="hbtn"
+              aria-label="Shuffle doors"
+              title="Show me different doors"
+              onClick={() => {
+                shuffleDoors();
+                if (topicalSeeds.length) shuffleTopicalDoors();
+              }}
+            >
+              <ShuffleIcon />
             </button>
           )}
           {signedIn ? (
@@ -107,14 +71,12 @@ export default function Header({ w, user, onSignOut }) {
               ]}
             />
           ) : (
-            <button className="saved-btn" onClick={() => setView('auth')}>
+            <button className="hbtn" aria-label="Sign in" title="Sign in" onClick={() => setView('auth')}>
               <PersonIcon />
-              <span>Sign in</span>
             </button>
           )}
         </div>
       </div>
-
     </div>
   );
 }

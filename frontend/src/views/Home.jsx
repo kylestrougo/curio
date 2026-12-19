@@ -1,46 +1,29 @@
+import { useMemo, useState } from 'react';
 import Door from '../components/Door.jsx';
 import AskBox from '../components/AskBox.jsx';
+import { pickSeeds, SEED_POOL } from '../seedPool.js';
 import { isDemo } from '../demo/demoMode.js';
 
-function ShuffleIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M16 3h5v5" />
-      <path d="M4 20 21 3" />
-      <path d="M21 16v5h-5" />
-      <path d="m15 15 6 6" />
-      <path d="M4 4l5 5" />
-    </svg>
-  );
+// ─────────────────────────────────────────────────────────────
+// Doors home. Top to bottom: the Door of the day hero, the trail card,
+// the daily-quiz card, filter chips, the mosaic, then two shelves dealt
+// from the local pool. The dealt hand is the same 5 + wildcard as ever —
+// the hero is its first card, the mosaic the rest.
+// ─────────────────────────────────────────────────────────────
+
+// "computing and networks" → "Computing and networks" for the topic word.
+function topicWord(s) {
+  const d = s && s.domain;
+  return d ? d[0].toUpperCase() + d.slice(1) : undefined;
 }
 
-// The return hook. Shown once, quietly: where you left off. Just the one
-// underlined title — a door card here would repeat it. No counters, no
-// days-since, nothing to break.
-function ResumeNote({ hint, onReopen, onDismiss }) {
-  const wander = hint.wander;
-  return (
-    <div className="resume">
-      <p className="rlabel">Still open</p>
-      You left off at{' '}
-      <button className="rtitle" onClick={() => onReopen(wander.id)}>
-        {wander.lastTitle}
-      </button>
-      <p style={{ margin: '10px 0 0' }}>
-        <button className="linkbtn" onClick={onDismiss}>
-          Not now
-        </button>
-      </p>
-    </div>
-  );
-}
+// The chip row filters by door kind — the one field every door carries.
+const CHIPS = [
+  { id: 'all', word: 'All' },
+  { id: 'fact', word: 'Facts' },
+  { id: 'question', word: 'Questions' },
+  { id: 'topic', word: 'Rabbit holes' },
+];
 
 export default function Home({ w }) {
   const {
@@ -49,20 +32,19 @@ export default function Home({ w }) {
     ask,
     setAsk,
     submitAsk,
-    shuffleDoors,
-    shuffleTopicalDoors,
     openPage,
     resumeHint,
     resumeWander,
-    dismissResume,
     signedIn,
     setView,
   } = w;
 
+  const [kind, setKind] = useState('all');
+
   // The folded hand: 6 doors, the surprise wildcard holding the last cell.
   // When interests arrived, 2 of the other 5 are topical, spliced in at
-  // spread-out slots. Without interests (signed out, none saved, or the call
-  // failed) 5 general doors stand with the wildcard.
+  // spread-out slots — the hero stays general, the topicals land in the
+  // mosaic. Without interests, 5 general doors stand with the wildcard.
   const topical = topicalSeeds.slice(0, 2);
   const hand = (() => {
     const out = seeds.slice(0, 5 - topical.length);
@@ -71,59 +53,156 @@ export default function Home({ w }) {
     return out;
   })();
 
+  const hero = hand[0];
+  const mosaic = hand.slice(1);
+
+  // The shelves deal from the local pool (free — a page only generates when
+  // its door opens), skipping anything already in the hand. Keyed off the
+  // hand so the header's Shuffle re-deals the shelves along with it.
+  const handLabels = hand.map((s) => s.label);
+  const shelves = useMemo(
+    () => ({
+      minute: pickSeeds(6, handLabels, SEED_POOL.filter((s) => s.type === 'fact')),
+      rabbit: pickSeeds(6, handLabels, SEED_POOL.filter((s) => s.type === 'topic')),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [handLabels.join('\n')]
+  );
+
+  // A chip narrows the whole board to one kind: matching hand doors first,
+  // then pool doors of that kind, as a simple two-column grid.
+  const filtered = useMemo(() => {
+    if (kind === 'all') return null;
+    const fromHand = hand.filter((s) => (s.type || 'topic') === kind);
+    const fromPool = pickSeeds(
+      8 - fromHand.length,
+      handLabels,
+      SEED_POOL.filter((s) => s.type === kind)
+    );
+    return [...fromHand, ...fromPool];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, handLabels.join('\n')]);
+
   return (
     <div className="home">
-      <div className="ey">Today's doors</div>
-      <h2>
-        Follow a thread of <i>curiosity</i>.
-      </h2>
-      {resumeHint && resumeHint.wander && resumeHint.wander.lastTitle && (
-        <ResumeNote hint={resumeHint} onReopen={resumeWander} onDismiss={dismissResume} />
+      {hero && (
+        <Door
+          variant="hero"
+          tint="t-gold"
+          eyebrow="Door of the day"
+          cta="Open the door"
+          label={hero.label}
+          topic={topicWord(hero)}
+          onClick={() => openPage(hero.label, hero.type, true)}
+        />
       )}
 
-      <div className="doors-row">
-        <div className="doors-label" style={{ margin: 0 }}>
-          Pick a starting point
-        </div>
-        <button
-          className="shuffle"
-          onClick={() => {
-            shuffleDoors();
-            if (topicalSeeds.length) shuffleTopicalDoors();
-          }}
-          title="Show me different doors"
-        >
-          <ShuffleIcon />
-          Shuffle
+      {resumeHint && resumeHint.wander && resumeHint.wander.lastTitle && (
+        <button className="trailcard" onClick={() => resumeWander(resumeHint.wander.id)}>
+          <span className="tc-label">Pick up your trail</span>
+          <span className="tc-sub">You left off at {resumeHint.wander.lastTitle}</span>
         </button>
-      </div>
-      {/* One grid of 6. When interests exist, 2 of its doors come from them,
-          folded in at fixed slots (g T g T g) rather than appended — the hand
-          reads as one deal, not two rows glued together. The general hand is
-          always dealt in full, so the grid never shrinks while the topical
-          call (a generation) is still in flight. The surprise wildcard is the
-          sixth door, closing the deal.
-          Keyed per door, not per hand: when a single door hits its lifespan
-          and rotates out, only its replacement fades in — the rest hold
-          still. A shuffle changes every label, so it still fades the lot. */}
-      <div className="doors" data-tour="doors">
-        {hand.map((s) => (
-          <Door
-            key={s.label}
-            label={s.label}
-            type={s.type}
-            // The tour's pin on the first interest-grown door in the hand.
-            tour={topical[0] && s.label === topical[0].label ? 'door-topical' : undefined}
-            onClick={() => openPage(s.label, s.type, true)}
-          />
+      )}
+
+      {/* The daily quiz: signed-in only (the review half reads your trail),
+          and absent from demo mode, whose fixture backend has no deck. */}
+      {signedIn && !isDemo() && (
+        <button className="quiz-card" onClick={() => setView('quiz')}>
+          <span className="qc-body">
+            <span className="ey">Daily quiz</span>
+            <span className="quiz-card-text">Test what stuck from your doors</span>
+          </span>
+          <span className="quiz-play">Play</span>
+        </button>
+      )}
+
+      <div className="fchips" role="tablist" aria-label="Filter doors">
+        {CHIPS.map((c) => (
+          <button
+            key={c.id}
+            role="tab"
+            aria-selected={kind === c.id}
+            className={'fchip' + (kind === c.id ? ' on' : '')}
+            onClick={() => setKind(c.id)}
+          >
+            {c.word}
+          </button>
         ))}
-        <Door
-          wild
-          kindLabel="Wildcard"
-          label="✦ Surprise me — somewhere I haven't been"
-          onClick={() => openPage(null, 'topic', true, true)}
-        />
       </div>
+
+      {filtered ? (
+        <div className="mosaic" data-tour="doors">
+          {filtered.map((s) => (
+            <Door
+              key={s.label}
+              label={s.label}
+              type={s.type}
+              topic={topicWord(s)}
+              onClick={() => openPage(s.label, s.type, true)}
+            />
+          ))}
+        </div>
+      ) : (
+        <>
+          {/* The mosaic: one tall card spanning two rows, two small tiles,
+              then the hand's last door and the wildcard full-width.
+              Keyed per door, not per hand: when a single door hits its
+              lifespan and rotates out, only its replacement fades in. */}
+          <div className="mosaic" data-tour="doors">
+            {mosaic.map((s, i) => (
+              <Door
+                key={s.label}
+                label={s.label}
+                type={s.type}
+                topic={topicWord(s)}
+                variant={i === 0 ? 'tall' : i < 3 ? 'small' : 'compact wide'}
+                // The tour's pin on the first interest-grown door in the hand.
+                tour={topical[0] && s.label === topical[0].label ? 'door-topical' : undefined}
+                onClick={() => openPage(s.label, s.type, true)}
+              />
+            ))}
+            <Door
+              wild
+              variant="compact wide"
+              topic="Wildcard"
+              label="✦ Surprise me — somewhere I haven't been"
+              onClick={() => openPage(null, 'topic', true, true)}
+            />
+          </div>
+
+          <section className="shelf">
+            <h3>Got a minute?</h3>
+            <div className="shelf-row">
+              {shelves.minute.map((s) => (
+                <Door
+                  key={s.label}
+                  variant="shelf-s"
+                  label={s.label}
+                  type={s.type}
+                  topic={topicWord(s)}
+                  onClick={() => openPage(s.label, s.type, true)}
+                />
+              ))}
+            </div>
+          </section>
+
+          <section className="shelf">
+            <h3>Go down a rabbit hole</h3>
+            <div className="shelf-row">
+              {shelves.rabbit.map((s) => (
+                <Door
+                  key={s.label}
+                  variant="shelf-l"
+                  label={s.label}
+                  type={s.type}
+                  topic={topicWord(s)}
+                  onClick={() => openPage(s.label, s.type, true)}
+                />
+              ))}
+            </div>
+          </section>
+        </>
+      )}
 
       <AskBox
         value={ask}
@@ -131,23 +210,8 @@ export default function Home({ w }) {
         onSubmit={submitAsk}
         placeholder="…or start somewhere of your own"
         action="Explore"
-        style={{ marginTop: 22 }}
         tour="askbox"
       />
-
-      {/* The daily quiz: signed-in only (the review half reads your trail),
-          and absent from demo mode, whose fixture backend has no deck. */}
-      {signedIn && !isDemo() && (
-        <button className="quiz-card" onClick={() => setView('quiz')}>
-          <span className="ey" style={{ margin: 0 }}>
-            Daily quiz
-          </span>
-          <span className="quiz-card-text">
-            Five questions, one truth apiece hiding among the lies — some dealt from your
-            own trail. Every miss becomes a door.
-          </span>
-        </button>
-      )}
 
       <div className="foot">Follow your curiosity — one door at a time</div>
     </div>

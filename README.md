@@ -11,7 +11,7 @@ The production instance runs end-to-end on a Raspberry Pi 3.
 
 | The doors | A page, mid-wander | The atlas |
 |:--:|:--:|:--:|
-| <img src="docs/img/home.png" width="250" alt="Home: a Door of the Day up top, kind chips (Facts, Questions, Rabbit holes), and a mosaic of door cards above the Doors / Trail / Atlas tab bar"> | <img src="docs/img/page.png" width="250" alt="A generated page: the Scholar reading beside the title, a blurb with tappable underlined terms, Tell me more and Wiki pills, and lenses to see it another way"> | <img src="docs/img/atlas.png" width="250" alt="The atlas: hand-drawn territories with explored ones outlined and dotted with opened doors, the rest under dashed fog, with a Panorama / Roam toggle and door search"> |
+| <img src="docs/img/ui-home.png" width="250" alt="Home: a Door of the Day up top, kind chips (Facts, Questions, Rabbit holes), and a mosaic of door cards above the Doors / Trail / Atlas tab bar"> | <img src="docs/img/ui-page.png" width="250" alt="A generated page: the Scholar reading beside the title, a blurb with tappable underlined terms, Tell me more and Wiki pills, and lenses to see it another way"> | <img src="docs/img/ui-atlas.png" width="250" alt="The atlas: hand-drawn territories with explored ones outlined and dotted with opened doors, the rest under dashed fog, with a Panorama / Roam toggle and door search"> |
 
 Curio sits deliberately between two things. Social media is pure **push**: the
 algorithm decides, optimising for time-on-app. A search box is pure **pull**: all the

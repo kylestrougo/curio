@@ -190,7 +190,9 @@ function TurnIcon() {
 // The lenses: the same page, turned. Ids are the API contract; this wording
 // is the product's.
 const LENSES = [
-  { id: 'argument', label: 'The argument', hint: 'who disagrees, and why', busy: 'Finding the dispute…' },
+  // Still 'argument' on the wire — the id is the API contract — but the
+  // button now asks for the stakes, and the server brief matches.
+  { id: 'argument', label: 'Why it matters', hint: 'the stakes — so what?', busy: 'Weighing the stakes…' },
   { id: 'person', label: 'The person', hint: 'whose story this is', busy: 'Finding the person…' },
   { id: 'zoom', label: 'Zoom out', hint: 'the bigger picture', busy: 'Zooming out…' },
 ];

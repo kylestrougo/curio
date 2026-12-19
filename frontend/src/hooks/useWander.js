@@ -47,7 +47,7 @@ const RECENT_EXCLUDE = 60;
 // paragraph while it is still streaming in. The zoom lens is labelled by
 // what it delivers, not by the button that asked for it.
 export const LENS_LABELS = {
-  argument: 'The argument',
+  argument: 'Why it matters',
   person: 'The person',
   zoom: 'The bigger picture',
 };

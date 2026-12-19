@@ -458,11 +458,17 @@ def ask_prose(title: str, said: str, question: str) -> tuple[str, str]:
 # appended to the page's deeper paragraphs like any other "more". The ids
 # here are the API contract; the button wording lives client-side.
 LENSES = {
+    # Still "argument" on the wire — the id is the API contract and lives in
+    # saved paragraphs — but the brief moved from "who disagrees" to the
+    # stakes. The disputes the old brief demanded were too often manufactured;
+    # what the button owes the reader is the so-what.
     "argument": (
-        "Tell me where the real disagreement is: what experts or serious "
-        "observers genuinely dispute, got wrong for years, or still cannot "
-        "settle about this. Name who disagrees with whom where you can. If "
-        "nothing is truly contested, give the nearest open question instead."
+        "Tell me why this matters — the stakes, the so-what. What hangs on "
+        "it: what it changed or still could change, what it makes possible "
+        "or impossible, and who feels the difference beyond the specialists. "
+        "Be concrete about the consequence — a number, a life, a thing that "
+        "exists because of this — never a vague gesture at 'our "
+        "understanding of the world'."
     ),
     "person": (
         "Tell me about one person behind this — a discoverer, maker, rival, "
@@ -482,8 +488,8 @@ LENSES = {
 
 # Lens answers run short on purpose — a lens is a sharp aside, not another
 # essay. The word cap is explicit because the lens instructions themselves
-# invite sprawl ("name who disagrees", "what else belongs"), and free models
-# follow a number better than an adjective. _MARK_TERMS is restated close to
+# invite sprawl ("what it changed or still could", "what else belongs"),
+# and free models follow a number better than an adjective. _MARK_TERMS is restated close to
 # the length rule for the same reason: buried at the end of a long lens
 # instruction it was the clause models dropped first.
 _LENS_LENGTH = (

@@ -820,7 +820,7 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .lens-title{font-size:calc(11px * var(--fs, 1)); letter-spacing:.16em; text-transform:uppercase;
   font-weight:600; color:var(--ink-soft);}
 /* The pills share the row as equals while they fit, and a pill whose words
-   outgrow its third ("The argument" at Large type) wraps to its own line
+   outgrow its third ("Why it matters" at Large type) wraps to its own line
    whole — a lens the reader can't read isn't a lens. */
 .lens-row{display:flex; gap:8px; flex-wrap:wrap;}
 .lens{position:relative; flex:1 1 auto; height:30px; margin:7px 0;

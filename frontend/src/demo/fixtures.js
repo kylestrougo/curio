@@ -113,9 +113,10 @@ page({
       "of his career warning against the thing he'd made. His 1976 book Computer Power and Human Reason " +
       'argued that some decisions should never be handed to machines, however capable.',
     argument:
-      "Weizenbaum's colleagues split over ELIZA: some saw a parlor trick, others — like the psychiatrist " +
-      'Kenneth Colby — saw a future of automated therapy, and the two camps fell out. Whether a convincing ' +
-      "imitation of understanding counts as understanding is still AI's loudest argument.",
+      'Two hundred lines of pattern matching were enough to earn real confidences — that is the stake ' +
+      'ELIZA exposed, and it has only grown: millions now tell therapy apps and AI companions things ' +
+      'they tell no one else. Every rule about what chatbots may do — in medicine, in grief, with ' +
+      "children — answers what Weizenbaum's secretary did in 1966.",
     zoom:
       'ELIZA sits at the head of a long line: every chatbot since — scripted or neural — has traded on ' +
       'the same human reflex to meet language with trust. The modern systems are incomparably more ' +
@@ -169,9 +170,10 @@ page({
       'Park — work that stayed secret long past his death in 1954. The man who asked whether machines ' +
       'could think was prosecuted in 1952 for being gay; Britain pardoned him only in 2013.',
     argument:
-      'Critics say the test measures deception, not thought — a machine wins by imitating us, flaws and ' +
-      'all, so passing proves performance rather than understanding. Defenders answer that conversation ' +
-      'is as deep a probe as we have: whatever intelligence is, language is where humans show it.',
+      'The stakes stopped being philosophical the moment passing became routine: a machine that cannot ' +
+      'be told from a person can also astroturf a debate, run a romance scam, or flood a comment ' +
+      'section. Whether the text you read online was written by anyone at all is now a live question — ' +
+      'and the imitation game is why we knew to ask it.',
     zoom:
       'The test outgrew the paper: it became a cultural shorthand for the line between person and ' +
       'machine, from science fiction to CAPTCHA boxes — which are literally reversed Turing tests, ' +
@@ -215,10 +217,10 @@ page({
       'Marvin Minsky — veterans of the first collapse — warned that the boom around them would break ' +
       "within years. The debate they started gave 'AI winter' its name, and they were right.",
     argument:
-      'Each winter had two readings: skeptics said the field had been caught overselling, while ' +
-      'researchers argued the ideas were sound and merely starved of computing power. The thaw partly ' +
-      'vindicated both — today’s systems run on old ideas, like neural networks, that finally got the ' +
-      'hardware they needed.',
+      'Twice, the gap between promise and delivery erased a decade of funding and careers — which is ' +
+      'why the winters matter to anyone whose job, savings, or research now rides on AI. The ' +
+      "trillion-dollar question about today's boom — is this time different? — can only be answered by " +
+      'knowing what, exactly, went wrong the last two times.',
     zoom:
       "Boom, promise, disillusion, freeze: AI's funding history is a textbook hype cycle, and people " +
       "who lived through a winter hear its vocabulary — 'this time is different' — in every boom since, " +
@@ -493,8 +495,9 @@ export const GENERIC_MORE =
 
 export const GENERIC_LENS = {
   argument:
-    'On the real Curio this lens turns the page toward who disagrees, and why. The demo only scripts ' +
-    'the marked trail — the real thing writes this paragraph fresh, for any page.',
+    'On the real Curio this lens turns the page toward the stakes — what hangs on this, and why it ' +
+    'should matter to you. The demo only scripts the marked trail — the real thing writes this ' +
+    'paragraph fresh, for any page.',
   person:
     'On the real Curio this lens finds whose story this is and tells it. The demo only scripts the ' +
     'marked trail — the real thing writes this paragraph fresh, for any page.',

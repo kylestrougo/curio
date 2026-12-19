@@ -83,7 +83,7 @@ export const TOUR_STEPS = [
     id: 'lens',
     eyebrow: 'The lenses',
     text:
-      'Or **turn the page**: who disagrees, whose story this is, the bigger picture. Through ' +
+      'Or **turn the page**: why it matters, whose story this is, the bigger picture. Through ' +
       "**'The person'**, ELIZA becomes Joseph Weizenbaum.",
     target: { sel: '.page .blurb.deeper', pick: 'last' },
     async before(ctx) {

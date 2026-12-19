@@ -11,8 +11,7 @@ export default function TrailMap({ w }) {
     <div className="map-view">
       <h2>Where you've been</h2>
       <p className="sub">
-        Every stop of this wander — your map, not an algorithm's. Where the trail forks, you
-        doubled back and opened a different door. Tap any stop to pick up from there.
+        Every stop of this wander. Tap one to pick up from there.
       </p>
       {visited.length === 0 ? (
         <p className="empty">No territory explored yet. Open a door and the map draws itself.</p>

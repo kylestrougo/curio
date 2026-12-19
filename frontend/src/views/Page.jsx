@@ -389,40 +389,6 @@ export default function Page({ w }) {
         </div>
       ) : current ? (
         <>
-          {/* The page's dots: a slim row of their own above the door
-              content — the title row belongs to the title and the
-              Scholar. */}
-          <div className="page-actions">
-            <Kebab
-              buttonClass={'listen' + (read.speaking || shareState === 'copied' ? ' on' : '')}
-              buttonTitle="Page actions"
-              buttonContent={shareState === 'copied' ? <CheckIcon /> : <DotsIcon />}
-              items={[
-                {
-                  key: 'save',
-                  icon: <BookmarkIcon filled={isSaved} />,
-                  label: isSaved ? 'Remove from saved' : 'Save this page',
-                  onClick: toggleSave,
-                },
-                read.supported && {
-                  key: 'listen',
-                  icon: <SpeakerIcon />,
-                  label: read.speaking ? 'Stop reading' : 'Read aloud',
-                  onClick: read.toggle,
-                },
-                // A demo share would mint a link to nowhere; the item hides
-                // rather than failing politely.
-                signedIn &&
-                !isDemo() && {
-                  key: 'share',
-                  icon: <ShareIcon />,
-                  label: shareState === 'busy' ? 'Sharing…' : 'Share a link',
-                  disabled: shareState !== 'idle',
-                  onClick: sharePage,
-                },
-              ]}
-            />
-          </div>
           <div className="title-row">
             <h2>{current.title}</h2>
             {/* The Scholar's own seat: right of the title, above the
@@ -479,6 +445,39 @@ export default function Page({ w }) {
               onOpen={(t) => openPage(t, 'topic')}
             />
           )}
+          {/* The page's dots: tucked at the bottom right of the prose,
+              where the reading ends. */}
+          <div className="page-actions">
+            <Kebab
+              buttonClass={'listen' + (read.speaking || shareState === 'copied' ? ' on' : '')}
+              buttonTitle="Page actions"
+              buttonContent={shareState === 'copied' ? <CheckIcon /> : <DotsIcon />}
+              items={[
+                {
+                  key: 'save',
+                  icon: <BookmarkIcon filled={isSaved} />,
+                  label: isSaved ? 'Remove from saved' : 'Save this page',
+                  onClick: toggleSave,
+                },
+                read.supported && {
+                  key: 'listen',
+                  icon: <SpeakerIcon />,
+                  label: read.speaking ? 'Stop reading' : 'Read aloud',
+                  onClick: read.toggle,
+                },
+                // A demo share would mint a link to nowhere; the item hides
+                // rather than failing politely.
+                signedIn &&
+                !isDemo() && {
+                  key: 'share',
+                  icon: <ShareIcon />,
+                  label: shareState === 'busy' ? 'Sharing…' : 'Share a link',
+                  disabled: shareState !== 'idle',
+                  onClick: sharePage,
+                },
+              ]}
+            />
+          </div>
           <div className="lens-group">
             <div className="lens-head">
               <TurnIcon />

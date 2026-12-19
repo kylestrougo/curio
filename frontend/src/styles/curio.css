@@ -83,7 +83,9 @@ body { margin: 0; background: #F4F2EB; }
 .shuffle svg{width:13px; height:13px;}
 
 /* page */
-.page{padding-top:26px; animation:fade .35s ease both;}
+/* The old breadcrumb row's space, reclaimed: the title starts just
+   under the header. */
+.page{padding-top:10px; animation:fade .35s ease both;}
 .page h2{font-family:'Fraunces',serif; font-weight:600; font-size:calc(30px * var(--fs, 1)); line-height:1.15; margin:0 0 14px; letter-spacing:.1px;}
 .blurb{font-size:calc(18.5px * var(--fs, 1)); line-height:1.6; margin:0 0 22px;}
 .blurb.deeper{margin-top:-6px; animation:fade .35s ease both;}
@@ -777,9 +779,10 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 /* The Scholar's seat: right of the title, above the prose. Negative
    bottom margin lets him stand tall without stretching the title row. */
 .title-scholar{flex:none; margin:-6px -2px -24px 6px;}
-/* The page's dots: a slim right-aligned row of their own, just above
-   the door content's top right corner. */
-.page-actions{display:flex; justify-content:flex-end; margin:2px 0 6px;}
+/* The page's dots: tucked at the bottom right of the prose, where the
+   reading ends. clear:both drops it under the floated plate when the
+   blurb runs short. */
+.page-actions{display:flex; justify-content:flex-end; clear:both; margin:-4px 0 2px;}
 .page-actions .listen{margin-top:0;}
 .listen{flex:none; width:36px; height:36px; margin-top:4px; border-radius:50%;
   display:grid; place-items:center; cursor:pointer; background:none;

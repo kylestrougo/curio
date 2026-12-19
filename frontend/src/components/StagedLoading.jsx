@@ -92,11 +92,15 @@ export default function StagedLoading({ door, status, trailPages }) {
 
   return (
     <div className="page-skeleton">
-      {/* The Scholar waits with you — curious, breathing, nothing more. */}
-      <span className="mascot-perch">
-        <Scholar size={54} mood="curious" />
-      </span>
-      {title && <h2 className="ghost-title">{title}</h2>}
+      {/* The same title-row and Scholar seat the landed page uses, so
+          his size and spot never change across the door's phases. He
+          waits with you — curious, blinking, nothing more. */}
+      <div className="title-row">
+        {title && <h2 className="ghost-title">{title}</h2>}
+        <span className="title-scholar">
+          <Scholar size={84} mood="curious" still />
+        </span>
+      </div>
       <div className="ghost-line" />
       <div className="ghost-line short" />
       <Loading style={{ marginTop: 18 }}>

@@ -9,9 +9,9 @@ A 90-second guided tour, right in your browser — no account, no install. It is
 real frontend running on sample content, so everything you tap is the actual app.
 The production instance runs end-to-end on a Raspberry Pi 3.
 
-| The hand | A page, mid-wander | The atlas |
+| The doors | A page, mid-wander | The atlas |
 |:--:|:--:|:--:|
-| <img src="docs/img/home.png" width="250" alt="Home: a dealt hand of six door cards, each a fact, question or path"> | <img src="docs/img/page.png" width="250" alt="A generated page: blurb with tappable terms, a lens paragraph, three lenses and a question box"> | <img src="docs/img/atlas.png" width="250" alt="The atlas: eight hand-drawn territories, explored ones lit with dots, the rest under fog"> |
+| <img src="docs/img/home.png" width="250" alt="Home: a Door of the Day up top, kind chips (Facts, Questions, Rabbit holes), and a mosaic of door cards above the Doors / Trail / Atlas tab bar"> | <img src="docs/img/page.png" width="250" alt="A generated page: the Scholar reading beside the title, a blurb with tappable underlined terms, Tell me more and Wiki pills, and lenses to see it another way"> | <img src="docs/img/atlas.png" width="250" alt="The atlas: hand-drawn territories with explored ones outlined and dotted with opened doors, the rest under dashed fog, with a Panorama / Roam toggle and door search"> |
 
 Curio sits deliberately between two things. Social media is pure **push**: the
 algorithm decides, optimising for time-on-app. A search box is pure **pull**: all the
@@ -27,14 +27,22 @@ here is designed to keep you here longer than you want to be.
 
 ## What it does
 
-- **Doors.** Home offers a few tappable hooks across different domains, plus a
-  wildcard and a free-text box if you'd rather start somewhere of your own.
-- **Pages.** Each tap opens a short blurb and ~5 next steps — a mix of surprising
-  facts, provocative questions, and adjacent topics.
+- **Doors.** Home deals a Door of the Day and a hand of tappable hooks — facts,
+  questions and rabbit holes, filterable by kind — plus a wildcard and a free-text
+  box if you'd rather start somewhere of your own. A door you've opened never
+  comes back: the app remembers every walked door, in the browser and on the
+  server, and deals fresh ones instead.
+- **Pages.** Each tap opens a short blurb whose key terms are themselves doors,
+  lenses that retell the idea another way, a Wikipedia panel, and a handful of
+  next steps. The Scholar — a small hand-inked companion — reads along; the same
+  LLM call that writes the page picks his mood, so he costs nothing extra.
 - **Depth on demand.** "Tell me more" goes a level deeper, as many times as you like.
-  Inline follow-up Q&A answers anything the page raised.
-- **A trail, and a map.** Breadcrumbs for where you are; a tree view of every branch
-  you walked. Your map, not an algorithm's.
+  An always-in-reach ask bar answers anything the page raised.
+- **A daily quiz.** Five questions dealt fresh each morning from the doors you
+  actually opened — a quiet test of what stuck, not a streak to keep.
+- **A trail, and a map.** The Trail tab holds the tree of every branch you walked;
+  the Atlas settles each opened door into hand-drawn territories you can survey as
+  a panorama or roam like a star map. Your map, not an algorithm's.
 - **Closing the wander.** When *you* decide you're done, Curio names the thread that
   connected the walk and hands you one open question to carry into tomorrow.
 - **A guided tour.** Settings → "Watch the demo tour" spotlights each feature over
@@ -42,6 +50,8 @@ here is designed to keep you here longer than you want to be.
   standalone, is the public showcase linked above — tour steps live next to the
   features they describe, and `npm run check:tour` fails the build if a step points
   at UI that no longer exists.
+- **Installable.** On a phone, Share → "Add to Home Screen" runs Curio full-screen
+  as its own app — no browser chrome, just doors.
 
 ## Architecture
 

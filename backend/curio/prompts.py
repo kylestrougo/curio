@@ -162,7 +162,11 @@ def page_shape(blurb_spec: str = _BLURB_SPEC) -> str:
         # The mood and move ride in the same breath as the page, like realm:
         # two more fields, never an extra call. They direct the little
         # scholar mascot who presents each page.
-        f'"mood": {_MOOD_CHOICES} — the feeling this subject should put on a reader\'s face, '
+        f'"mood": {_MOOD_CHOICES} — the feeling this subject should put on a reader\'s face. '
+        'Commit to the strongest honest fit: awed for the vast, amused for the delightful, '
+        'eerie for the unsettling, puzzled for the counterintuitive, triumphant for the '
+        'hard-won breakthrough. "curious" is the resting face — pick it only when nothing '
+        "stronger is true of the subject, "
         f'"move": {_MOVE_CHOICES} — how the page\'s little scholar mascot should enter: '
         'match the subject\'s energy (bounce for joyful, shiver for eerie, '
         'peer for mysterious, nod for solemn, settle for calm)}. '

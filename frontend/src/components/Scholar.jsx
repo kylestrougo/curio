@@ -96,31 +96,40 @@ const FACES = {
     ],
   },
   awed: {
-    brows: 'M58 23 q13 -9 27 -5 M112 18 q14 -5 27 4',
+    // Exaggerated on purpose: at perch size (≈60-90px) a subtle face reads
+    // as curious. Brows thrown high, pupils huge, three startle rays.
+    brows: 'M56 19 q13 -11 28 -6 M110 13 q15 -6 28 5',
     pupils: [
-      [68, 50, 9],
-      [120, 48, 9],
+      [67, 49, 10.5],
+      [121, 47, 10.5],
     ],
-    ticks: 'M150 6 l5 12 M165 12 l-2 13',
+    ticks: 'M140 2 l6 11 M157 3 l1 12 M171 9 l-5 10',
   },
   amused: {
     brows: 'M60 29 q12 -8 26 -4 M114 25 q14 -4 26 4',
     lids: 'M59 62 q15 13 30 0 M111 62 q15 13 30 0',
   },
   eerie: {
-    brows: 'M58 21 q13 -7 27 -3 M116 27 q13 -3 24 4',
+    // One brow up, one clamped down; pupils shrunk to wary points, both
+    // glancing the same way; the whisper grown into a visible cold wisp.
+    brows: 'M58 17 q13 -9 27 -4 M116 30 q13 -1 24 5',
     pupils: [
-      [60, 64, 5.5],
-      [112, 64, 5.5],
+      [59, 65, 4.5],
+      [111, 65, 4.5],
     ],
-    whisper: 'M160 46 q6 2 4 8',
+    // Top-left, like drowsy's Zs — the right side is solid tuft ink, where
+    // an ink-coloured wisp simply vanishes (the old tiny whisper's fate).
+    whisper: 'M20 8 q8 6 0 14 q-8 8 0 14',
   },
   puzzled: {
-    brows: 'M58 19 q13 -9 27 -4 M116 29 q13 -3 24 3',
+    // The question mark floats where drowsy hangs his Zs — the one prop
+    // that reads instantly at 50px, where split pupils alone don't.
+    brows: 'M58 17 q13 -10 27 -5 M116 30 q13 -2 24 4',
     pupils: [
-      [84, 48, 7],
-      [134, 50, 7],
+      [84, 47, 7],
+      [136, 51, 7],
     ],
+    qmark: 'M14 16 q0 -12 13 -12 q13 0 13 11 q0 8 -9 11 l-2 7 M27 40 l0 2',
     oneHand: true,
     pageGrip: [130, 88],
   },
@@ -264,7 +273,17 @@ export default function Scholar({ mood, move, realm, event, size = 56, still = f
         <path d={face.ticks} stroke={INK} strokeWidth="4" strokeLinecap="round" />
       )}
       {face.whisper && !blinking && (
-        <path d={face.whisper} stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" opacity=".6" />
+        <path d={face.whisper} stroke={INK} strokeWidth="3.5" fill="none" strokeLinecap="round" opacity=".7" />
+      )}
+      {face.qmark && !blinking && (
+        <path
+          d={face.qmark}
+          stroke={INK}
+          strokeWidth="4"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       )}
       {face.zs && (
         <path

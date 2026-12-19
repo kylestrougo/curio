@@ -359,13 +359,17 @@ export default function Quiz({ w }) {
           : right >= qs.length / 2
             ? ' — solid.'
             : ' — rich pickings below.';
+    // His face follows the score: eureka for a near-sweep, a pleased grin
+    // for a decent day, honest bafflement when the lies won.
+    const endMood =
+      right >= qs.length - 1 ? 'triumphant' : right >= qs.length / 2 ? 'amused' : 'puzzled';
     return (
       <div className="panel quiz">
         <div className="ey">
           Daily quiz <Streak n={streak} />
         </div>
         <span className="mascot-perch">
-          <Scholar size={62} mood="triumphant" />
+          <Scholar size={62} mood={endMood} />
         </span>
         <h2>
           {right} of {qs.length}

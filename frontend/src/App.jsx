@@ -111,16 +111,14 @@ export default function App() {
     );
   }
 
-  // The door view draws its own top bar and ask bar; every other screen
-  // gets the app header above and the tab bar below.
-  const chromeless = resolved === 'page';
-
+  // Every screen wears the same chrome: the app header above, the tab bar
+  // below. The door view adds its fixed ask bar just above the tabs.
   return (
     <div className="curio-root" ref={w.scrollRef} style={{ overflowY: 'auto', height: '100%' }}>
       {isDemo() && !isDemoBuild && <DemoBanner />}
       {touring && <Tour w={w} onDone={() => setTouring(false)} />}
       <div className="wrap">
-        {!chromeless && <Header w={w} user={user} onSignOut={signOut} />}
+        <Header w={w} user={user} onSignOut={signOut} />
 
         {resolved === 'home' && <Home w={w} />}
         {resolved === 'page' && <Page w={w} />}
@@ -155,7 +153,7 @@ export default function App() {
           ))}
         {resolved === 'admin' && <Admin onDone={() => goToCrumb(-1)} />}
       </div>
-      {!chromeless && <TabBar w={w} signedIn={!!(user && user.id != null)} />}
+      <TabBar w={w} signedIn={!!(user && user.id != null)} />
     </div>
   );
 }

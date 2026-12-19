@@ -789,22 +789,16 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .rchip:hover{border-color:var(--brass); color:var(--ink);}
 .rchip.on{border-color:var(--brass); color:var(--ink); background:rgba(var(--brass-rgb),.08); font-weight:600;}
 
-/* ── the door view's own top bar: back · Trail/Atlas pills · dots ─────── */
-.pagebar{display:flex; align-items:center; justify-content:space-between; gap:8px;
-  padding:14px 0 10px;}
-.pagebar nav{display:flex; gap:8px; min-width:0;}
+/* ── round page buttons: the dots menu in the pill row, the next-doors
+   shuffle. (The door view wears the app header + tab bar, same as home.) */
 .pbtn{flex:none; width:44px; height:44px; border-radius:22px; border:1px solid var(--line);
   background:transparent; color:var(--ink); display:flex; align-items:center; justify-content:center;
   cursor:pointer; padding:0; transition:border-color .15s;}
 .pbtn svg{width:18px; height:18px;}
 .pbtn:hover{border-color:var(--brass);}
-.ppill{height:44px; padding:0 16px; min-width:0; border-radius:22px; border:1px solid var(--line);
-  background:transparent; color:var(--ink); display:flex; align-items:center; gap:7px;
-  font-family:'Inter',sans-serif; font-size:calc(13px * var(--fs, 1)); font-weight:600;
-  cursor:pointer; white-space:nowrap; transition:border-color .15s;}
-.ppill svg{width:16px; height:16px; flex:none; color:var(--brass);}
-.ppill:hover{border-color:var(--brass);}
-.ppill b{font-weight:600;}
+/* The dots menu holds the pill row's right edge, clear of the thin pills. */
+.pillrow{align-items:center;}
+.pillrow .menu-root{margin-left:auto;}
 
 /* ── the lenses: the same page, turned. A divider, an eyebrow with the
    turn icon, then three equal thin pills. ─────────────────────────────── */
@@ -826,10 +820,12 @@ button.wait-card.live:active{transform:translateY(0) scale(.985);
 .lens:hover:not(:disabled){border-color:var(--brass);}
 .lens:disabled{opacity:.5; cursor:default;}
 
-/* ── the ask bar: fixed to the bottom of the door view ────────────────── */
-.askbar{position:fixed; left:0; right:0; bottom:0; z-index:40;
+/* ── the ask bar: fixed just above the tab bar on the door view. The tab
+   bar below it is 6px pad + 56px tabs + (10px + safe-area) pad + 1px rule. */
+.askbar{position:fixed; left:0; right:0; z-index:40;
+  bottom:calc(73px + env(safe-area-inset-bottom, 12px));
   border-top:1px solid var(--line); background:var(--paper);
-  padding:12px 20px calc(14px + env(safe-area-inset-bottom, 12px));}
+  padding:10px 20px 12px;}
 .askbar-inner{max-width:520px; margin:0 auto;}
 .askbar .ask{margin:0; border:none; border-radius:0; padding:0; gap:10px;}
 .askbar .ask input{height:48px; flex:1; min-width:0; border:1px solid var(--line2);

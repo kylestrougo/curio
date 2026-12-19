@@ -12,10 +12,10 @@ import { LENS_LABELS } from '../hooks/useWander.js';
 import { isDemo } from '../demo/demoMode.js';
 
 // ─────────────────────────────────────────────────────────────
-// The door view. Its own chrome: a top bar (back · Trail/Atlas pills ·
-// the dots menu) instead of the app header, and a fixed ask bar along the
-// bottom instead of the tab bar. Between them: title row with the Scholar,
-// the prose, thin action pills (Tell me more · Wiki), the Wikipedia panel
+// The door view. It wears the same chrome as home — the app header above,
+// the tab bar fixed below — plus its own ask bar docked just above the
+// tabs. In between: title row with the Scholar, the prose, thin action
+// pills (Tell me more · Wiki · the dots menu), the Wikipedia panel
 // unfolding in place, the lenses, pinned Q&A, and Where to next with the
 // first suggestion highlighted as the natural next step.
 // ─────────────────────────────────────────────────────────────
@@ -121,14 +121,6 @@ function ShuffleIcon() {
   );
 }
 
-function BackIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M15 5l-7 7 7 7" />
-    </svg>
-  );
-}
-
 function ChevronIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -149,25 +141,6 @@ function OutIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M7 17 17 7M9 7h8v8" />
-    </svg>
-  );
-}
-
-function TrailIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <path d="M5 20c7 0 1.5-7.5 8.5-7.5S18 5 19 4" strokeDasharray="3.2 3" />
-      <circle cx="5" cy="20" r="1.6" fill="currentColor" stroke="none" />
-      <circle cx="19" cy="4" r="1.6" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-function MapIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-      <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" />
-      <path d="M9 4v14M15 6v14" />
     </svg>
   );
 }
@@ -233,7 +206,6 @@ function BookmarkIcon({ filled }) {
 export default function Page({ w }) {
   const {
     current,
-    trail,
     loading,
     error,
     isSaved,
@@ -260,8 +232,6 @@ export default function Page({ w }) {
     doorsLoading,
     doorsError,
     shufflePageDoors,
-    setView,
-    goToCrumb,
   } = w;
 
   const wiki = useWikiFootnote(current && !loading ? current.title : '');
@@ -290,69 +260,9 @@ export default function Page({ w }) {
 
   const more = (current && current.more) || [];
   const buttons = (current && current.buttons) || [];
-  const trailCount = visitedRef.current.length;
-
-  // The top bar rides every state of the view — while a page streams in,
-  // the way back is already there.
-  const topbar = (
-    <div className="pagebar">
-      <button
-        className="pbtn"
-        aria-label="Back"
-        title="Back"
-        onClick={() => goToCrumb(trail.length - 2)}
-      >
-        <BackIcon />
-      </button>
-      <nav aria-label="Sections">
-        <button className="ppill" onClick={() => setView('map')}>
-          <TrailIcon />
-          Trail{trailCount ? <> · <b>{trailCount}</b></> : ''}
-        </button>
-        <button className="ppill" onClick={() => (signedIn ? setView('atlas') : setView('auth'))}>
-          <MapIcon />
-          Atlas
-        </button>
-      </nav>
-      {current && !loading ? (
-        <Kebab
-          buttonClass="pbtn"
-          buttonTitle="Page actions"
-          buttonContent={shareState === 'copied' ? <CheckIcon /> : <DotsIcon />}
-          items={[
-            {
-              key: 'save',
-              icon: <BookmarkIcon filled={isSaved} />,
-              label: isSaved ? 'Remove from saved' : 'Save this page',
-              onClick: toggleSave,
-            },
-            read.supported && {
-              key: 'listen',
-              icon: <SpeakerIcon />,
-              label: read.speaking ? 'Stop reading' : 'Read aloud',
-              onClick: read.toggle,
-            },
-            // A demo share would mint a link to nowhere; the item hides
-            // rather than failing politely.
-            signedIn &&
-            !isDemo() && {
-              key: 'share',
-              icon: <ShareIcon />,
-              label: shareState === 'busy' ? 'Sharing…' : 'Share a link',
-              disabled: shareState !== 'idle',
-              onClick: sharePage,
-            },
-          ]}
-        />
-      ) : (
-        <span className="pbtn" style={{ visibility: 'hidden' }} aria-hidden="true" />
-      )}
-    </div>
-  );
 
   return (
     <div className="page">
-      {topbar}
       {loading ? (
         streamingBlurb ? (
           // The blurb is arriving — show it under the provisional title.
@@ -443,8 +353,9 @@ export default function Page({ w }) {
             />
           )}
 
-          {/* The action row: going deeper and the grounding check, as thin
-              pills. The Wiki pill only exists when an article matched. */}
+          {/* The action row: going deeper and the grounding check as thin
+              pills, the dots menu (save · read aloud · share) holding the
+              right edge. The Wiki pill only exists when an article matched. */}
           <div className="pillrow">
             <button
               className="tpill gold more-inline"
@@ -471,6 +382,35 @@ export default function Page({ w }) {
                 </span>
               </button>
             )}
+            <Kebab
+              buttonClass="pbtn page-dots"
+              buttonTitle="Page actions"
+              buttonContent={shareState === 'copied' ? <CheckIcon /> : <DotsIcon />}
+              items={[
+                {
+                  key: 'save',
+                  icon: <BookmarkIcon filled={isSaved} />,
+                  label: isSaved ? 'Remove from saved' : 'Save this page',
+                  onClick: toggleSave,
+                },
+                read.supported && {
+                  key: 'listen',
+                  icon: <SpeakerIcon />,
+                  label: read.speaking ? 'Stop reading' : 'Read aloud',
+                  onClick: read.toggle,
+                },
+                // A demo share would mint a link to nowhere; the item hides
+                // rather than failing politely.
+                signedIn &&
+                !isDemo() && {
+                  key: 'share',
+                  icon: <ShareIcon />,
+                  label: shareState === 'busy' ? 'Sharing…' : 'Share a link',
+                  disabled: shareState !== 'idle',
+                  onClick: sharePage,
+                },
+              ]}
+            />
           </div>
           {/* The Wikipedia panel unfolds in place; content below slides
               down. The fold animates its height (reduced motion: it just

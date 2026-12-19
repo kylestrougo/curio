@@ -159,11 +159,6 @@ body { margin: 0; background: #F4F2EB; }
   font-size:calc(21px * var(--fs, 1)); line-height:1.24;}
 .wiki-extract{font-family:'Inter',sans-serif; font-size:calc(14px * var(--fs, 1)); line-height:1.58;
   color:var(--ink-read); opacity:.92; margin:0; overflow-wrap:anywhere;}
-.wiki-link{align-self:flex-start; display:inline-flex; align-items:center; gap:6px;
-  font-family:'Inter',sans-serif; font-size:calc(13.5px * var(--fs, 1)); font-weight:600;
-  color:var(--brass); text-decoration:none;}
-.wiki-link svg{width:14px; height:14px;}
-.wiki-link:hover{text-decoration:underline; text-underline-offset:3px;}
 @media (prefers-reduced-motion:reduce){ .wiki-fold{transition:none;} }
 
 .next-label{font-family:'Inter',sans-serif; font-size:calc(11.5px * var(--fs, 1)); letter-spacing:1.5px; text-transform:uppercase; color:var(--ink-soft); margin:0 0 13px;}

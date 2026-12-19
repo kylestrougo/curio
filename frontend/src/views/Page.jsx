@@ -137,14 +137,6 @@ function BookIcon() {
   );
 }
 
-function OutIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M7 17 17 7M9 7h8v8" />
-    </svg>
-  );
-}
-
 function ShareIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -426,12 +418,6 @@ export default function Page({ w }) {
                     <div className="wiki-ey">From Wikipedia</div>
                     <h3 className="wiki-title">{wiki.title}</h3>
                     <p className="wiki-extract">{wiki.extract}</p>
-                    {wiki.url && (
-                      <a className="wiki-link" href={wiki.url} target="_blank" rel="noopener noreferrer">
-                        Read the full article
-                        <OutIcon />
-                      </a>
-                    )}
                   </div>
                 </section>
               </div>

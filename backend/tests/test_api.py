@@ -413,6 +413,26 @@ class TestGeneration:
         seeds = client.post("/api/seeds", json={"count": 3}).get_json()["seeds"]
         assert [s["label"] for s in seeds] == ["The hum heard only in Taos"]
 
+    def test_page_buttons_never_restate_the_page(self, client, monkeypatch):
+        """A 'Where to next?' door pointing back at the page the user is
+        already reading is dead weight — dropped whether it echoes the
+        tapped label or the title the model wrote."""
+        import json as _json
+
+        payload = {
+            "title": "The Maillard Reaction",
+            "blurb": "Browning is chemistry.",
+            "buttons": [
+                {"label": "The Maillard reaction", "type": "topic"},  # the page
+                {"label": "Maillard Reaction", "type": "topic"},  # sans "the"
+                {"label": "Umami and the science of savory", "type": "topic"},
+            ],
+        }
+        monkeypatch.setattr(llm, "_post", lambda *a, **k: _json.dumps(payload))
+
+        page = client.post("/api/page", json={"label": "The Maillard Reaction"}).get_json()
+        assert [b["label"] for b in page["buttons"]] == ["Umami and the science of savory"]
+
     def test_page_doors_deal_a_fresh_hand(self, client, stub_llm):
         """The page view's shuffle: a new hand of onward doors for a page
         already on screen, in the seeds wire shape."""

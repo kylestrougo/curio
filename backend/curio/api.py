@@ -392,8 +392,13 @@ def page():
     if error:
         return error
 
-    buttons = _normalise_buttons(parsed.get("buttons"))
     title = _clean_text(parsed.get("title"), 300) or label or "Somewhere unexpected"
+    # The shuffle endpoint already refuses a door that restates its page;
+    # the page's own hand deserves the same floor — a "Where to next?" that
+    # points back at the page the user is reading is dead weight.
+    buttons = drop_restatements(
+        _normalise_buttons(parsed.get("buttons")), [title, label]
+    )
     blurb = _clean_text(parsed.get("blurb"), 1200)
     if not blurb:
         return _err("generation_failed", "The page came back empty. Try again.", 502)
@@ -799,8 +804,12 @@ def page_stream():
             refund_generation()
             yield f"event: error\ndata: {json.dumps('The page came back scrambled. Try again.')}\n\n"
             return
-        buttons = _normalise_buttons(parsed.get("buttons"))
         title = _clean_text(parsed.get("title"), 300) or label or "Somewhere unexpected"
+        # Same floor as the non-streaming page: no door that restates the
+        # page the user is already reading.
+        buttons = drop_restatements(
+            _normalise_buttons(parsed.get("buttons")), [title, label]
+        )
         blurb = _clean_text(parsed.get("blurb"), 1200)
         if not blurb:
             refund_generation()

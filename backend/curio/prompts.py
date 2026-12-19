@@ -123,6 +123,25 @@ _GROUNDING = (
     "headline restating it." + _CITEABLE
 )
 
+# The onward-doors brief, shared by the page's own hand (page_shape) and the
+# shuffle (page_doors) so the two can never drift. The old line — every door
+# "growing out of this page's own subject" — bred five sub-headings of the
+# page: an ice-core page dealt "Ice drilling techniques", "What gases are
+# measured", "How deep do ice cores reach", redundant with the page and with
+# each other. The hand the product wants: one step deeper, the rest sideways.
+_ONWARD_DOORS = (
+    "The FIRST door digs deeper: the single most natural next step for a "
+    "reader who wants more of this exact subject. "
+    "Every OTHER door steps sideways, each leaving from a different thing "
+    "the page touches — a person, a place, a rival idea, the same mechanism "
+    "at work in a distant field, a consequence far from where it started — "
+    "into territory the page itself does not cover. "
+    "A door that could be a section heading of this page is redundant: never "
+    "deal one, never deal two doors about the same thing, and never ask a "
+    "question the page already answers. Someone who skipped this page should "
+    "still want to tap each door on its own. "
+)
+
 
 def page_shape(blurb_spec: str = _BLURB_SPEC) -> str:
     """The page's JSON contract, with the blurb budget as the one variable.
@@ -148,9 +167,8 @@ def page_shape(blurb_spec: str = _BLURB_SPEC) -> str:
         'match the subject\'s energy (bounce for joyful, shiver for eerie, '
         'peer for mysterious, nod for solemn, settle for calm)}. '
         f"The realms are: {_REALM_MENU}. "
-        "Return exactly 5 buttons that are a lively mix of surprising facts, provocative open questions, "
-        "and adjacent topics worth wandering into — every one of them growing out of this page's own "
-        "subject, never an unrelated topic. " + _KIND_RULE
+        "Return exactly 5 buttons — a lively mix of surprising facts, provocative open "
+        "questions, and topics worth wandering into. " + _ONWARD_DOORS + _KIND_RULE
         # Terms become tap-to-wander links inside the blurb. The server drops any
         # that don't appear verbatim, so "copied character-for-character" is load-
         # bearing: a paraphrased term is an invisible link.
@@ -345,17 +363,16 @@ def page(label, kind, path: list[str], surprise: bool, exclude: list[str]) -> tu
 
 def page_doors(title: str, said: str, exclude: list[str], count: int = 5) -> tuple[str, str]:
     """A fresh hand of onward doors for a page already on screen — the page
-    view's shuffle. Same brief as the page's own buttons (grow out of this
-    page's subject, never an unrelated topic), but delivered in the seeds wire
-    shape so the endpoint can reuse all the seed plumbing."""
+    view's shuffle. Same brief as the page's own buttons (one deeper, the
+    rest sideways), but delivered in the seeds wire shape so the endpoint can
+    reuse all the seed plumbing."""
     system = (
         PERSONA
         + f" The user is reading a page and asked for {count} different onward doors. "
-        "Produce a lively mix of surprising facts, provocative open questions, and adjacent "
-        "topics worth wandering into — every one of them growing out of this page's own "
-        "subject, never an unrelated topic, and none merely restating what the page "
-        "already says. "
-        "Each door must name a real, verifiable subject, specific enough not to be a "
+        "Produce a lively mix of surprising facts, provocative open questions, and "
+        "topics worth wandering into. "
+        + _ONWARD_DOORS
+        + "Each door must name a real, verifiable subject, specific enough not to be a "
         "category, and nothing invented ever is. "
         f"Never use the overused stock trivia: {_OVERUSED}. "
         + ("The page's current doors are in the excluded list — avoid anything close to it. " if exclude else "")

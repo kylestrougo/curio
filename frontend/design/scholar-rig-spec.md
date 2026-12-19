@@ -18,14 +18,16 @@ Rig = rewrite frontend/src/components/Scholar.jsx to render inline SVG
   (CSS transition on transform) — eyes genuinely look around; blink swaps
   pupils for lid paths 160ms on the jittered 4-7s timer (any mood now,
   it's the same eyes).
-- Events keep current contract: right->triumphant+hop, wrong->eerie-ish
-  wince (use puzzled face + settle), streak->triumphant+hop bigger,
-  sleep->drowsy(+Zs).
+- Events keep current contract: right->triumphant+bounce, wrong->puzzled+
+  settle, streak->triumphant+bounce, sleep->drowsy(+Zs, head nod-off).
 - Keep: props {mood, move, realm, event, size, still}; MOVES/MOOD_PLAY
   maps; data-mood/data-move/data-event attrs (e2e depends on them);
-  mascotOn()/setMascotOn; reduced-motion; entrance-once (stillLocked).
-- Existing CSS movement classes (sch-settle/peer/hop/shiver/bounce/nod,
-  sch-still, sch-breathe) in curio.css apply to the svg root unchanged.
+  mascotOn()/setMascotOn; reduced-motion; perform-once (stillLocked).
+- MOTION RULE (user, 2026-12-19): only page turns, hand, head, and eye
+  movements. The svg root never animates — no rotate/scale/slide of the
+  body, no entrances. CSS move classes (sch-peer/shiver/bounce/nod on the
+  root) select a recurring HEAD gesture via `.sch-X .sch-head`; settle and
+  sch-still mean the plain head sway.
 - DELETE: frames probe (probeFrames/framesState), frameUrl, mask markup;
   frontend/public/mascot/*.png after swap; .scholar img-specific CSS
   (border-radius ring, lamplight filter) -> replace with svg sizing.

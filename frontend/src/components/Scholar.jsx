@@ -8,11 +8,14 @@ import { useEffect, useRef, useState } from 'react';
 //
 // The puppet principle: this file carries *expression* (per-mood faces:
 // pupils, brows, lids, the odd prop), CSS carries all *motion* (the sch-*
-// classes in curio.css animate the svg root). The intelligence is a
-// director, not an actor — the LLM picks a mood and an entrance per page
-// from closed menus (fields riding the page call, validated server-side),
-// so the worst possible output is a boring choice, never a wrong fact.
-// Everything at runtime here is deterministic: no network, no model.
+// classes in curio.css). Motion is restricted by a firm user rule to page
+// turns, hands, head, and eyes — the move class on the svg root selects a
+// recurring HEAD gesture; the body itself never rotates, scales, or
+// slides. The intelligence is a director, not an actor — the LLM picks a
+// mood and a move per page from closed menus (fields riding the page
+// call, validated server-side), so the worst possible output is a boring
+// choice, never a wrong fact. Runtime is deterministic: no network, no
+// model.
 //
 // Master design: frontend/design/scholar-reference.html (user-approved).
 // Geometry below is copied from it verbatim; change the reference first.
@@ -139,12 +142,12 @@ const FACES = {
 const BLINK_LIDS = 'M61 62 q13 5 26 0 M113 62 q13 5 26 0';
 
 // To replay a reaction (e.g. a new quiz answer), remount with a changed
-// `key` — the entrance animation runs once per mount by design.
-// `still` skips the entrance (a door revisited on back-nav shouldn't make
-// him perform again) but keeps the idle breathing.
+// `key`. `still` suppresses the move's head gesture (a door revisited on
+// back-nav shouldn't make him perform again) but keeps the calm sway,
+// blinks, and page turns.
 export default function Scholar({ mood, move, realm, event, size = 56, still = false }) {
-  // Captured at mount: whether the entrance plays is decided when he steps
-  // on stage, not re-litigated by later re-renders mid-performance. A new
+  // Captured at mount: whether he performs is decided when he steps on
+  // stage, not re-litigated by later re-renders mid-performance. A new
   // door remounts him (callers key by page), so this re-captures then.
   const [stillLocked] = useState(still);
   const resolved =

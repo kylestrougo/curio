@@ -602,8 +602,10 @@ def quiz_review(items: list[tuple[int, str, str]], level: int) -> tuple[str, str
         "that page's text alone. The true answer must come from the given text — a short "
         "quote or tight paraphrase, adding nothing the text does not say. Ask about the "
         "most memorable specific in the text: the mechanism, the person, the number, the "
-        "twist — never what a page is 'about'. The three lies are yours to invent: false "
-        f"by design, pitched {spec} "
+        "twist — never what a page is 'about'. The answer must be the thing the question "
+        "asks for: a question built backwards (asking who did a thing, answered with "
+        "whom it was done to) is worse than no question. The three lies are yours to "
+        f"invent: false by design, pitched {spec} "
         "The bonus is a prize for answering right: one further detail lifted ONLY from the "
         "given text — never from outside it — and never the answer restated. "
         + _JSON_RULE
@@ -635,7 +637,15 @@ def quiz_fresh(realms: list[str], level: int, count: int, exclude: list[str]) ->
         "question from the realm in its position and echo that realm id in the question's "
         '"realm" field exactly as written. The answer must be true and the lies must be '
         "false — never a matter of opinion, and never so close to true that a well-read "
-        "person could defend them." + _CITEABLE + " " + _JSON_RULE
+        "person could defend them. Two checks before you finish each question. First, "
+        "the answer must be the thing the question asks for: if your why sentence "
+        "credits a different country, person, or thing with the deed, the answer is "
+        "wrong — asking who USED or DID something and answering with its target or "
+        "victim is the classic failure. Second, every question must carry a fact worth "
+        "winning: never ask for a definition or everyday word any adult says without "
+        "thinking ('What do you call a place where you stay while traveling?' is beneath "
+        "every level — the challenge dial softens the lies, never the fact)."
+        + _CITEABLE + " " + _JSON_RULE
         + '{"questions":[{"realm": the given realm id, "topic": the subject in 2-6 plain words, '
         '"question": "one clear question", '
         + _MC_SHAPE
@@ -651,6 +661,40 @@ def quiz_fresh(realms: list[str], level: int, count: int, exclude: list[str]) ->
         user += f"\nNever ask about these (already asked): {' | '.join(exclude)}."
     user += f"\nWrite the {count} questions."
     return system, user
+
+
+def quiz_verify(items: list) -> tuple[str, str]:
+    """The fact-check pass over a dealt deck: one call that answers every
+    question blind.
+
+    Each item is (number, question text, option list, source text or None).
+    The checker is never told which option the deck keys as true — so a
+    keyed answer it can't independently land on marks a question built
+    backwards ("Which country first used the atomic bomb?" keyed to the
+    country it was dropped on) or too ambiguous to serve. The giveaway flag
+    catches questions that answer themselves. quiz.apply_verification turns
+    the verdicts into drops; prompt rules alone never stopped a small model
+    from keying the wrong entity, so this check is structural.
+    """
+    system = (
+        "You are the fact-checker for a daily quiz. For each numbered question, decide "
+        "which ONE option is actually true. Where a source text is given, judge from "
+        "that text alone; otherwise judge from established general knowledge, carefully "
+        "— some wrong options are planted misconceptions. Read the question literally: "
+        "who DID the thing is not whom it was done to. If no option is true, answer "
+        '"none". Also flag giveaways: a question is a giveaway when any adult could '
+        "answer it without knowing anything, because it asks for an everyday word's "
+        "definition or contains its own answer. "
+        + _JSON_RULE
+        + '{"checks":[{"n": the question number, "truth": "A" or "B" or "C" or "D" or '
+        '"none", "giveaway": true or false}]}'
+    )
+    blocks = []
+    for num, question, options, source in items:
+        opts = "\n".join(f"  {chr(65 + i)}. {opt}" for i, opt in enumerate(options))
+        src = f"\n  source: {source}" if source else ""
+        blocks.append(f"{num}. {question}\n{opts}{src}")
+    return system, "Questions:\n" + "\n\n".join(blocks) + "\n\nRule on every question."
 
 
 def topical_seeds(topics: list[str], exclude: list[str], count: int = 6, rng=None):

@@ -138,6 +138,51 @@ def compose_mc(answer: str, lies: list, rng) -> tuple[list[str], int] | None:
     return options, options.index(answer)
 
 
+# ── the fact-check pass ─────────────────────────────────────────────────
+
+_TRUTH_LETTERS = "ABCD"
+
+
+def apply_verification(questions: list, checks) -> list:
+    """Drop the questions the fact-check call caught.
+
+    `checks` is the checker's verdict list: for deck position n (1-based),
+    which lettered option is actually true — or "none" when no option is —
+    plus a giveaway flag for questions that answer themselves. A question
+    is dropped when the checker, answering blind, lands on a different
+    option than the deck keys (either the keyed answer is wrong or the
+    question is too ambiguous to serve), when it finds no true option at
+    all, or when the question is a giveaway. Anything the checker didn't
+    rule on, or ruled on unintelligibly, is kept — the checker is a guard,
+    not a gate. A verdict that rejects the whole deck is distrusted
+    wholesale (a checker gone mad is likelier than every question being
+    wrong at once) and the deck ships as built."""
+    by_n = {}
+    for c in checks if isinstance(checks, list) else []:
+        if not isinstance(c, dict):
+            continue
+        try:
+            by_n[int(c.get("n"))] = c
+        except (TypeError, ValueError):
+            continue
+    kept = []
+    for i, q in enumerate(questions):
+        c = by_n.get(i + 1)
+        if c is None:
+            kept.append(q)
+            continue
+        truth = str(c.get("truth") or "").strip().upper()
+        if truth.startswith("NONE"):
+            continue
+        idx = _TRUTH_LETTERS.find(truth[:1]) if truth else -1
+        if 0 <= idx < len(q["options"]) and idx != q["answerIndex"]:
+            continue
+        if str(c.get("giveaway")).strip().lower() in ("true", "yes", "1"):
+            continue
+        kept.append(q)
+    return kept or list(questions)
+
+
 # ── fresh half ──────────────────────────────────────────────────────────
 
 

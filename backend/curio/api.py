@@ -957,6 +957,7 @@ def build_quiz_questions(user_id: int, level: int, gen, gate=None):
     a review-only half-deck, or empty when every question was dropped.
     """
     questions: list[dict] = []
+    review_sources: dict[int, str] = {}  # page id → source text, for the fact-check
 
     # The review half: recall questions from the user's own trail.
     rows = query(
@@ -978,7 +979,7 @@ def build_quiz_questions(user_id: int, level: int, gen, gate=None):
         if gate and (blocked := gate()):
             return None, blocked
         by_id = {p["id"]: p for p in picks}
-        sources = {p["id"]: quiz.review_source_text(p) for p in picks}
+        sources = review_sources = {p["id"]: quiz.review_source_text(p) for p in picks}
         system, user = prompts.quiz_review(
             [(p["id"], p["title"], sources[p["id"]]) for p in picks], level
         )
@@ -1107,6 +1108,34 @@ def build_quiz_questions(user_id: int, level: int, gen, gate=None):
                 return None, error
             if not error:
                 questions.extend(_usable_fresh(parsed)[:fresh_count])
+
+    # The fact-check pass: one more call that answers every surviving
+    # question blind — source text in hand for the review half, general
+    # knowledge for the fresh half — and flags giveaways. It exists because
+    # the cheap checks above can't catch a question built backwards
+    # ("Which country first used the atomic bomb?" keyed to the country it
+    # was dropped on passes answer_grounded: "Japan" is right there in the
+    # source) or a question any adult answers without thinking. Non-fatal
+    # by design: if the check call fails or quota dies here, a deck built
+    # from two good calls ships unchecked rather than not at all.
+    if questions and not (gate and gate()):
+        system, user = prompts.quiz_verify([
+            (
+                i + 1,
+                q["question"],
+                q["options"],
+                review_sources.get(q["pageId"]) if q["source"] == "review" else None,
+            )
+            for i, q in enumerate(questions)
+        ])
+
+        def _usable_checks(parsed):
+            checks = parsed.get("checks")
+            return checks if isinstance(checks, list) and checks else None
+
+        parsed, error = gen(system, user, "quiz_verify", validate=_usable_checks)
+        if not error:
+            questions = quiz.apply_verification(questions, parsed.get("checks"))
 
     return questions, None
 

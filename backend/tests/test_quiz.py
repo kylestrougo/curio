@@ -126,6 +126,41 @@ class TestComposeMC:
         assert len(options) == 3 and options[answer_index] == "Truth"
 
 
+class TestApplyVerification:
+    def _q(self, answer_index):
+        return {"question": "Q?", "options": ["w", "x", "y", "z"], "answerIndex": answer_index}
+
+    def test_agreement_keeps_disagreement_drops(self):
+        qs = [self._q(0), self._q(1)]
+        checks = [
+            {"n": 1, "truth": "A", "giveaway": False},
+            {"n": 2, "truth": "D", "giveaway": False},  # deck keys B: built backwards
+        ]
+        assert quiz.apply_verification(qs, checks) == [qs[0]]
+
+    def test_no_true_option_and_giveaways_drop(self):
+        qs = [self._q(0), self._q(0), self._q(0)]
+        checks = [
+            {"n": 1, "truth": "none"},
+            {"n": 2, "truth": "A", "giveaway": True},
+            {"n": 3, "truth": "A", "giveaway": False},
+        ]
+        assert quiz.apply_verification(qs, checks) == [qs[2]]
+
+    def test_missing_or_garbled_verdicts_keep_the_question(self):
+        # The checker is a guard, not a gate: no verdict (q1) and an
+        # unintelligible one (q2) both leave the question standing.
+        qs = [self._q(2), self._q(2)]
+        assert quiz.apply_verification(qs, [{"n": 2, "truth": "probably?", "giveaway": "no"}]) == qs
+        assert quiz.apply_verification(qs, "not a list") == qs
+        assert quiz.apply_verification(qs, [{"n": "x", "truth": "A"}, "junk"]) == qs
+
+    def test_checker_that_rejects_the_whole_deck_is_distrusted(self):
+        qs = [self._q(0), self._q(0)]
+        checks = [{"n": 1, "truth": "none"}, {"n": 2, "truth": "B"}]
+        assert quiz.apply_verification(qs, checks) == qs
+
+
 class TestPastFreshTopics:
     def test_only_fresh_topics_deduped(self):
         decks = [
@@ -158,14 +193,46 @@ FRESH_QUESTIONS = [
 ]
 
 
-def _stub_quiz_llm(monkeypatch, review_answers=None, review_bonus=None, calls=None):
+def _approve_all_checks(user):
+    """The honest fact-checker: for each question block, pick the letter of
+    the option that is actually true — the canned fresh answer, or the
+    option quoted from the review source line — approving the whole deck."""
+    checks = []
+    for block in user.split("\n\n"):
+        lines = [l for l in block.splitlines() if l.strip()]
+        if not lines or not lines[0][:1].isdigit():
+            continue
+        n = int(lines[0].split(".", 1)[0])
+        source, opts = None, []
+        for line in lines[1:]:
+            s = line.strip()
+            if s.startswith("source:"):
+                source = s.split("source:", 1)[1].strip()
+            elif len(s) > 2 and s[0] in "ABCD" and s[1] == ".":
+                opts.append((s[0], s[2:].strip()))
+        truth = opts[0][0] if opts else "A"
+        for letter, text in opts:
+            if text.startswith("Because of mechanism") or (source and text and text in source):
+                truth = letter
+                break
+        checks.append({"n": n, "truth": truth, "giveaway": False})
+    return {"checks": checks}
+
+
+def _stub_quiz_llm(monkeypatch, review_answers=None, review_bonus=None, calls=None,
+                   verify_response=None):
     """Answer review prompts by echoing each page's own source text as the
     true option (so the grounding check passes or fails exactly as the test
-    dictates), and fresh prompts with a canned list."""
+    dictates), fresh prompts with a canned list, and the fact-check prompt
+    by approving everything — unless `verify_response` overrides it."""
 
     def fake_post(model, system, user, *a, **k):
         if calls is not None:
             calls.append(system)
+        if "fact-checker" in system:
+            if verify_response is not None:
+                return json.dumps(verify_response)
+            return json.dumps(_approve_all_checks(user))
         if "test what stuck" in system:
             questions = []
             for line in user.splitlines():
@@ -233,12 +300,12 @@ class TestQuizEndpoints:
         assert any(q["answerIndex"] != 0 for q in qs)
         # The right-answer prize rides along on every fresh question.
         assert all(q["bonus"] for q in qs)
-        assert len(calls) == 1  # no pages, no review call
+        assert len(calls) == 2  # fresh + fact-check; no pages, no review call
 
         # Dealt once: the second ask replays the cached deck, no generation.
         r = signed_in.post("/api/quiz/today", json={"level": 1})
         assert r.get_json()["level"] == 4  # the dial waits for tomorrow
-        assert len(calls) == 1
+        assert len(calls) == 2
 
     def test_deal_mixes_review_and_drops_ungrounded_answers(self, signed_in, monkeypatch):
         w = signed_in.post("/api/wanders", json={}).get_json()["id"]
@@ -282,6 +349,24 @@ class TestQuizEndpoints:
         # An invented garnish is cut; the verified question still serves.
         assert [q["pageId"] for q in review] == [pid]
         assert review[0]["bonus"] is None
+
+    def test_fact_check_drops_caught_questions(self, signed_in, monkeypatch):
+        """The blind checker's verdicts bite: a question it finds no true
+        option for (the keyed answer is wrong) and a giveaway both leave the
+        deck; the survivors renumber cleanly."""
+        _stub_quiz_llm(monkeypatch, verify_response={"checks": [
+            {"n": 1, "truth": "none", "giveaway": False},
+            {"n": 2, "truth": "A", "giveaway": True},
+        ]})
+        qs = signed_in.post("/api/quiz/today", json={}).get_json()["questions"]
+        assert len(qs) == quiz.DECK_SIZE - 2
+        assert [q["qnum"] for q in qs] == list(range(quiz.DECK_SIZE - 2))
+
+    def test_fact_check_failure_ships_the_deck_unchecked(self, signed_in, monkeypatch):
+        """A dead or babbling checker never costs the user their quiz."""
+        _stub_quiz_llm(monkeypatch, verify_response={"nonsense": True})
+        qs = signed_in.post("/api/quiz/today", json={}).get_json()["questions"]
+        assert len(qs) == quiz.DECK_SIZE
 
     def test_grade_merge_regrade_and_streak(self, signed_in, monkeypatch):
         _stub_quiz_llm(monkeypatch)

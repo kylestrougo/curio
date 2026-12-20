@@ -61,8 +61,8 @@ def deal_quizzes_command(user_id):
     generations a day, and their first visit back builds one on demand.
 
     Runs off cron, so like warm-cache it bypasses the per-user quota — the
-    only budget spent is the shared OpenRouter key's: at most two calls per
-    active quizzer per day.
+    only budget spent is the shared OpenRouter key's: at most three calls per
+    active quizzer per day (review, fresh, and the fact-check pass).
     """
     from .api import build_quiz_questions, _quiz_day, store_quiz_deck
     from .llm import LLMError, generate

@@ -132,6 +132,7 @@ INTENT_TEMPERATURE = {
     "tag": 0.2,  # atlas backfill is classification; variety is the enemy
     "quiz_review": 0.3,  # fidelity to the source text beats flair
     "quiz_fresh": 0.8,   # the topics should range; the answers are self-graded
+    "quiz_verify": 0.1,  # fact-checking: determinism is the whole point
 }
 
 
